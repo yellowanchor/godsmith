@@ -1,0 +1,26 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "MIT"
+issueTrackerURL = "https://github.com/yellowanchor/godsmith/issues"
+
+[[mods]]
+modId = "godsmith"
+version = "0.1.0"
+displayName = "Godsmith"
+authors = "DaiJincheng"
+description = '''神匠：装备锻造、强化与词条系统。
+从原版锻造台到自制强化台，让你的每一把武器都独一无二。'''
+
+[[dependencies.godsmith]]
+modId = "neoforge"
+type = "required"
+versionRange = "[21.1.209,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.godsmith]]
+modId = "minecraft"
+type = "required"
+versionRange = "[1.21.1,1.22)"
+ordering = "NONE"
+side = "BOTH"

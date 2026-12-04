@@ -1,0 +1,13 @@
+// 插件解析使用的仓库：Gradle 插件门户 + NeoForged 官方仓库
+// 注意：国内直连 maven.neoforged.net 会被墙，本项目统一通过 build.cmd 自动套本地代理
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        maven {
+            name = 'NeoForged'
+            url = 'https://maven.neoforged.net/releases'
+        }
+    }
+}
+
+rootProject.name = 'godsmith'

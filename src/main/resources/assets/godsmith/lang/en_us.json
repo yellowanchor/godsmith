@@ -1,0 +1,20 @@
+{
+  "itemGroup.godsmith": "Godsmith",
+  "block.godsmith.enhancement_table": "Enhancement Table",
+  "container.godsmith.enhancement_table": "Enhancement Table",
+  "container.godsmith.forging_hammer": "Forging Hammer",
+  "item.godsmith.reinforcement_stone": "Reinforcement Stone",
+  "item.godsmith.affix_template": "Godsmith Affix Template",
+  "item.godsmith.forging_hammer": "Forging Hammer",
+  "tooltip.godsmith.forging_hammer": "Right-click: open smithing table",
+  "tooltip.godsmith.refinement": "Refinement +%s",
+  "tooltip.godsmith.affix_header": "Affixes:",
+  "tooltip.godsmith.affix_line": "  %s %s",
+  "tooltip.godsmith.pending": "◇ Godsmith power is forming — hold it to awaken",
+  "affix.godsmith.sharp": "Sharp",
+  "affix.godsmith.warding": "Warding",
+  "affix.godsmith.swift": "Swift",
+  "attribute.name.generic.attack_damage": "Attack Damage",
+  "attribute.name.generic.armor": "Armor",
+  "attribute.name.generic.movement_speed": "Movement Speed"
+}

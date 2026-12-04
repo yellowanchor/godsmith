@@ -1,0 +1,11 @@
+# 统一换行，避免 Windows 提交后 Linux/CI 上 gradlew 跑不起来
+* text=auto
+
+*.jar binary
+*.png binary
+*.ogg binary
+
+gradlew text eol=lf
+gradlew.bat text eol=crlf
+*.sh text eol=lf
+*.cmd text eol=crlf

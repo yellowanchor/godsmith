@@ -1,0 +1,55 @@
+plugins {
+    id 'java-library'
+    id 'idea'
+    // ModDevGradle：NeoForge 官方推荐的现代构建插件
+    id 'net.neoforged.moddev' version '2.0.149'
+}
+
+version = mod_version
+group = mod_group_id
+
+base {
+    archivesName = mod_id
+}
+
+// Minecraft 1.21.1 运行在 Java 21 上，模组也必须编译到 Java 21
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'      // 源码里有中文注释，强制 UTF-8 防止乱码
+}
+
+neoForge {
+    version = project.neo_version
+
+    runs {
+        client {
+            client()
+        }
+        server {
+            server()
+        }
+        // 数据生成：runData 会把模型/语言文件/配方写进 src/generated/resources
+        data {
+            data()
+            programArguments.addAll '--mod', project.mod_id, '--all',
+                    '--output', file('src/generated/resources/').getAbsolutePath(),
+                    '--existing', file('src/main/resources/').getAbsolutePath()
+        }
+    }
+
+    mods {
+        "${project.mod_id}" {
+            sourceSet sourceSets.main
+        }
+    }
+}
+
+// 把数据生成的产物也当成资源打进 jar
+sourceSets.main.resources {
+    srcDir 'src/generated/resources'
+}
+
+repositories {
+    mavenCentral()
+}

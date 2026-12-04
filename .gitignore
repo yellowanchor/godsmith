@@ -1,0 +1,26 @@
+# Gradle / 构建产物
+.gradle/
+build/
+out/
+!gradle/wrapper/gradle-wrapper.jar
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+
+# 运行目录（runClient 生成的游戏文件、存档、日志）
+run/
+runs/
+logs/
+
+# 数据生成缓存
+src/generated/resources/.cache/
+
+# 系统杂项
+Thumbs.db
+desktop.ini
+*.log

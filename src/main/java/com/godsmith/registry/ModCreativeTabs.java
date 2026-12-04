@@ -1,0 +1,30 @@
+package com.godsmith.registry;
+
+import com.godsmith.Godsmith;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.registries.DeferredRegister;
+
+import java.util.function.Supplier;
+
+/** 创造模式物品栏分页。 */
+public final class ModCreativeTabs {
+    private ModCreativeTabs() {
+    }
+
+    public static final DeferredRegister<CreativeModeTab> TABS =
+            DeferredRegister.create(Registries.CREATIVE_MODE_TAB, Godsmith.MODID);
+
+    public static final Supplier<CreativeModeTab> MAIN = TABS.register("main", () -> CreativeModeTab.builder()
+            .title(Component.translatable("itemGroup.godsmith"))
+            .icon(() -> new ItemStack(ModItems.FORGING_HAMMER.get()))
+            .displayItems((params, output) -> {
+                output.accept(ModItems.REINFORCEMENT_STONE.get());
+                output.accept(ModItems.AFFIX_TEMPLATE.get());
+                output.accept(ModItems.FORGING_HAMMER.get());
+                output.accept(ModBlocks.ENHANCEMENT_TABLE_ITEM.get());
+            })
+            .build());
+}

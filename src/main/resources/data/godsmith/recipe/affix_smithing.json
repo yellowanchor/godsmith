@@ -1,0 +1,12 @@
+{
+  "type": "godsmith:affix_smithing",
+  "template": {
+    "item": "godsmith:affix_template"
+  },
+  "base": {
+    "tag": "godsmith:affixable"
+  },
+  "addition": {
+    "tag": "godsmith:affix_catalysts"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "name": "affix.godsmith.swift",
+  "rarity": "epic",
+  "target": "any",
+  "modifiers": [
+    {
+      "attribute": "minecraft:generic.movement_speed",
+      "amount": 0.04
+    }
+  ]
+}

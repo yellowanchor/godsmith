@@ -1,0 +1,20 @@
+{
+  "itemGroup.godsmith": "神匠",
+  "block.godsmith.enhancement_table": "强化台",
+  "container.godsmith.enhancement_table": "强化台",
+  "container.godsmith.forging_hammer": "锻造锤",
+  "item.godsmith.reinforcement_stone": "强化石",
+  "item.godsmith.affix_template": "神匠锻造模板",
+  "item.godsmith.forging_hammer": "锻造锤",
+  "tooltip.godsmith.forging_hammer": "右键：打开锻造台",
+  "tooltip.godsmith.refinement": "强化 +%s",
+  "tooltip.godsmith.affix_header": "词条：",
+  "tooltip.godsmith.affix_line": "  %s %s",
+  "tooltip.godsmith.pending": "◇ 神匠之力正在成形，拿在手上即可激活",
+  "affix.godsmith.sharp": "锋利",
+  "affix.godsmith.warding": "守护",
+  "affix.godsmith.swift": "迅捷",
+  "attribute.name.generic.attack_damage": "攻击伤害",
+  "attribute.name.generic.armor": "护甲值",
+  "attribute.name.generic.movement_speed": "移动速度"
+}
