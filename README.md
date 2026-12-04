@@ -77,6 +77,15 @@ Windows 上如果 `maven.neoforged.net` 被墙，先把代理挂起来；仓库�
 
 ---
 
+## 资源自检
+
+```bash
+python tools/check_assets.py
+```
+
+检查所有 JSON 能否解析、模型引用的贴图是否存在、blockstate 引用的模型是否存在、代码里用到的翻译键是否齐全。
+这类问题不进游戏看不出来，建议改完资源就跑一次。
+
 ## 调试命令
 
 ```
