@@ -42,9 +42,13 @@ public abstract class HumanoidModelMixin {
         // 注意方向：xRot 为正 = 手臂向后上方翻起（举到肩后），为负 = 向前下方砸。
         // 之前写成负值抬锤，手臂是往前抬的，从背后看几乎看不到动作。
         float swing = Math.max(-1.0F, Math.min(progress, 1.0F));
-        self.rightArm.xRot = 0.25F - swing * 2.20F;
-        self.rightArm.yRot = -0.10F - swing * 0.20F;
-        self.rightArm.zRot = -0.05F;
+        // 原版语义（HumanoidModel 的 BOW_AND_ARROW / SPEAR 姿态可佐证）：
+        //   xRot = -π/2 手臂水平朝前，越负越往上抬（-2.3 约等于举过头顶），
+        //   0 是自然下垂。所以「抬锤」要给更负的值、「落锤」收回到 -0.55 左右。
+        // swing = -0.9（举到最高）→ xRot = -2.30；swing = +1.0（砸到最低）→ xRot = -0.55。
+        self.rightArm.xRot = -1.47F + swing * 0.92F;
+        self.rightArm.yRot = -0.12F - swing * 0.10F;
+        self.rightArm.zRot = -0.18F + swing * 0.12F;
 
         // 临时诊断：每 4 帧打一条，确认注入真的改到了手臂角度
         long now = System.currentTimeMillis();
