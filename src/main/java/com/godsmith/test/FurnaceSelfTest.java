@@ -90,7 +90,22 @@ public final class FurnaceSelfTest {
         int detected = FurnaceStructure.detectTier(level, core);
         String missing = FurnaceStructure.firstMissing(level, core, 1);
 
-        // 成型后写入炉级，模拟玩家「潜行 + 空手」检测
+        // 走一遍玩家真实路径：潜行 + 空手右键核心（方块自己的 useWithoutItem 逻辑）
+        String viaBlock;
+        try {
+            player.setShiftKeyDown(true);
+            ItemStack emptyHand = ItemStack.EMPTY;
+            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, emptyHand);
+            net.minecraft.world.phys.BlockHitResult hit = new net.minecraft.world.phys.BlockHitResult(
+                    net.minecraft.world.phys.Vec3.atCenterOf(core.above()),
+                    net.minecraft.core.Direction.UP, core, false);
+            level.getBlockState(core).useWithoutItem(level, player, hit);
+            player.setShiftKeyDown(false);
+            viaBlock = "core-tier=" + level.getBlockState(core).getValue(MaterialFurnaceCoreBlock.TIER);
+        } catch (Exception exception) {
+            player.setShiftKeyDown(false);
+            viaBlock = "右键路径异常:" + exception.getClass().getSimpleName();
+        }
         level.setBlockAndUpdate(core, level.getBlockState(core)
                 .setValue(MaterialFurnaceCoreBlock.TIER, Math.max(0, detected)));
         if (level.getBlockEntity(core) instanceof MaterialFurnaceCoreBlockEntity furnace) {
@@ -104,20 +119,15 @@ public final class FurnaceSelfTest {
             int before = countIron(player);
             furnace.takeOutput(player);
             int after = countIron(player);
-            Godsmith.LOGGER.info("[熔炉自检] 外壳方块={} 成型前检测={} 成型后检测={} 缺料={} 取出后铁锭 {}→{}",
-                    placed, beforeShell, detected, missing == null ? "无" : missing, before, after);
+            Godsmith.LOGGER.info("[熔炉自检] 外壳方块={} 成型前检测={} 成型后检测={} 缺料={} 右键成型={} 取出后铁锭 {}→{}",
+                    placed, beforeShell, detected, missing == null ? "无" : missing, viaBlock, before, after);
         } else {
             Godsmith.LOGGER.warn("[熔炉自检] 核心方块实体没创建出来，检测={}", detected);
         }
 
-        // 收尾：把测试建筑清掉，别在存档里留一台假炉子
-        for (int dy = 0; dy < 3; dy++) {
-            for (int dz = 0; dz < 3; dz++) {
-                for (int dx = -1; dx <= 1; dx++) {
-                    level.setBlockAndUpdate(core.offset(dx, dy, dz), Blocks.AIR.defaultBlockState());
-                }
-            }
-        }
+        // 收尾：炉子**留在原地**，方便玩家走过去肉眼确认贴图与发光（0 级不亮、1 级亮 8）
+        Godsmith.LOGGER.info("[熔炉自检] 测试炉保留在 {}, {}, {}（可以走过去看，挖掉不影响存档）",
+                core.getX(), core.getY(), core.getZ());
     }
 
     private static int countIron(ServerPlayer player) {
