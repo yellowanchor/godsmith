@@ -51,6 +51,11 @@ public final class GodsmithCommands {
                         .then(Commands.literal("give")
                                 .requires(source -> source.hasPermission(2))
                                 .executes(context -> giveTestItem(context.getSource()))));
+
+        // 测试模式才注册 /gs（热重载等开发期命令）；正式环境里这条命令不存在。
+        if (com.godsmith.test.TestMode.isEnabled()) {
+            TestCommands.register(event.getDispatcher());
+        }
     }
 
     /**

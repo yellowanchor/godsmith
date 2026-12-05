@@ -6,6 +6,25 @@
 
 ---
 
+## 测试模式（热重载）
+
+只有测试模式开启时才注册 `/gs` 命令（正式 jar 默认关闭）：
+
+```
+/gs reload     热重载数据包 + 客户端资源（贴图/模型/语言），等价「/reload + F3+T」
+```
+
+开启方式（优先级从高到低，任意一条命中即可）：
+
+| 方式 | 用法 |
+|---|---|
+| 系统属性 | `gradlew runClient -Dgodsmith.testmode=true` |
+| 环境变量 | `GODSMITH_TEST_MODE=true` |
+| 配置文件 | 新建 `config/godsmith-testmode.txt`，内容写 `true` |
+| 开发工作区 | 默认开启；写 `-Dgodsmith.testmode=false` 可强行关掉 |
+
+注意：热重载只覆盖**资源与数据**（配方、标签、词条 JSON、贴图、模型、语言）。改 Java 代码仍需重启。
+
 ## 快速开始（测试）
 
 双击项目根目录的 **`启动测试游戏.cmd`**：自动切换到 Temurin 21、按需拉起本地代理、直接进入 `run/saves/New World` 测试存档。
