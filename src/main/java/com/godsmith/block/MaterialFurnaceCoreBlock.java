@@ -1,5 +1,6 @@
 package com.godsmith.block;
 
+import com.godsmith.menu.MaterialFurnaceMenu;
 import com.godsmith.smith.FurnaceStructure;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.ChatFormatting;
@@ -7,14 +8,19 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
@@ -25,22 +31,18 @@ import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.phys.BlockHitResult;
 
 /**
- * 模块：方块 —— 材料熔炉的核心（多方块机器唯一需要放置的那一格）。
- * <p>
- * 为什么一个方块承载四个等级：{@code tier} 做成 blockstate（0 = 未成型，1~4 = 已成型的炉级），
- * 而不是注册 4 个方块。好处是：
- * <ul>
- *   <li>升级只是把 blockstate 从 1 改成 2，玩家不用把核心拆下来重放；</li>
- *   <li>物品栏里也只有一件「熔炉核心」，不会出现四个长得一样、玩家分不清的方块；</li>
- *   <li>后续贴图按 tier 换材质，blockstate 本来就支持。</li>
- * </ul>
+ * 模块：方块 —— 材料熔炉核心。
  *
- * <p>交互（无 GUI，全部右键完成，和强化台/铁砧一致的手感）：
- * <ul>
- *   <li>潜行 + 空手：检测多方块结构；</li>
- *   <li>手持可熔炼的原料：投入原料；</li>
- *   <li>空手（不潜行）：取出产物，没产物就播报进度。</li>
- * </ul>
+ * <p>交互设计（**右键核心就能把整台炉子搭起来**，不需要玩家自己数格子）：
+ * <ol>
+ *   <li>手持外壳方块（石砖 / 红砖）右键：在「下一个缺口」自动补一格，并把手里那块消耗掉；</li>
+ *   <li>外壳补完后手持**岩浆桶**右键：往炉心正下方那格倒岩浆（消耗桶，还空桶）；</li>
+ *   <li>结构齐了会自动成型（tier 由 blockstate 记录），此时空手右键 = 打开 GUI；</li>
+ *   <li>潜行 + 空手 = 重新检测结构（拆过/被炸过之后用）。</li>
+ * </ol>
+ *
+ * <p>为什么不做「一次性搭好」：玩家常在地形不平的地方放核心（比如山坡、矿洞），
+ * 一次性把 26 格全填下去会大面积覆盖地形；逐格补更接近原版手感，也能让玩家随时停手。
  */
 public class MaterialFurnaceCoreBlock extends Block implements EntityBlock {
     /** 炉级：0 = 未成型，1~4 = 一级到四级。 */
@@ -68,15 +70,11 @@ public class MaterialFurnaceCoreBlock extends Block implements EntityBlock {
         return new MaterialFurnaceCoreBlockEntity(pos, state);
     }
 
-    /**
-     * 让方块实体每刻被调用（熔炼进度就是在这里推进的）。
-     * 没有这一行，方块实体里写的 tick 永远不会执行 —— 是自建机器最常见的「没反应」原因。
-     */
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state,
                                                                  BlockEntityType<T> type) {
         if (level.isClientSide()) {
-            return null; // 逻辑只在服务端跑，客户端不接受同步数据、也不推进进度
+            return null; // 熔炼只在服务端跑
         }
         return (tickLevel, pos, tickState, blockEntity) -> {
             if (blockEntity instanceof MaterialFurnaceCoreBlockEntity furnace) {
@@ -85,46 +83,203 @@ public class MaterialFurnaceCoreBlock extends Block implements EntityBlock {
         };
     }
 
+    // ---------------- 手持物品右键 ----------------
+
+    @Override
+    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
+                                              Player player, InteractionHand hand, BlockHitResult hit) {
+        if (!(level.getBlockEntity(pos) instanceof MaterialFurnaceCoreBlockEntity furnace)) {
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        }
+        if (level.isClientSide()) {
+            return ItemInteractionResult.SUCCESS; // 抬手反馈，判定都在服务端
+        }
+
+        // ① 手持外壳方块 → 自动补一格
+        if (isCasingItem(stack)) {
+            return placeNextCasing(level, pos, player, stack, state, furnace)
+                    ? ItemInteractionResult.SUCCESS : ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        }
+
+        // ② 手持岩浆桶 → 往炉心灌岩浆（结构外壳已齐时才允许，避免岩浆漏出去）
+        if (stack.is(Items.LAVA_BUCKET)) {
+            return fillLava(level, pos, player, stack, state) ? ItemInteractionResult.SUCCESS
+                    : ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        }
+
+        // ③ 手持原料 → 投料（满了就提示）
+        if (furnace.accepts(stack) && furnace.getTier() > 0) {
+            if (insertInput(furnace, stack, player)) {
+                return ItemInteractionResult.SUCCESS;
+            }
+            player.displayClientMessage(Component.translatable("message.godsmith.furnace_input_full")
+                    .withStyle(ChatFormatting.RED), true);
+            return ItemInteractionResult.SUCCESS;
+        }
+        return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+    }
+
+    /** 手里的东西能不能当外壳：方块物品且方块本身在 #godsmith:furnace_casing 标签里。 */
+    public static boolean isCasingItem(ItemStack stack) {
+        return stack.getItem() instanceof net.minecraft.world.item.BlockItem blockItem
+                && blockItem.getBlock().defaultBlockState().is(FurnaceStructure.CASING);
+    }
+
+    /** 在下一个缺口放一格外壳；成功返回 true。 */
+    private boolean placeNextCasing(Level level, BlockPos core, Player player, ItemStack held,
+                                    BlockState state, MaterialFurnaceCoreBlockEntity furnace) {
+        // 先按当前 blockstate 的等级找缺口；未成型时按一级找
+        int tier = Math.max(1, state.getValue(TIER));
+        BlockPos target = FurnaceStructure.nextToBuild(level, core, tier);
+        if (target == null) {
+            player.displayClientMessage(Component.translatable("message.godsmith.furnace_casing_done")
+                    .withStyle(ChatFormatting.YELLOW), true);
+            return false;
+        }
+        // 缺口如果其实是「岩浆位」，则这一步不该用外壳去填（墙会挡住岩浆）
+        if (target.equals(core.offset(FurnaceStructure.lavaOffset(tier)))
+                && !level.getBlockState(target).is(Blocks.LAVA)
+                && FurnaceStructure.isShell(0, 1, FurnaceStructure.radiusOf(tier), tier)) {
+            // 理论上 lavaOffset 一定在内部、不在外壳上；这里只做防御
+            return false;
+        }
+        if (!level.getBlockState(target).canBeReplaced()) {
+            return false; // 缺口被人占了（别的东西），不强行覆盖
+        }
+        level.setBlock(target, ((net.minecraft.world.item.BlockItem) held.getItem()).getBlock().defaultBlockState(),
+                Block.UPDATE_ALL);
+        level.playSound(null, target, SoundEvents.STONE_PLACE, SoundSource.BLOCKS, 0.8F, 1.0F);
+        if (!player.isCreative()) {
+            held.shrink(1);
+        }
+        // 每补一格都试一次成型：补齐最后一格的瞬间就亮起来
+        tryForm(level, core, player, state);
+        furnace.setChanged();
+        return true;
+    }
+
+    /** 灌岩浆：外壳必须已经补齐，否则岩浆会烧到玩家。 */
+    private boolean fillLava(Level level, BlockPos core, Player player, ItemStack held, BlockState state) {
+        int tier = Math.max(1, state.getValue(TIER));
+        BlockPos target = core.offset(FurnaceStructure.lavaOffset(tier));
+        BlockPos casingGap = FurnaceStructure.nextToBuild(level, core, tier);
+        if (casingGap != null && !casingGap.equals(target)) {
+            player.displayClientMessage(Component.translatable("message.godsmith.furnace_need_casing")
+                    .withStyle(ChatFormatting.RED), true);
+            return false;
+        }
+        if (level.getBlockState(target).is(Blocks.LAVA)) {
+            return false;
+        }
+        level.setBlock(target, Blocks.LAVA.defaultBlockState(), Block.UPDATE_ALL);
+        level.playSound(null, target, SoundEvents.BUCKET_EMPTY_LAVA, SoundSource.BLOCKS, 1.0F, 1.0F);
+        if (!player.isCreative()) {
+            held.shrink(1);
+            if (!player.getInventory().add(new ItemStack(Items.BUCKET))) {
+                player.drop(new ItemStack(Items.BUCKET), false);
+            }
+        }
+        tryForm(level, core, player, state);
+        return true;
+    }
+
+    /** 检查一次结构，成型就写 blockstate、发粒子、播报等级。 */
+    private void tryForm(Level level, BlockPos core, Player player, BlockState state) {
+        int detected = FurnaceStructure.detectTier(level, core);
+        int current = state.getValue(TIER);
+        if (detected <= 0 || detected == current) {
+            return;
+        }
+        level.setBlock(core, state.setValue(TIER, detected), Block.UPDATE_ALL);
+        if (level.getBlockEntity(core) instanceof MaterialFurnaceCoreBlockEntity furnace) {
+            furnace.setTier(detected);
+        }
+        level.playSound(null, core, SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 0.9F, 0.7F);
+        if (level instanceof ServerLevel serverLevel) {
+            serverLevel.sendParticles(ParticleTypes.LAVA, core.getX() + 0.5, core.getY() + 1.2, core.getZ() + 0.5,
+                    16, 0.4, 0.3, 0.4, 0.02);
+        }
+        player.displayClientMessage(Component.translatable("message.godsmith.furnace_formed",
+                FurnaceStructure.describe(detected), detected).withStyle(ChatFormatting.GREEN), false);
+    }
+
+    /** 投料：空槽直接放，同物品且没满就叠加。 */
+    private boolean insertInput(MaterialFurnaceCoreBlockEntity furnace, ItemStack held, Player player) {
+        ItemStack current = furnace.getItem(MaterialFurnaceCoreBlockEntity.SLOT_INPUT);
+        if (current.isEmpty()) {
+            furnace.setItem(MaterialFurnaceCoreBlockEntity.SLOT_INPUT, held.copy());
+            held.setCount(0);
+            return true;
+        }
+        if (!ItemStack.isSameItemSameComponents(current, held)) {
+            return false;
+        }
+        int room = current.getMaxStackSize() - current.getCount();
+        if (room <= 0) {
+            return false;
+        }
+        int moved = Math.min(room, held.getCount());
+        current.grow(moved);
+        held.shrink(moved);
+        furnace.setChanged();
+        return true;
+    }
+
+    // ---------------- 空手右键 ----------------
+
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player,
                                                BlockHitResult hit) {
-        if (level.isClientSide()) {
-            // 客户端直接返回 SUCCESS：抬手动画立刻有反馈，真正的判定只在服务端做
-            return InteractionResult.SUCCESS;
-        }
         if (!(level.getBlockEntity(pos) instanceof MaterialFurnaceCoreBlockEntity furnace)) {
             return InteractionResult.PASS;
         }
-
-        ItemStack held = player.getItemInHand(InteractionHand.MAIN_HAND);
-
-        // ① 潜行 + 空手 = 检测结构
-        if (player.isShiftKeyDown() && held.isEmpty()) {
-            int tier = FurnaceStructure.detectTier(level, pos);
-            if (tier <= 0) {
-                player.displayClientMessage(Component.translatable("message.godsmith.furnace_no_structure")
-                        .withStyle(ChatFormatting.RED), false);
-                return InteractionResult.SUCCESS;
-            }
-            furnace.setTier(tier);
-            level.setBlock(pos, state.setValue(TIER, tier), Block.UPDATE_CLIENTS);
-            player.displayClientMessage(Component.translatable("message.godsmith.furnace_formed",
-                    FurnaceStructure.describe(tier), tier).withStyle(ChatFormatting.GREEN), false);
-            level.playSound(null, pos, SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 0.8F, 0.7F);
-            if (level instanceof ServerLevel serverLevel) {
-                serverLevel.sendParticles(ParticleTypes.LAVA, pos.getX() + 0.5, pos.getY() + 1.1, pos.getZ() + 0.5,
-                        12, 0.3, 0.2, 0.3, 0.02);
-            }
+        if (level.isClientSide()) {
             return InteractionResult.SUCCESS;
         }
 
-        // ② 空手 = 取产物（没有产物就播报进度）
-        if (held.isEmpty()) {
-            return furnace.takeOutput(player);
+        // ① 潜行 + 空手 = 重新检测结构
+        if (player.isShiftKeyDown()) {
+            int detected = FurnaceStructure.detectTier(level, pos);
+            if (detected <= 0) {
+                String missing = FurnaceStructure.firstMissing(level, pos, Math.max(1, state.getValue(TIER)));
+                player.displayClientMessage(Component.translatable("message.godsmith.furnace_missing",
+                        missing == null ? "-" : missing).withStyle(ChatFormatting.RED), false);
+                return InteractionResult.SUCCESS;
+            }
+            level.setBlock(pos, state.setValue(TIER, detected), Block.UPDATE_ALL);
+            furnace.setTier(detected);
+            player.displayClientMessage(Component.translatable("message.godsmith.furnace_formed",
+                    FurnaceStructure.describe(detected), detected).withStyle(ChatFormatting.GREEN), false);
+            return InteractionResult.SUCCESS;
         }
 
-        // ③ 手持物品 = 尝试投入
-        return furnace.insertInput(player, held);
+        // ② 没成型：告诉玩家差什么，而不是默默没反应
+        int tier = state.getValue(TIER);
+        if (tier <= 0) {
+            String missing = FurnaceStructure.firstMissing(level, pos, 1);
+            player.displayClientMessage(Component.translatable("message.godsmith.furnace_missing",
+                    missing == null ? "-" : missing).withStyle(ChatFormatting.RED), false);
+            return InteractionResult.SUCCESS;
+        }
+
+        // ③ 成型 + 空手 = 打开界面
+        if (player instanceof ServerPlayer serverPlayer) {
+            serverPlayer.openMenu(furnace, pos);
+        }
+        return InteractionResult.SUCCESS;
+    }
+
+    /**
+     * 自检专用入口：模拟「玩家手持某物品右键核心」。
+     * <p>
+     * {@code useItemOn} 是 protected 的，游戏里由 {@code ServerPlayerGameMode#useItemOn} 触发，
+     * 测试代码拿不到；这里提供一个薄封装，保证自检走的是**和玩家完全同一条**代码路径。
+     */
+    public static boolean rightClickWithItem(Level level, BlockPos pos, Player player, ItemStack held) {
+        BlockHitResult hit = new BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(pos),
+                net.minecraft.core.Direction.UP, pos, false);
+        return level.getBlockState(pos).useItemOn(held, level, player, InteractionHand.MAIN_HAND, hit)
+                .consumesAction();
     }
 
     @Override
@@ -133,5 +288,13 @@ public class MaterialFurnaceCoreBlock extends Block implements EntityBlock {
             furnace.dropContents();
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+    /**
+     * 放置时给个初始朝向之外的便利：把 tier 归零（防止把成型的核心挖下来再放变成「幽灵成型」）。
+     */
+    @Override
+    public BlockState getStateForPlacement(BlockPlaceContext context) {
+        return this.defaultBlockState();
     }
 }

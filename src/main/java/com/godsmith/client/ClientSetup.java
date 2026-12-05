@@ -103,6 +103,13 @@ public final class ClientSetup {
         pose.mulPose(Axis.ZP.rotation(-progress * 0.18F));
     }
 
+    /** 材料熔炉界面：菜单类型 → Screen。 */
+    @SubscribeEvent
+    public static void onRegisterScreens(net.neoforged.neoforge.client.event.RegisterMenuScreensEvent event) {
+        event.register(com.godsmith.registry.ModMenus.MATERIAL_FURNACE.get(), MaterialFurnaceScreen::new);
+        Godsmith.LOGGER.info("[client] 材料熔炉界面已注册");
+    }
+
     @SubscribeEvent
     public static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerBlockEntityRenderer(ModBlockEntities.ENHANCEMENT_TABLE.get(), EnhancementTableRenderer::new);

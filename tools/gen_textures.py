@@ -528,6 +528,55 @@ def enhancement_table_gui():
     save(img, "gui/container/enhancement_table.png")
 
 
+def material_furnace_gui():
+    """
+    材料熔炉界面底图（原料槽 / 产物槽 / 进度箭头）。
+
+    坐标必须和 MaterialFurnaceMenu 对齐：
+      原料槽 (56,35) 产物槽 (116,35) 进度箭头 (79,37) 24x16
+      玩家背包 3x9 从 (8,84) 起、快捷栏 (8,142)
+    箭头「已填充」版本画在 (79,166) 处，Screen 按进度裁剪那一段盖上来。
+    """
+    w, h = 176, 166
+    canvas = 256
+    img = Image.new("RGBA", (canvas, canvas), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    bg = (198, 198, 198, 255)
+    light, dark = (255, 255, 255, 255), (85, 85, 85, 255)
+    slot_fill, slot_shadow = (139, 139, 139, 255), (55, 55, 55, 255)
+
+    d.rectangle([0, 0, w - 1, h - 1], fill=bg)
+    d.line([(0, 0), (w - 1, 0)], fill=light)
+    d.line([(0, 0), (0, h - 1)], fill=light)
+    d.line([(0, h - 1), (w - 1, h - 1)], fill=dark)
+    d.line([(w - 1, 0), (w - 1, h - 1)], fill=dark)
+
+    def slot(x, y):
+        d.rectangle([x - 1, y - 1, x + 16, y + 16], fill=slot_shadow)
+        d.rectangle([x, y, x + 15, y + 15], fill=slot_fill)
+
+    slot(56, 35)
+    slot(116, 35)
+
+    def arrow(oy, color):
+        """画一支朝右的箭头；oy 是纵向偏移（空槽 0 / 填充版 129）。"""
+        x0, y0 = 79, 37 + oy
+        d.rectangle([x0, y0 + 6, x0 + 13, y0 + 9], fill=color)          # 箭杆
+        for i in range(7):                                               # 箭头（三角）
+            d.line([(x0 + 14 + i, y0 + 3 + i), (x0 + 14 + i, y0 + 12 - i)], fill=color)
+
+    arrow(0, slot_fill)                       # 底图：空槽灰箭头
+    arrow(129, (255, 170, 60, 255))           # 填充：橙色（y=166 起）
+
+    for row in range(3):
+        for col in range(9):
+            slot(8 + col * 18, 84 + row * 18)
+    for col in range(9):
+        slot(8 + col * 18, 142)
+
+    save(img, "gui/container/material_furnace.png")
+
+
 def preview_sheet():
     """
     把生成好的贴图放大拼成一张预览图，方便肉眼检查。
@@ -855,6 +904,7 @@ def main():
     slag()
     tabletop_top()
     enhancement_table_gui()
+    material_furnace_gui()
     preview_sheet()
     print("完成。")
 

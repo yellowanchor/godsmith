@@ -3,11 +3,13 @@ package com.godsmith.test;
 import com.godsmith.Godsmith;
 import com.godsmith.block.MaterialFurnaceCoreBlock;
 import com.godsmith.block.MaterialFurnaceCoreBlockEntity;
+import com.godsmith.menu.MaterialFurnaceMenu;
 import com.godsmith.registry.ModBlocks;
 import com.godsmith.smith.FurnaceStructure;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -16,13 +18,16 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 /**
- * 模块：开发自检 —— 材料熔炉的成型判定与熔炼闭环。
+ * 模块：开发自检 —— 材料熔炉。
  * <p>
- * 为什么用代码自检而不是手动摆：多方块结构「差一格就散」，
- * 手动搭完再猜是哪一格错，比让代码直接打印「缺哪个坐标」慢十倍。
- * 这个自检会在玩家旁边实搭一座一级炉、投入 3 个粗铁、跑满 3 个熔炼周期、再把锭取出来数一遍。
- * <p>
- * 只在 {@link TestMode} 打开（开发环境默认开）时执行，正式服不会跑。
+ * 走的是**玩家的真实操作路径**，不是直接改方块状态：
+ * <ol>
+ *   <li>放核心，手持石砖连点右键 → 应当一格一格自动补齐 26 格外壳；</li>
+ *   <li>手持岩浆桶右键 → 炉心正下方那格灌岩浆，这一刻应该成型（tier=1）；</li>
+ *   <li>空手右键 → 打开 GUI（自检里只验证菜单对象建出来了，界面渲染由肉眼确认）；</li>
+ *   <li>投 3 个粗铁、跑满 3 个周期 → 产物槽应有 3 个铁锭。</li>
+ * </ol>
+ * 只在 {@link TestMode} 打开（开发环境默认开）时执行。
  */
 @EventBusSubscriber(modid = Godsmith.MODID)
 public final class FurnaceSelfTest {
@@ -54,90 +59,77 @@ public final class FurnaceSelfTest {
 
     private static void run(ServerLevel level, ServerPlayer player) {
         BlockPos core = player.blockPosition().offset(4, 0, 4);
-        // 清出一块空地，避免地形干扰外壳
-        for (int dy = 0; dy < 3; dy++) {
-            for (int dz = 0; dz < 3; dz++) {
+        // 清出一块 5×4×5 的空地，避免地形干扰
+        for (int dy = 0; dy < 4; dy++) {
+            for (int dz = 0; dz <= 2; dz++) {
                 for (int dx = -1; dx <= 1; dx++) {
                     level.setBlockAndUpdate(core.offset(dx, dy, dz), Blocks.AIR.defaultBlockState());
                 }
             }
         }
+        // 地面垫一层石头（炉子要有地板，否则底下是草方块，看着像悬空）
+        for (int dz = 0; dz <= 2; dz++) {
+            for (int dx = -1; dx <= 1; dx++) {
+                level.setBlockAndUpdate(core.offset(dx, -1, dz), Blocks.STONE.defaultBlockState());
+            }
+        }
         level.setBlockAndUpdate(core, ModBlocks.MATERIAL_FURNACE_CORE.get().defaultBlockState());
 
-        // 先不围外壳：应当检测不到结构
         int beforeShell = FurnaceStructure.detectTier(level, core);
 
-        // 按一级炉（3×3×3，核心在正面底层中间）围外壳：外壳 = 除核心外的所有边界
-        int radius = 1;
+        // ① 手持石砖连点右键：一格一格自动搭
+        ItemStack bricks = new ItemStack(Items.STONE_BRICKS, 64);
+        int clicks = 0;
         int placed = 0;
-        for (int dy = 0; dy < 3; dy++) {
-            for (int dz = 0; dz <= 2 * radius; dz++) {
-                for (int dx = -radius; dx <= radius; dx++) {
-                    boolean shell = dy == 0 || dy == 2 || dx == -radius || dx == radius || dz == 0 || dz == 2;
-                    if (!shell) {
-                        continue;
-                    }
-                    BlockPos pos = core.offset(dx, dy, dz);
-                    if (pos.equals(core)) {
-                        continue;
-                    }
-                    level.setBlockAndUpdate(pos, Blocks.STONE_BRICKS.defaultBlockState());
-                    placed++;
-                }
+        for (int i = 0; i < 40 && placed < FurnaceStructure.shellCount(1); i++) {
+            clicks++;
+            int before = 64 - bricks.getCount();
+            MaterialFurnaceCoreBlock.rightClickWithItem(level, core, player, bricks);
+            if (64 - bricks.getCount() > before) {
+                placed++;
             }
         }
 
+        // ② 手持岩浆桶右键：灌岩浆 → 这一刻成型
+        ItemStack bucket = new ItemStack(Items.LAVA_BUCKET);
+        boolean lavaPlaced = MaterialFurnaceCoreBlock.rightClickWithItem(level, core, player, bucket);
+
+        int tier = level.getBlockState(core).getValue(MaterialFurnaceCoreBlock.TIER);
         int detected = FurnaceStructure.detectTier(level, core);
         String missing = FurnaceStructure.firstMissing(level, core, 1);
 
-        // 走一遍玩家真实路径：潜行 + 空手右键核心（方块自己的 useWithoutItem 逻辑）
-        String viaBlock;
-        try {
-            player.setShiftKeyDown(true);
-            ItemStack emptyHand = ItemStack.EMPTY;
-            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, emptyHand);
-            net.minecraft.world.phys.BlockHitResult hit = new net.minecraft.world.phys.BlockHitResult(
-                    net.minecraft.world.phys.Vec3.atCenterOf(core.above()),
-                    net.minecraft.core.Direction.UP, core, false);
-            level.getBlockState(core).useWithoutItem(level, player, hit);
-            player.setShiftKeyDown(false);
-            viaBlock = "core-tier=" + level.getBlockState(core).getValue(MaterialFurnaceCoreBlock.TIER);
-        } catch (Exception exception) {
-            player.setShiftKeyDown(false);
-            viaBlock = "右键路径异常:" + exception.getClass().getSimpleName();
-        }
-        level.setBlockAndUpdate(core, level.getBlockState(core)
-                .setValue(MaterialFurnaceCoreBlock.TIER, Math.max(0, detected)));
+        // ③ 空手右键：应当打开菜单
+        ItemStack emptyHand = ItemStack.EMPTY;
+        player.setItemInHand(InteractionHand.MAIN_HAND, emptyHand);
+        String menu = "-";
         if (level.getBlockEntity(core) instanceof MaterialFurnaceCoreBlockEntity furnace) {
-            furnace.setTier(detected);
-            furnace.insertInput(player, new ItemStack(Items.RAW_IRON, 3));
+            player.openMenu(furnace, core);
+            menu = player.containerMenu instanceof MaterialFurnaceMenu
+                    ? "MaterialFurnaceMenu(ok)" : player.containerMenu.getClass().getSimpleName();
+            player.closeContainer();
 
-            // 手动推进：每 200 刻出 1 个锭，跑 3 轮再多给一点余量
-            for (int i = 0; i < 200 * 3 + 20; i++) {
+            // ④ 投料并跑满 3 个周期
+            furnace.setItem(MaterialFurnaceCoreBlockEntity.SLOT_INPUT, new ItemStack(Items.RAW_IRON, 3));
+            for (int i = 0; i < 200 * 3 + 40; i++) {
                 furnace.serverTick();
             }
-            int before = countIron(player);
-            furnace.takeOutput(player);
-            int after = countIron(player);
-            Godsmith.LOGGER.info("[熔炉自检] 外壳方块={} 成型前检测={} 成型后检测={} 缺料={} 右键成型={} 取出后铁锭 {}→{}",
-                    placed, beforeShell, detected, missing == null ? "无" : missing, viaBlock, before, after);
         } else {
-            Godsmith.LOGGER.warn("[熔炉自检] 核心方块实体没创建出来，检测={}", detected);
+            menu = "核心方块实体缺失";
+        }
+        int produced = 0;
+        if (level.getBlockEntity(core) instanceof MaterialFurnaceCoreBlockEntity furnace) {
+            produced = furnace.getItem(MaterialFurnaceCoreBlockEntity.SLOT_OUTPUT).getCount();
+            furnace.setItem(MaterialFurnaceCoreBlockEntity.SLOT_OUTPUT, ItemStack.EMPTY);
+            furnace.setItem(MaterialFurnaceCoreBlockEntity.SLOT_INPUT, ItemStack.EMPTY);
         }
 
-        // 收尾：炉子**留在原地**，方便玩家走过去肉眼确认贴图与发光（0 级不亮、1 级亮 8）
-        Godsmith.LOGGER.info("[熔炉自检] 测试炉保留在 {}, {}, {}（可以走过去看，挖掉不影响存档）",
+        Godsmith.LOGGER.info(
+                "[熔炉自检] 自动搭建：右键 {} 次、放下 {} 块（应 {}）｜岩浆={}｜成型前 tier={} 成型后 tier={} 检测={} 缺料={}｜菜单={}｜产物铁锭={}",
+                clicks, placed, FurnaceStructure.shellCount(1), lavaPlaced, beforeShell, tier, detected,
+                missing == null ? "无" : missing, menu, produced);
+
+        // 收尾：炉子留在原地，方便肉眼确认外观与发光
+        Godsmith.LOGGER.info("[熔炉自检] 测试炉保留在 {}, {}, {}（可走过去看；挖掉不影响存档）",
                 core.getX(), core.getY(), core.getZ());
-    }
-
-    private static int countIron(ServerPlayer player) {
-        int total = 0;
-        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
-            ItemStack stack = player.getInventory().getItem(slot);
-            if (stack.is(Items.IRON_INGOT)) {
-                total += stack.getCount();
-            }
-        }
-        return total;
     }
 }

@@ -324,6 +324,25 @@ EN = {
     "attribute.name.generic.movement_speed": "Movement Speed",
 }
 
+ZH.update({
+    "container.godsmith.material_furnace": "材料熔炉",
+    "message.godsmith.furnace_formed": "材料熔炉成型：{0}（Lv.{1}）",
+    "message.godsmith.furnace_missing": "结构不完整，还缺：{0}",
+    "message.godsmith.furnace_input_full": "原料槽已满",
+    "message.godsmith.furnace_casing_done": "外壳已经补齐，下一步在炉心正下方倒岩浆",
+    "message.godsmith.furnace_need_casing": "先把外壳补齐，再倒岩浆",
+    "message.godsmith.furnace_lava_done": "岩浆已就位，熔炉开始工作",
+})
+EN.update({
+    "container.godsmith.material_furnace": "Material Furnace",
+    "message.godsmith.furnace_formed": "Material furnace formed: {0} (Lv.{1})",
+    "message.godsmith.furnace_missing": "Structure incomplete, missing: {0}",
+    "message.godsmith.furnace_input_full": "Input slot is full",
+    "message.godsmith.furnace_casing_done": "Casing complete - now pour lava under the core",
+    "message.godsmith.furnace_need_casing": "Complete the casing before pouring lava",
+    "message.godsmith.furnace_lava_done": "Lava in place, furnace is running",
+})
+
 dump(ASSETS / "lang/zh_cn.json", ZH)
 dump(ASSETS / "lang/en_us.json", EN)
 
