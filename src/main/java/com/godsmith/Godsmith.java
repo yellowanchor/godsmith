@@ -46,6 +46,9 @@ public class Godsmith {
         ModBlockEntities.BLOCK_ENTITIES.register(modBus);
         ModDataComponents.DATA_COMPONENTS.register(modBus);
         ModRecipes.SERIALIZERS.register(modBus);
+        // 配方「类型」必须单独注册：只注册序列化器的话，数据包解析会报
+        // "Trying to access unbound value: ResourceKey[minecraft:recipe_type / godsmith:xxx]"
+        com.godsmith.registry.ModRecipeTypes.RECIPE_TYPES.register(modBus);
         ModCreativeTabs.TABS.register(modBus);
 
         LOGGER.info("神匠 Godsmith 已加载");

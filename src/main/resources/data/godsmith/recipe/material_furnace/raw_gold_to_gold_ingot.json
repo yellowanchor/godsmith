@@ -1,0 +1,12 @@
+{
+  "type": "godsmith:material_furnace",
+  "input": {
+    "item": "minecraft:raw_gold"
+  },
+  "result": {
+    "id": "minecraft:gold_ingot",
+    "count": 1
+  },
+  "ticks": 200,
+  "tier": 1
+}

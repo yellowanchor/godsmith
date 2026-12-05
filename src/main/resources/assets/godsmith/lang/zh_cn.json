@@ -71,6 +71,7 @@
   "hammer_theme.godsmith.7": "赤炎锻火",
   "message.godsmith.theme_changed": "锻造锤外观已换成：%s",
   "block.godsmith.forge_anvil": "装备锻造台",
+  "block.godsmith.material_furnace_core": "材料熔炉核心",
   "message.godsmith.anvil_placed": "已放上砧面（空手右键可取回）",
   "message.godsmith.anvil_full": "砧面已经摆满了",
   "message.godsmith.anvil_empty": "砧面上没有东西",

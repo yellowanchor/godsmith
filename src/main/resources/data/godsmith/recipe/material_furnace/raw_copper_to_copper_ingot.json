@@ -1,0 +1,12 @@
+{
+  "type": "godsmith:material_furnace",
+  "input": {
+    "item": "minecraft:raw_copper"
+  },
+  "result": {
+    "id": "minecraft:copper_ingot",
+    "count": 1
+  },
+  "ticks": 200,
+  "tier": 1
+}

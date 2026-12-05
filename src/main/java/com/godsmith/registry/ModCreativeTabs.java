@@ -83,6 +83,10 @@ public final class ModCreativeTabs {
             () -> CreativeModeTab.builder()
                     .title(Component.translatable("itemGroup.godsmith.blocks"))
                     .icon(() -> new ItemStack(ModBlocks.ENHANCEMENT_TABLE_ITEM.get()))
-                    .displayItems((params, output) -> output.accept(ModBlocks.ENHANCEMENT_TABLE_ITEM.get()))
+                    .displayItems((params, output) -> {
+                        output.accept(ModBlocks.ENHANCEMENT_TABLE_ITEM.get());
+                        output.accept(ModBlocks.FORGE_ANVIL_ITEM.get());
+                        output.accept(ModBlocks.MATERIAL_FURNACE_CORE_ITEM.get());
+                    })
                     .build());
 }

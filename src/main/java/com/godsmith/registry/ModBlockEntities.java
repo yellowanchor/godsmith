@@ -28,6 +28,12 @@ public final class ModBlockEntities {
                     .of(EnhancementTableBlockEntity::new, ModBlocks.ENHANCEMENT_TABLE.get())
                     .build(null));
 
+    /** 材料熔炉核心的方块实体（一炉一料的熔炼逻辑）。 */
+    public static final Supplier<BlockEntityType<com.godsmith.block.MaterialFurnaceCoreBlockEntity>> MATERIAL_FURNACE_CORE =
+            BLOCK_ENTITIES.register("material_furnace_core", () -> BlockEntityType.Builder
+                    .of(com.godsmith.block.MaterialFurnaceCoreBlockEntity::new, ModBlocks.MATERIAL_FURNACE_CORE.get())
+                    .build(null));
+
     /** 装备锻造台（铁砧）的方块实体。 */
     public static final Supplier<BlockEntityType<ForgeAnvilBlockEntity>> FORGE_ANVIL =
             BLOCK_ENTITIES.register("forge_anvil", () -> BlockEntityType.Builder

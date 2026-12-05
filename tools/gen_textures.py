@@ -801,6 +801,43 @@ def primordial_metal():
     save_animated(frames, "item/primordial_metal.png", frametime=3)
 
 
+
+# ---------------- 材料熔炉核心（多方块机器的核心方块） ----------------
+# 16×16 满图（方块贴图不能透明）：石面 + 金属边框 + 中间发光炉口。
+MATERIAL_FURNACE_CORE_ROWS = [
+    "MMMMMMMMMMMMMMMM",
+    "M##############M",
+    "M#ssssssssssss#M",
+    "M#sSSssssssSSs#M",
+    "M#ssssssssssss#M",
+    "M#sss######sss#M",
+    "M#sss#gggg#sss#M",
+    "M#sss#gGGg#sss#M",
+    "M#sss#gGGg#sss#M",
+    "M#sss#gggg#sss#M",
+    "M#sss######sss#M",
+    "M#ssssssssssss#M",
+    "M#sSSssssssSSs#M",
+    "M#ssssssssssss#M",
+    "M##############M",
+    "MMMMMMMMMMMMMMMM",
+]
+MATERIAL_FURNACE_CORE_PALETTE = {
+    "M": (168, 172, 180, 255),   # 金属边框（受光）
+    "#": (58, 54, 60, 255),      # 深色勾边
+    "s": (96, 94, 102, 255),     # 石面
+    "S": (118, 116, 126, 255),   # 石面高光
+    "g": (226, 132, 60, 255),    # 炉口外焰
+    "G": (255, 214, 130, 255),   # 炉口内焰
+}
+
+
+def material_furnace_core() -> None:
+    img = new_image()
+    from_rows(img, MATERIAL_FURNACE_CORE_ROWS, MATERIAL_FURNACE_CORE_PALETTE)
+    save(img, "block/material_furnace_core.png")
+
+
 def main():
     print("生成神匠占位贴图……")
     reinforcement_stone()
@@ -809,6 +846,7 @@ def main():
     protection_charm()
     masterwork_items()
     affix_codexes()
+    material_furnace_core()
     material_items()
     starmetal_ingot()
     orichalcum_ingot()

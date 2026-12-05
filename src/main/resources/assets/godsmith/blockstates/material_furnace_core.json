@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "tier=0": {
+      "model": "godsmith:block/material_furnace_core"
+    },
+    "tier=1": {
+      "model": "godsmith:block/material_furnace_core"
+    },
+    "tier=2": {
+      "model": "godsmith:block/material_furnace_core"
+    },
+    "tier=3": {
+      "model": "godsmith:block/material_furnace_core"
+    },
+    "tier=4": {
+      "model": "godsmith:block/material_furnace_core"
+    }
+  }
+}

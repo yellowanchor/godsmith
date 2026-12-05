@@ -91,6 +91,7 @@ ZH = {
     "hammer_theme.godsmith.7": "赤炎锻火",
     "message.godsmith.theme_changed": "锻造锤外观已换成：%s",
     "block.godsmith.forge_anvil": "装备锻造台",
+    "block.godsmith.material_furnace_core": "材料熔炉核心",
     "message.godsmith.anvil_placed": "已放上砧面（空手右键可取回）",
     "message.godsmith.anvil_full": "砧面已经摆满了",
     "message.godsmith.anvil_empty": "砧面上没有东西",
@@ -243,11 +244,21 @@ EN = {
     "hammer_theme.godsmith.7": "Ember Forge",
     "message.godsmith.theme_changed": "Hammer theme changed to: %s",
     "block.godsmith.forge_anvil": "Forge Anvil",
+    "block.godsmith.material_furnace_core": "Material Furnace Core",
     "message.godsmith.anvil_placed": "Placed on the anvil (empty hand to take back)",
     "message.godsmith.anvil_full": "The anvil is full",
     "message.godsmith.anvil_empty": "Nothing on the anvil",
     "message.godsmith.anvil_need_material": "Put materials on the anvil first",
     "message.godsmith.anvil_not_ready": "Forging recipes are not ready yet; materials returned",
+    "message.godsmith.furnace_formed": "Furnace formed: %s (tier %s)",
+    "message.godsmith.furnace_no_structure": "Incomplete structure: the casing must be a hollow box of stone bricks",
+    "message.godsmith.furnace_wrong_item": "This item cannot be smelted here",
+    "message.godsmith.furnace_input_full": "The furnace already holds another material",
+    "message.godsmith.furnace_inserted": "Inserted %s ×%s",
+    "message.godsmith.furnace_taken": "Took %s ×%s",
+    "message.godsmith.furnace_progress": "Smelting… %s%%",
+    "message.godsmith.furnace_not_formed": "Furnace is not formed (sneak + empty hand to check)",
+    "message.godsmith.furnace_no_input": "The furnace is empty; insert some ore",
     "message.godsmith.anvil_failed": "Forge failed - floor {0}, {1}% chance, additives consumed",
     "message.godsmith.anvil_forged": "Forged: {0} - {1} (floor {2})",
     "message.godsmith.anvil_no_material_quality": "This material has no profile; its base quality is unknown",
@@ -703,8 +714,51 @@ dump(DATA / "godsmith/tags/item/affix_catalysts.json", {
     ],
 })
 
+
+# ---------------- 材料熔炉核心（多方块机器的唯一核心方块） ----------------
+# 方块状态用 tier 0~4 表示「未成型 / 一~四级」；四个变体共用同一个模型，
+# 后续要按等级换材质时，只要在这里指向不同模型即可，Java 侧不用改。
+dump(ASSETS / "models/item/material_furnace_core.json",
+     {"parent": "godsmith:block/material_furnace_core"})
+dump(ASSETS / "models/block/material_furnace_core.json",
+     {"parent": "minecraft:block/cube_all",
+      "textures": {"all": "godsmith:block/material_furnace_core"}})
+dump(ASSETS / "blockstates/material_furnace_core.json", {
+    "variants": {f"tier={tier}": {"model": "godsmith:block/material_furnace_core"} for tier in range(5)}
+})
+
+# 外壳标签：多方块结构只认这个标签，玩家可以用任意石砖系方块围炉子
+dump(DATA / "godsmith/tags/block/furnace_casing.json", {
+    "values": [
+        "minecraft:stone_bricks",
+        "minecraft:cracked_stone_bricks",
+        "minecraft:mossy_stone_bricks",
+        "minecraft:chiseled_stone_bricks",
+        "minecraft:bricks",
+    ]
+})
+
+# 熔炼配方：粗矿 → 锭（200 刻）；矿石直接炼（400 刻，作为懒得挖粗矿时的替代路径）
+_MATERIAL_FURNACE_RECIPES = {
+    "raw_iron_to_iron_ingot": ("minecraft:raw_iron", "minecraft:iron_ingot", 200, 1),
+    "raw_copper_to_copper_ingot": ("minecraft:raw_copper", "minecraft:copper_ingot", 200, 1),
+    "raw_gold_to_gold_ingot": ("minecraft:raw_gold", "minecraft:gold_ingot", 200, 1),
+    "iron_ore_to_iron_ingot": ("minecraft:iron_ore", "minecraft:iron_ingot", 400, 1),
+    "deepslate_iron_ore_to_iron_ingot": ("minecraft:deepslate_iron_ore", "minecraft:iron_ingot", 400, 1),
+    "copper_ore_to_copper_ingot": ("minecraft:copper_ore", "minecraft:copper_ingot", 400, 1),
+    "gold_ore_to_gold_ingot": ("minecraft:gold_ore", "minecraft:gold_ingot", 400, 1),
+}
+for _id, (_in, _out, _ticks, _tier) in _MATERIAL_FURNACE_RECIPES.items():
+    dump(DATA / f"godsmith/recipe/material_furnace/{_id}.json", {
+        "type": "godsmith:material_furnace",
+        "input": {"item": _in},
+        "result": {"id": _out, "count": 1},
+        "ticks": _ticks,
+        "tier": _tier,
+    })
+
 dump(DATA / "minecraft/tags/block/mineable/pickaxe.json", {
-    "values": ["godsmith:enhancement_table"],
+    "values": ["godsmith:enhancement_table", "godsmith:material_furnace_core"],
 })
 
 print("数据文件生成完毕")

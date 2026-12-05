@@ -2,7 +2,11 @@ package com.godsmith.registry;
 
 import com.godsmith.Godsmith;
 import com.godsmith.recipe.AffixSmithingRecipe;
+import com.godsmith.recipe.MaterialFurnaceRecipe;
+import com.mojang.serialization.MapCodec;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
@@ -29,4 +33,18 @@ public final class ModRecipes {
      */
     public static final Supplier<RecipeSerializer<AffixSmithingRecipe>> AFFIX_SMITHING =
             SERIALIZERS.register("affix_smithing", AffixSmithingRecipe.Serializer::new);
+
+    /** 材料熔炉：矿石/粗矿 → 锭，带「炉级」与「耗时」两个原版没有的字段。 */
+    public static final Supplier<RecipeSerializer<MaterialFurnaceRecipe>> MATERIAL_FURNACE =
+            SERIALIZERS.register("material_furnace", () -> new RecipeSerializer<>() {
+                @Override
+                public MapCodec<MaterialFurnaceRecipe> codec() {
+                    return MaterialFurnaceRecipe.CODEC;
+                }
+
+                @Override
+                public StreamCodec<RegistryFriendlyByteBuf, MaterialFurnaceRecipe> streamCodec() {
+                    return MaterialFurnaceRecipe.STREAM_CODEC;
+                }
+            });
 }

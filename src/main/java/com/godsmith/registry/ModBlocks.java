@@ -50,4 +50,20 @@ public final class ModBlocks {
 
     public static final DeferredItem<BlockItem> ENHANCEMENT_TABLE_ITEM =
             ModItems.ITEMS.registerSimpleBlockItem("enhancement_table", ENHANCEMENT_TABLE);
+
+    /**
+     * 材料熔炉核心：多方块机器只放这一格，tier 用 blockstate 表示 0（未成型）/1~4。
+     * 硬度给高一点（4.5 / 6.0）：它是整台机器的「命门」，被随手挖掉会很烦。
+     */
+    public static final DeferredBlock<com.godsmith.block.MaterialFurnaceCoreBlock> MATERIAL_FURNACE_CORE =
+            BLOCKS.registerBlock("material_furnace_core", com.godsmith.block.MaterialFurnaceCoreBlock::new,
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.STONE)
+                            .strength(4.5F, 6.0F)
+                            .requiresCorrectToolForDrops()
+                            .sound(SoundType.STONE)
+                            .lightLevel(state -> state.getValue(com.godsmith.block.MaterialFurnaceCoreBlock.TIER) > 0 ? 8 : 0));
+
+    public static final DeferredItem<BlockItem> MATERIAL_FURNACE_CORE_ITEM =
+            ModItems.ITEMS.registerSimpleBlockItem("material_furnace_core", MATERIAL_FURNACE_CORE);
 }
