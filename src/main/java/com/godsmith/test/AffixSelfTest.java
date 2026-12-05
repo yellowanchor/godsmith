@@ -44,7 +44,7 @@ public final class AffixSelfTest {
 
     @SubscribeEvent
     public static void onServerStarted(ServerStartedEvent event) {
-        if (done || !TestMode.isEnabled()) {
+        if (done || !TestMode.isAutoSelfTest()) {
             return;
         }
         done = true;

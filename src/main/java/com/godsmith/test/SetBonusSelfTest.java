@@ -44,7 +44,7 @@ public final class SetBonusSelfTest {
 
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
-        if (!TestMode.isEnabled()) {
+        if (!TestMode.isAutoSelfTest()) {
             return;
         }
         MinecraftServer server = event.getServer();

@@ -46,7 +46,7 @@ public final class CodexSelfTest {
 
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
-        if (done || !TestMode.isEnabled()) {
+        if (done || !TestMode.isAutoSelfTest()) {
             return;
         }
         var server = event.getServer();

@@ -34,7 +34,7 @@ public final class MaterialSelfTest {
 
     @SubscribeEvent
     public static void onServerStarted(ServerStartedEvent event) {
-        if (!TestMode.isEnabled()) {
+        if (!TestMode.isAutoSelfTest()) {
             return;
         }
 

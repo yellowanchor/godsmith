@@ -37,7 +37,7 @@ public final class ClientTooltipProbe {
 
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
-        if (done || !TestMode.isEnabled()) {
+        if (done || !TestMode.isAutoSelfTest()) {
             return;
         }
         Minecraft mc = Minecraft.getInstance();

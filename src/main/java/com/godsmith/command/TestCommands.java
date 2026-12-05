@@ -3,6 +3,7 @@ package com.godsmith.command;
 import com.godsmith.Godsmith;
 import com.godsmith.affix.AffixManager;
 import com.godsmith.client.ClientReloader;
+import com.godsmith.test.TestMode;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.CommandDispatcher;
 import net.minecraft.commands.CommandSourceStack;
@@ -47,11 +48,30 @@ public final class TestCommands {
                         .requires(source -> source.hasPermission(2))
                         .then(Commands.literal("reload")
                                 .executes(context -> reload(context.getSource())))
+                        .then(Commands.literal("selftest")
+                                .then(Commands.literal("on")
+                                        .executes(context -> toggleSelfTest(context.getSource(), true)))
+                                .then(Commands.literal("off")
+                                        .executes(context -> toggleSelfTest(context.getSource(), false))))
                         .then(Commands.literal("test")
                                 .then(Commands.literal("setup")
                                         .executes(context -> testSetup(context.getSource())))
                                 .then(Commands.literal("reset")
                                         .executes(context -> testReset(context.getSource())))));
+    }
+
+    /**
+     * 开关「进游戏自动跑自检」。
+     * <p>
+     * 默认关闭：那些自检会切生存、穿脱装备、扣血、改方块、留测试炉，
+     * 正常玩的时候不该自己跑。想看证据时在游戏里手动打开。
+     */
+    private static int toggleSelfTest(CommandSourceStack source, boolean on) {
+        TestMode.setAutoSelfTest(on);
+        source.sendSuccess(() -> Component.literal(
+                on ? "[Godsmith] 自动自检已开启（重新进世界后仍会按刻度跑）"
+                   : "[Godsmith] 自动自检已关闭"), false);
+        return 1;
     }
 
     /**

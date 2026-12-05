@@ -30,12 +30,41 @@ public final class TestMode {
     /** 只检测一次：开关不希望游戏中途变化，避免命令树和实际行为不一致。 */
     private static final boolean ENABLED = detect();
 
+    /**
+     * 进游戏时是否自动跑那一堆自检（套装共鸣、词条、炉渣、铁砧、熔炉……）。
+     * <p>
+     * 【默认关闭】这些自检会强制切生存、穿脱装备、扣血、改方块、刷测试炉，
+     * 正常进游戏时跑它们既吓人又污染存档。只有显式开关时才自动跑：
+     * {@code -Dgodsmith.selftest=true} 或环境变量 {@code GODSMITH_SELFTEST=true}，
+     * 游戏内也可以用 {@code /godsmith selftest on} 临时打开。
+     */
+    private static volatile boolean autoSelfTest = detectAutoSelfTest();
+
     private TestMode() {
     }
 
     /** 测试模式是否开启。 */
     public static boolean isEnabled() {
         return ENABLED;
+    }
+
+    /** 是否自动跑自检（默认 false，必须显式打开）。 */
+    public static boolean isAutoSelfTest() {
+        return ENABLED && autoSelfTest;
+    }
+
+    /** 游戏内临时开关，供 /godsmith selftest 使用。 */
+    public static void setAutoSelfTest(boolean on) {
+        autoSelfTest = on;
+        Godsmith.LOGGER.info("[test] 自动自检 -> {}", on ? "开启" : "关闭");
+    }
+
+    private static boolean detectAutoSelfTest() {
+        String property = System.getProperty("godsmith.selftest");
+        if (property != null) {
+            return truthy(property);
+        }
+        return truthy(System.getenv("GODSMITH_SELFTEST"));
     }
 
     private static boolean detect() {

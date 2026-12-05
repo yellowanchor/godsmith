@@ -39,7 +39,7 @@ public final class FurnaceSelfTest {
 
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
-        if (done || !TestMode.isEnabled()) {
+        if (done || !TestMode.isAutoSelfTest()) {
             return;
         }
         if (event.getServer().getTickCount() < TICK) {

@@ -29,7 +29,7 @@ public final class ForgeAnvilSelfTest {
 
     @SubscribeEvent
     public static void onServerStarted(ServerStartedEvent event) {
-        if (!TestMode.isEnabled()) {
+        if (!TestMode.isAutoSelfTest()) {
             return;
         }
         var registries = event.getServer().registryAccess();
