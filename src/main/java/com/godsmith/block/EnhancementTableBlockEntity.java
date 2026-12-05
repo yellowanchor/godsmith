@@ -214,6 +214,8 @@ public class EnhancementTableBlockEntity extends BlockEntity {
             }
             this.items.set(SLOT_EQUIPMENT, ItemStack.EMPTY);
             this.sync();
+            // 装备碎掉：用铁砧被砸碎的音效，比熄灭音更有「毁了一件东西」的重量感
+            level.playSound(null, this.worldPosition, SoundEvents.ANVIL_BREAK, SoundSource.BLOCKS, 1.1F, 0.85F);
             player.displayClientMessage(Component.translatable("message.godsmith.refine_broken"), true);
             level.sendParticles(ParticleTypes.LARGE_SMOKE,
                     this.worldPosition.getX() + 0.5, this.worldPosition.getY() + 1.1, this.worldPosition.getZ() + 0.5,
