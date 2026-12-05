@@ -161,6 +161,13 @@ public class EnhancementTableBlockEntity extends BlockEntity {
      * @return 敲击结果；调用方据此决定给玩家什么提示
      */
     public StrikeResult strike(ServerLevel level, Player player) {
+        // 先判冷却：空台 / 满级时也要限速，否则按住右键每 4 刻就会重播一次动画
+        long now = level.getGameTime();
+        if (now - this.lastStrikeTick < STRIKE_COOLDOWN) {
+            return StrikeResult.COOLDOWN;
+        }
+        this.lastStrikeTick = now;
+
         ItemStack equipment = this.items.get(SLOT_EQUIPMENT);
         if (equipment.isEmpty() || !AffixManager.isAffixable(equipment)) {
             return StrikeResult.NO_EQUIPMENT;
@@ -168,13 +175,6 @@ public class EnhancementTableBlockEntity extends BlockEntity {
         if (AffixManager.getRefinement(equipment) >= AffixManager.MAX_REFINEMENT) {
             return StrikeResult.MAX_LEVEL;
         }
-
-        // 至少隔 20 刻（1 秒）才能再敲一下，避免疯狂右键刷进度
-        long now = level.getGameTime();
-        if (now - this.lastStrikeTick < STRIKE_COOLDOWN) {
-            return StrikeResult.COOLDOWN;
-        }
-        this.lastStrikeTick = now;
 
         this.hits++;
         this.sync();
