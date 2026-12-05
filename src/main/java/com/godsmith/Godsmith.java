@@ -5,7 +5,6 @@ import com.godsmith.registry.ModBlocks;
 import com.godsmith.registry.ModCreativeTabs;
 import com.godsmith.registry.ModDataComponents;
 import com.godsmith.registry.ModItems;
-import com.godsmith.registry.ModMenus;
 import com.godsmith.registry.ModRecipes;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.bus.api.IEventBus;
@@ -41,7 +40,6 @@ public class Godsmith {
         ModBlocks.BLOCKS.register(modBus);
         ModItems.ITEMS.register(modBus);
         ModBlockEntities.BLOCK_ENTITIES.register(modBus);
-        ModMenus.MENUS.register(modBus);
         ModDataComponents.DATA_COMPONENTS.register(modBus);
         ModRecipes.SERIALIZERS.register(modBus);
         ModCreativeTabs.TABS.register(modBus);

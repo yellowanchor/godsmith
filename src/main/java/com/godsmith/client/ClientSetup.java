@@ -1,13 +1,13 @@
 package com.godsmith.client;
 
 import com.godsmith.Godsmith;
-import com.godsmith.registry.ModMenus;
+import com.godsmith.registry.ModBlockEntities;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 
-/** 客户端专用注册：菜单类型 → 界面类。 */
+/** 客户端专用注册：方块实体渲染器。 */
 @EventBusSubscriber(modid = Godsmith.MODID, value = Dist.CLIENT)
 public final class ClientSetup {
     private ClientSetup() {
@@ -15,12 +15,13 @@ public final class ClientSetup {
 
     /*
      * 【类说明】客户端注册入口。
-     * 注意 value = Dist.CLIENT：这个类在专用服务端根本不会被加载，
-     * 所以里面可以直接引用 Screen 这类客户端专属类而不会崩服务端。
+     * 强化台已经改成纯交互（没有 GUI），所以这里不再注册界面，
+     * 只把「方块实体 → 渲染器」接上，让放进去的装备、强化石和护符能悬浮显示出来。
+     * 注意 value = Dist.CLIENT：这个类在专用服务端根本不会被加载。
      */
 
     @SubscribeEvent
-    public static void onRegisterScreens(RegisterMenuScreensEvent event) {
-        event.register(ModMenus.ENHANCEMENT_TABLE.get(), EnhancementTableScreen::new);
+    public static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerBlockEntityRenderer(ModBlockEntities.ENHANCEMENT_TABLE.get(), EnhancementTableRenderer::new);
     }
 }

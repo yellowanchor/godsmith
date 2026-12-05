@@ -164,7 +164,7 @@ public final class TestCommands {
         given += give(player, chestplate);
 
         // 消耗品与工具：强化石、护符、锻造模板、强化台、锻造锤
-        given += give(player, new ItemStack(com.godsmith.registry.ModItems.REINFORCEMENT_STONE.get(), 32));
+        given += give(player, new ItemStack(com.godsmith.registry.ModItems.STONE_COMMON.get(), 32));
         given += give(player, new ItemStack(com.godsmith.registry.ModItems.PROTECTION_CHARM.get(), 4));
         given += give(player, new ItemStack(com.godsmith.registry.ModItems.AFFIX_TEMPLATE.get(), 8));
         given += give(player, new ItemStack(com.godsmith.registry.ModBlocks.ENHANCEMENT_TABLE.get().asItem(), 1));

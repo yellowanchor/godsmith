@@ -1,34 +1,43 @@
 package com.godsmith.block;
 
-import com.godsmith.menu.EnhancementMenu;
+import com.godsmith.affix.AffixManager;
+import com.godsmith.item.ReinforcementStoneItem;
 import com.godsmith.registry.ModBlockEntities;
+import com.godsmith.registry.ModItems;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.MenuProvider;
-import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.ContainerLevelAccess;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.entity.BlockEntityTicker;
-import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.Containers;
 import org.jetbrains.annotations.Nullable;
 
-/** 强化台方块：右键打开强化界面。 */
+/**
+ * 强化台方块：整个「放料 / 锤打 / 取回」全靠右键交互，没有 GUI。
+ *
+ * <h2>交互表</h2>
+ * <pre>
+ * 手持装备       右键 → 放进装备格
+ * 手持强化石     右键 → 放进强化石格
+ * 手持保护护符   右键 → 放进护符格
+ * 手持锻造锤     右键 → 锤击一次（敲满 5 次结算），人物同步挥手
+ * 空手           右键 → 取回装备
+ * 潜行 + 空手    右键 → 三格全部取回
+ * </pre>
+ */
 public class EnhancementTableBlock extends BaseEntityBlock {
-    /*
-     * 【类说明】强化台方块。
-     * 继承 BaseEntityBlock 是因为它要带方块实体（存 3 个槽位）；方块本身只负责
-     * 「右键开界面」和「被拆掉时把里面的东西吐出来」两件事。
-     */
-
     public static final MapCodec<EnhancementTableBlock> CODEC = simpleCodec(EnhancementTableBlock::new);
 
     public EnhancementTableBlock(Properties properties) {
@@ -41,52 +50,112 @@ public class EnhancementTableBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected RenderShape getRenderShape(BlockState state) {
+    public RenderShape getRenderShape(BlockState state) {
         return RenderShape.MODEL;
     }
 
+    @Nullable
     @Override
-    /** 每个强化台方块位置对应一个方块实体实例，槽位数据就存在里面。 */
-
-    public @Nullable BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+    public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new EnhancementTableBlockEntity(pos, state);
     }
 
+    /**
+     * 手持物品右键：锤子 → 锤打；装备/强化石/护符 → 放进对应格子。
+     */
     @Override
-    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
-        if (!level.isClientSide && level.getBlockEntity(pos) instanceof EnhancementTableBlockEntity table) {
-            MenuProvider provider = new SimpleMenuProvider(
-                    (windowId, inventory, p) -> new EnhancementMenu(windowId, inventory, table,
-                            ContainerLevelAccess.create(level, pos), false),
-                    Component.translatable("container.godsmith.enhancement_table"));
-            player.openMenu(provider);
+    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
+                                             Player player, InteractionHand hand, BlockHitResult hit) {
+        BlockEntity blockEntity = level.getBlockEntity(pos);
+        if (!(blockEntity instanceof EnhancementTableBlockEntity table)) {
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        }
+
+        // 锻造锤：锤打一次，客户端也挥一下手，保证手感同步
+        if (stack.is(ModItems.FORGING_HAMMER.get())) {
+            player.swing(hand);
+            if (level instanceof ServerLevel serverLevel) {
+                if (!table.strike(serverLevel, player)) {
+                    player.displayClientMessage(Component.translatable("message.godsmith.refine_need_equipment"), true);
+                }
+            }
+            return ItemInteractionResult.sidedSuccess(level.isClientSide);
+        }
+
+        // 其它物品：按类型放进对应格子
+        int slot = slotFor(stack);
+        if (slot < 0) {
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        }
+        if (level instanceof ServerLevel serverLevel) {
+            if (table.insert(slot, stack)) {
+                if (!player.getAbilities().instabuild) {
+                    stack.shrink(1);
+                }
+                serverLevel.playSound(null, pos, SoundEvents.ITEM_PICKUP, SoundSource.BLOCKS, 0.6F, 1.2F);
+            } else {
+                player.displayClientMessage(Component.translatable("message.godsmith.slot_occupied"), true);
+            }
+        }
+        return ItemInteractionResult.sidedSuccess(level.isClientSide);
+    }
+
+    /** 空手右键：取回装备；潜行则全部取回。 */
+    @Override
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        BlockEntity blockEntity = level.getBlockEntity(pos);
+        if (!(blockEntity instanceof EnhancementTableBlockEntity table)) {
+            return InteractionResult.PASS;
+        }
+        if (level instanceof ServerLevel serverLevel) {
+            if (player.isShiftKeyDown()) {
+                for (int slot = 0; slot < EnhancementTableBlockEntity.SIZE; slot++) {
+                    giveOrDrop(player, table.take(slot));
+                }
+            } else {
+                giveOrDrop(player, table.take(EnhancementTableBlockEntity.SLOT_EQUIPMENT));
+            }
+            serverLevel.playSound(null, pos, SoundEvents.ITEM_PICKUP, SoundSource.BLOCKS, 0.6F, 1.0F);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    /**
-     * 注册服务端 tick：强化读条和结算都跑在方块实体里，所以必须给方块实体一个 ticker。
-     * 客户端不跑（界面只读同步过来的状态），省得两端各算一次。
-     */
-    @Override
-    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        if (level.isClientSide) {
-            return null;
+    /** 物品该进哪一格；返回 -1 表示这个物品跟强化台无关。 */
+    private static int slotFor(ItemStack stack) {
+        if (stack.getItem() instanceof ReinforcementStoneItem) {
+            return EnhancementTableBlockEntity.SLOT_STONE;
         }
-        return createTickerHelper(type, ModBlockEntities.ENHANCEMENT_TABLE.get(),
-                EnhancementTableBlockEntity::serverTick);
+        if (stack.is(ModItems.PROTECTION_CHARM.get())) {
+            return EnhancementTableBlockEntity.SLOT_CHARM;
+        }
+        if (AffixManager.isAffixable(stack)) {
+            return EnhancementTableBlockEntity.SLOT_EQUIPMENT;
+        }
+        return -1;
     }
 
-    @Override
-    /**
-     * 方块被拆/被替换时调用。
-     * 必须判断 block != newState.block：否则「同一方块换状态」（比如放水）也会掉落内容物，造成刷物品。
-     */
+    private static void giveOrDrop(Player player, ItemStack stack) {
+        if (stack.isEmpty()) {
+            return;
+        }
+        if (!player.getInventory().add(stack)) {
+            player.drop(stack, false);
+        }
+    }
 
-    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        if (state.getBlock() != newState.getBlock()
-                && level.getBlockEntity(pos) instanceof EnhancementTableBlockEntity table) {
-            Containers.dropContents(level, pos, table);
+    /** 拆掉方块时把里面三格的东西吐出来，别吞物品。 */
+    @Override
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock())) {
+            BlockEntity blockEntity = level.getBlockEntity(pos);
+            if (blockEntity instanceof EnhancementTableBlockEntity table) {
+                for (int slot = 0; slot < EnhancementTableBlockEntity.SIZE; slot++) {
+                    ItemStack stack = table.take(slot);
+                    if (!stack.isEmpty()) {
+                        Block.popResource(level, pos, stack);
+                    }
+                }
+            }
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
     }

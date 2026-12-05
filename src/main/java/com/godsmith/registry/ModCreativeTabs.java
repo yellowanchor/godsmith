@@ -27,7 +27,11 @@ public final class ModCreativeTabs {
             .title(Component.translatable("itemGroup.godsmith"))
             .icon(() -> new ItemStack(ModItems.FORGING_HAMMER.get()))
             .displayItems((params, output) -> {
-                output.accept(ModItems.REINFORCEMENT_STONE.get());
+                output.accept(ModItems.STONE_INFERIOR.get());
+                output.accept(ModItems.STONE_COMMON.get());
+                output.accept(ModItems.STONE_SUPERIOR.get());
+                output.accept(ModItems.STONE_EXQUISITE.get());
+                output.accept(ModItems.STONE_ULTIMATE.get());
                 output.accept(ModItems.AFFIX_TEMPLATE.get());
                 output.accept(ModItems.FORGING_HAMMER.get());
                 output.accept(ModBlocks.ENHANCEMENT_TABLE_ITEM.get());

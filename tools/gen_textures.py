@@ -60,7 +60,7 @@ def reinforcement_stone():
     d.point([(6, 5)], fill=accent)
     d.point([(5, 6)], fill=accent)
     d.point([(7, 6)], fill=accent)
-    save(img, "item/reinforcement_stone.png")
+    pass  # 旧强化石已拆成五档，见 tools/gen_stones.py
 
 
 def forging_hammer():

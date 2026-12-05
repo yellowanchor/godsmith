@@ -2,14 +2,10 @@ package com.godsmith.command;
 
 import com.godsmith.Godsmith;
 import com.godsmith.affix.AffixManager;
-import com.godsmith.menu.EnhancementMenu;
 import com.mojang.brigadier.Command;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.SimpleContainer;
-import net.minecraft.world.SimpleMenuProvider;
-import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -38,16 +34,13 @@ public final class GodsmithCommands {
     }
 
     @SubscribeEvent
-/** 注册 /godsmith 命令树：test（自检）、give（发测试装备）、menu（开强化台）。 */
+/** 注册 /godsmith 命令树：test（自检）、give（发测试装备）。 */
     public static void onRegisterCommands(RegisterCommandsEvent event) {
         event.getDispatcher().register(
                 Commands.literal("godsmith")
                         .then(Commands.literal("test")
                                 .requires(source -> source.hasPermission(2))
                                 .executes(context -> selfTest(context.getSource())))
-                        .then(Commands.literal("menu")
-                                .requires(source -> source.hasPermission(2))
-                                .executes(context -> openMenu(context.getSource())))
                         .then(Commands.literal("give")
                                 .requires(source -> source.hasPermission(2))
                                 .executes(context -> giveTestItem(context.getSource()))));
@@ -74,19 +67,6 @@ public final class GodsmithCommands {
             player.drop(sword, false);
         }
         player.displayClientMessage(Component.translatable("command.godsmith.give"), false);
-        return Command.SINGLE_SUCCESS;
-    }
-
-    /**
-     * 开发期快捷入口：不开方块也能拉出强化台界面，方便快速检查 GUI 排版与成品槽预览。
-     * 用的是菜单自带的临时容器（不落盘），只用于调试。
-     */
-    private static int openMenu(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
-        ServerPlayer player = source.getPlayerOrException();
-        SimpleContainer container = EnhancementMenu.createTestContainer();
-        player.openMenu(new SimpleMenuProvider(
-                (windowId, inventory, p) -> new EnhancementMenu(windowId, inventory, container, ContainerLevelAccess.NULL, true),
-                Component.translatable("container.godsmith.enhancement_table")));
         return Command.SINGLE_SUCCESS;
     }
 

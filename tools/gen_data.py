@@ -24,7 +24,15 @@ ZH = {
     "container.godsmith.enhancement_table": "强化台",
     "container.godsmith.forging_hammer": "锻造锤",
     "container.godsmith.smithing_table": "神匠锻造台",
-    "item.godsmith.reinforcement_stone": "强化石",
+    "item.godsmith.stone_inferior": "下品强化石",
+    "item.godsmith.stone_common": "中品强化石",
+    "item.godsmith.stone_superior": "上品强化石",
+    "item.godsmith.stone_exquisite": "极品强化石",
+    "item.godsmith.stone_ultimate": "终极强化石",
+    "tooltip.godsmith.stone_value": "强化成功率 +%s%%",
+    "tooltip.godsmith.stone_ultimate": "不受强化等级衰减影响",
+    "message.godsmith.refine_need_equipment": "需要先放入可强化的装备",
+    "message.godsmith.slot_occupied": "这一格已经有东西了",
     "item.godsmith.affix_template": "神匠锻造模板",
     "item.godsmith.forging_hammer": "锻造锤",
     "item.godsmith.protection_charm": "保护护符",
@@ -77,7 +85,15 @@ EN = {
     "container.godsmith.enhancement_table": "Enhancement Table",
     "container.godsmith.forging_hammer": "Forging Hammer",
     "container.godsmith.smithing_table": "Godsmith Forge",
-    "item.godsmith.reinforcement_stone": "Reinforcement Stone",
+    "item.godsmith.stone_inferior": "Inferior Reinforcement Stone",
+    "item.godsmith.stone_common": "Common Reinforcement Stone",
+    "item.godsmith.stone_superior": "Superior Reinforcement Stone",
+    "item.godsmith.stone_exquisite": "Exquisite Reinforcement Stone",
+    "item.godsmith.stone_ultimate": "Ultimate Reinforcement Stone",
+    "tooltip.godsmith.stone_value": "Refinement success rate +%s%%",
+    "tooltip.godsmith.stone_ultimate": "Ignores refinement level decay",
+    "message.godsmith.refine_need_equipment": "Put an upgradeable item on the table first",
+    "message.godsmith.slot_occupied": "That slot is already occupied",
     "item.godsmith.affix_template": "Godsmith Affix Template",
     "item.godsmith.forging_hammer": "Forging Hammer",
     "item.godsmith.protection_charm": "Protection Charm",
@@ -129,7 +145,8 @@ dump(ASSETS / "lang/en_us.json", EN)
 
 # ---------------------------------------------------------------- 物品模型
 # 锻造锤是 3D 元素模型，由 tools/gen_hammer_model.py 生成，这里不能覆盖它
-for item in ("reinforcement_stone", "affix_template", "protection_charm"):
+for item in ("stone_inferior", "stone_common", "stone_superior", "stone_exquisite", "stone_ultimate",
+             "affix_template", "protection_charm"):
     dump(ASSETS / f"models/item/{item}.json", {
         "parent": "minecraft:item/generated",
         "textures": {"layer0": f"godsmith:item/{item}"},
@@ -161,17 +178,6 @@ dump(DATA / "godsmith/recipe/enhancement_table.json", {
         "P": {"item": "minecraft:oak_planks"},
     },
     "result": {"id": "godsmith:enhancement_table", "count": 1},
-})
-
-dump(DATA / "godsmith/recipe/reinforcement_stone.json", {
-    "type": "minecraft:crafting_shapeless",
-    "category": "misc",
-    "ingredients": [
-        {"item": "minecraft:amethyst_shard"},
-        {"item": "minecraft:gold_ingot"},
-        {"item": "minecraft:glowstone_dust"},
-    ],
-    "result": {"id": "godsmith:reinforcement_stone", "count": 2},
 })
 
 dump(DATA / "godsmith/recipe/affix_template.json", {

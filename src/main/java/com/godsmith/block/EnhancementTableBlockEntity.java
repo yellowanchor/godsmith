@@ -1,221 +1,67 @@
 package com.godsmith.block;
 
 import com.godsmith.affix.AffixManager;
-import com.godsmith.menu.EnhancementMenu;
+import com.godsmith.item.ReinforcementStoneItem;
+import com.godsmith.item.StoneTier;
+import com.godsmith.refine.RefineMath;
 import com.godsmith.registry.ModBlockEntities;
 import com.godsmith.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.core.NonNullList;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.Container;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.core.NonNullList;
 
 /**
- * 强化台的方块实体：真正存放 4 个槽位、读条进度和结果状态的地方。
+ * 强化台的方块实体：三格（装备 / 强化石 / 护符）+ 锤击计数。
  * <p>
- * 为什么强化逻辑必须放在这里而不是菜单里：菜单（{@link EnhancementMenu}）是「玩家打开界面」
- * 才存在的对象，玩家一关界面它就被丢弃。以前进度和成品都放在菜单里，于是「关掉界面强化就没了」、
- * 「成品还留在装备槽」。改成方块实体持有状态之后：
- * <ul>
- *   <li>关界面只是关掉视图，读条继续跑，再打开还能看到进度；</li>
- *   <li>强化完成时立刻把装备和强化石消耗掉，成品写进结果槽，逻辑上不可能出现两份；</li>
- *   <li>方块被拆时 {@code Containers.dropContents} 会把结果一起吐出来，不吞物品。</li>
- * </ul>
+ * 强化不再是「打开界面 → 点按钮 → 读条」，而是<b>手持锻造锤右键敲五下</b>：
+ * <ol>
+ *   <li>右键放入装备、强化石、可选护符（每次一格）；</li>
+ *   <li>手持锻造锤右键，{@link #strike} 计一次锤击，敲满 {@link #HITS_REQUIRED} 下判定；</li>
+ *   <li>判定结果直接改「装备格里的那件装备」，成功 +1 级、失败不变、命中损坏率则碎掉；</li>
+ *   <li>空手右键把装备取回，潜行 + 右键把三格全部取回。</li>
+ * </ol>
+ * 因为状态全部在方块实体里，关掉任何界面都不会丢进度，也不需要 ticker。
  */
-public class EnhancementTableBlockEntity extends BlockEntity implements Container {
-    /** 槽位下标：装备 / 强化石 / 保护护符 / 成品。 */
+public class EnhancementTableBlockEntity extends BlockEntity {
+    /** 装备槽。 */
     public static final int SLOT_EQUIPMENT = 0;
-    public static final int SLOT_MATERIAL = 1;
+    /** 强化石槽。 */
+    public static final int SLOT_STONE = 1;
+    /** 保护护符槽。 */
     public static final int SLOT_CHARM = 2;
-    public static final int SLOT_RESULT = 3;
-    public static final int SIZE = 4;
-
-    /** 界面状态码：没结果 / 成功 / 失败 / 碎裂 / 护符挡下。 */
-    public static final int STATUS_NONE = 0;
-    public static final int STATUS_SUCCESS = 1;
-    public static final int STATUS_FAILED = 2;
-    public static final int STATUS_BROKEN = 3;
-    public static final int STATUS_CHARM = 4;
+    /** 槽位总数。 */
+    public static final int SIZE = 3;
+    /** 敲满几下才结算。 */
+    public static final int HITS_REQUIRED = 5;
 
     private final NonNullList<ItemStack> items = NonNullList.withSize(SIZE, ItemStack.EMPTY);
-
-    /** 当前读条进度（0 ~ EnhancementMenu.REFINE_TICKS）。 */
-    private int progress;
-    /** 是否正在读条。 */
-    private boolean refining;
-    /** 上一次强化的结果，界面用它显示提示文字。 */
-    private int status = STATUS_NONE;
-    /** 结果附带数值：成功=新等级，失败=成功率百分比，碎裂/护符=原等级。 */
-    private int statusLevel;
-
-    /** 每结算一次 +1，界面靠它判断「又出了一次结果」。 */
-    private int statusSeq;
+    private int hits;
 
     public EnhancementTableBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.ENHANCEMENT_TABLE.get(), pos, state);
     }
 
-    // ------------------------------------------------------------ 读条与结算
-
-    /** 方块实体 tick：由 {@link EnhancementTableBlock#getTicker} 注册到服务端。 */
-    public static void serverTick(Level level, BlockPos pos, BlockState state, EnhancementTableBlockEntity table) {
-        if (!table.refining) {
-            return;
-        }
-        // 玩家在读条过程中把装备/强化石拿走 → 直接取消，不消耗任何东西
-        if (!table.canUpgrade()) {
-            table.refining = false;
-            table.progress = 0;
-            table.status = STATUS_NONE;
-            table.setChanged();
-            return;
-        }
-        table.progress++;
-        if (table.progress < EnhancementMenu.REFINE_TICKS) {
-            return;
-        }
-        table.progress = 0;
-        table.refining = false;
-        table.evaluate(level);
-        table.setChanged();
+    public ItemStack getItem(int slot) {
+        return this.items.get(slot);
     }
 
-    /** 读条走完：掷一次成功率；成功 +1 级，失败可能碎裂（护符可挡）。 */
-    private void evaluate(Level level) {
-        ItemStack equipment = this.items.get(SLOT_EQUIPMENT);
-        if (equipment.isEmpty()) {
-            return;
-        }
-        int currentLevel = AffixManager.getRefinement(equipment);
-        ItemStack result = equipment.copyWithCount(1);
-        // 序号 +1：界面看到它变了才会弹一次提示（连续两次同样结果也能各弹一次）
-        this.statusSeq++;
-
-        if (level.getRandom().nextFloat() < EnhancementMenu.refineChance(currentLevel)) {
-            AffixManager.setRefinement(result, currentLevel + 1);
-            AffixManager.refreshAttributes(result, level.registryAccess());
-            this.status = STATUS_SUCCESS;
-            this.statusLevel = currentLevel + 1;
-        } else {
-            float chance = EnhancementMenu.refineChance(currentLevel);
-            if (level.getRandom().nextFloat() < EnhancementMenu.breakChance(currentLevel)) {
-                if (this.items.get(SLOT_CHARM).is(ModItems.PROTECTION_CHARM.get())) {
-                    this.removeItem(SLOT_CHARM, 1);
-                    this.status = STATUS_CHARM;
-                    this.statusLevel = currentLevel;
-                } else {
-                    // 碎裂：只毁掉装备，强化石留在原格（玩家会立刻发现「石头被吞了」）
-                    this.items.set(SLOT_EQUIPMENT, ItemStack.EMPTY);
-                    this.items.set(SLOT_RESULT, ItemStack.EMPTY);
-                    this.status = STATUS_BROKEN;
-                    this.statusLevel = currentLevel;
-                    return;
-                }
-            } else {
-                this.status = STATUS_FAILED;
-                this.statusLevel = Math.round(chance * 100.0F);
-            }
-        }
-
-        // 不管成功失败，装备与强化石在「强化完成」这一刻就被吃掉，只剩结果槽里的成品
-        this.items.set(SLOT_EQUIPMENT, ItemStack.EMPTY);
-        this.removeItem(SLOT_MATERIAL, 1);
-        this.items.set(SLOT_RESULT, result);
-    }
-
-    /**
-     * 玩家打开界面时调用：把「上一次强化结果」清掉。
-     * <p>
-     * 不清的话，重开界面时客户端会把那条旧状态当成新结果再播一遍提示。
-     * 只重置状态，不动进度/成品/强化中标记。
-     */
-    public void clearStatus() {
-        if (this.status == STATUS_NONE && this.statusLevel == 0) {
-            return;
-        }
-        this.status = STATUS_NONE;
-        this.statusLevel = 0;
+    public void setItem(int slot, ItemStack stack) {
+        this.items.set(slot, stack);
         this.setChanged();
     }
 
-    /** 点「开始强化」：清空上一次的结果并开始读条。 */
-    public boolean startRefining() {
-        if (this.refining || !this.canUpgrade() || !this.items.get(SLOT_RESULT).isEmpty()) {
-            return false;
-        }
-        this.refining = true;
-        this.progress = 0;
-        this.status = STATUS_NONE;
-        this.setChanged();
-        return true;
-    }
-
-    /** 装备在、强化石够、且没到强化上限。 */
-    public boolean canUpgrade() {
-        ItemStack equipment = this.items.get(SLOT_EQUIPMENT);
-        ItemStack material = this.items.get(SLOT_MATERIAL);
-        return !equipment.isEmpty()
-                && material.is(ModItems.REINFORCEMENT_STONE.get())
-                && AffixManager.getRefinement(equipment) < AffixManager.MAX_REFINEMENT;
-    }
-
-    public boolean isRefining() {
-        return this.refining;
-    }
-
-    public int getProgress() {
-        return this.progress;
-    }
-
-    public int getStatus() {
-        return this.status;
-    }
-
-    public int getStatusSeq() {
-        return this.statusSeq;
-    }
-
-    public int getStatusLevel() {
-        return this.statusLevel;
-    }
-
-    // ------------------------------------------------------------ 存档
-
-    @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
-        ContainerHelper.saveAllItems(tag, this.items, registries);
-        tag.putInt("Progress", this.progress);
-        tag.putBoolean("Refining", this.refining);
-        tag.putInt("Status", this.status);
-        tag.putInt("StatusLevel", this.statusLevel);
-    }
-
-    @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
-        this.items.clear();
-        ContainerHelper.loadAllItems(tag, this.items, registries);
-        this.progress = tag.getInt("Progress");
-        this.refining = tag.getBoolean("Refining");
-        this.status = tag.getInt("Status");
-        this.statusLevel = tag.getInt("StatusLevel");
-    }
-
-    // ------------------------------------------------------------ Container
-
-    @Override
-    public int getContainerSize() {
-        return SIZE;
-    }
-
-    @Override
     public boolean isEmpty() {
         for (ItemStack stack : this.items) {
             if (!stack.isEmpty()) {
@@ -225,41 +71,123 @@ public class EnhancementTableBlockEntity extends BlockEntity implements Containe
         return true;
     }
 
-    @Override
-    public ItemStack getItem(int slot) {
-        return this.items.get(slot);
+    /** 当前锤击次数（渲染层用来抖一下锤子）。 */
+    public int getHits() {
+        return this.hits;
     }
 
-    @Override
-    public ItemStack removeItem(int slot, int amount) {
-        ItemStack stack = ContainerHelper.removeItem(this.items, slot, amount);
-        if (!stack.isEmpty()) {
-            this.setChanged();
+    /** 往某一格放一个物品；格子已被占用或类型不对返回 false。 */
+    public boolean insert(int slot, ItemStack stack) {
+        if (stack.isEmpty() || !this.items.get(slot).isEmpty()) {
+            return false;
         }
+        this.items.set(slot, stack.copyWithCount(1));
+        this.setChanged();
+        return true;
+    }
+
+    /** 取走一格（给空手右键 / 潜行右键用）。 */
+    public ItemStack take(int slot) {
+        ItemStack stack = this.items.get(slot);
+        if (stack.isEmpty()) {
+            return ItemStack.EMPTY;
+        }
+        this.items.set(slot, ItemStack.EMPTY);
+        this.setChanged();
         return stack;
     }
 
-    @Override
-    public ItemStack removeItemNoUpdate(int slot) {
-        return ContainerHelper.takeItem(this.items, slot);
-    }
+    /**
+     * 锤击一次。
+     *
+     * @return 是否真的敲到了（装备在、没到上限）
+     */
+    public boolean strike(ServerLevel level, Player player) {
+        ItemStack equipment = this.items.get(SLOT_EQUIPMENT);
+        if (equipment.isEmpty() || !AffixManager.isAffixable(equipment)) {
+            return false;
+        }
+        if (AffixManager.getRefinement(equipment) >= AffixManager.MAX_REFINEMENT) {
+            return false;
+        }
 
-    @Override
-    public void setItem(int slot, ItemStack stack) {
-        this.items.set(slot, stack);
+        this.hits++;
         this.setChanged();
+        level.playSound(null, this.worldPosition, SoundEvents.ANVIL_PLACE, SoundSource.BLOCKS, 0.9F, 1.0F);
+        level.sendParticles(ParticleTypes.CRIT,
+                this.worldPosition.getX() + 0.5, this.worldPosition.getY() + 1.1, this.worldPosition.getZ() + 0.5,
+                4, 0.2, 0.05, 0.2, 0.02);
+
+        if (this.hits >= HITS_REQUIRED) {
+            this.hits = 0;
+            this.evaluate(level, player, equipment);
+        }
+        return true;
+    }
+
+    /** 五下敲完后的结算：成功 +1 级、失败不变、按损坏率碎装备；护符可挡一次。 */
+    private void evaluate(ServerLevel level, Player player, ItemStack equipment) {
+        StoneTier tier = this.items.get(SLOT_STONE).getItem() instanceof ReinforcementStoneItem stone ? stone.tier() : null;
+        int currentLevel = AffixManager.getRefinement(equipment);
+        float chance = RefineMath.successChance(currentLevel, tier);
+
+        // 强化石不管成没成功都会被吃掉（一次强化消耗一颗）
+        if (!this.items.get(SLOT_STONE).isEmpty()) {
+            this.items.get(SLOT_STONE).shrink(1);
+        }
+
+        if (level.getRandom().nextFloat() < chance) {
+            AffixManager.setRefinement(equipment, currentLevel + 1);
+            AffixManager.refreshAttributes(equipment, level.registryAccess());
+            this.setChanged();
+            player.displayClientMessage(
+                    Component.translatable("message.godsmith.refine_success", currentLevel + 1), true);
+            // 「等级升级满五」= 原版经验升级音效
+            level.playSound(null, this.worldPosition, SoundEvents.PLAYER_LEVELUP, SoundSource.BLOCKS, 1.0F, 1.0F);
+            level.sendParticles(ParticleTypes.HAPPY_VILLAGER,
+                    this.worldPosition.getX() + 0.5, this.worldPosition.getY() + 1.2, this.worldPosition.getZ() + 0.5,
+                    10, 0.3, 0.2, 0.3, 0.02);
+            return;
+        }
+
+        // 失败：先播「东西被烧掉」的音效，再判损坏
+        level.playSound(null, this.worldPosition, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 1.0F, 0.9F);
+        if (level.getRandom().nextFloat() < RefineMath.breakChance(currentLevel)) {
+            if (this.items.get(SLOT_CHARM).is(ModItems.PROTECTION_CHARM.get())) {
+                this.items.get(SLOT_CHARM).shrink(1);
+                this.setChanged();
+                player.displayClientMessage(Component.translatable("message.godsmith.charm_used"), true);
+                return;
+            }
+            this.items.set(SLOT_EQUIPMENT, ItemStack.EMPTY);
+            this.setChanged();
+            player.displayClientMessage(Component.translatable("message.godsmith.refine_broken"), true);
+            level.sendParticles(ParticleTypes.LARGE_SMOKE,
+                    this.worldPosition.getX() + 0.5, this.worldPosition.getY() + 1.1, this.worldPosition.getZ() + 0.5,
+                    12, 0.2, 0.2, 0.2, 0.02);
+            return;
+        }
+        player.displayClientMessage(
+                Component.translatable("message.godsmith.refine_failed", Math.round(chance * 100.0F)), true);
     }
 
     @Override
-    public boolean stillValid(Player player) {
-        return this.level != null
-                && this.level.getBlockEntity(this.worldPosition) == this
-                && player.distanceToSqr(this.worldPosition.getX() + 0.5,
-                this.worldPosition.getY() + 0.5, this.worldPosition.getZ() + 0.5) <= 64.0;
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
+        ContainerHelper.saveAllItems(tag, this.items, registries);
+        tag.putInt("Hits", this.hits);
     }
 
     @Override
-    public void clearContent() {
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
         this.items.clear();
+        ContainerHelper.loadAllItems(tag, this.items, registries);
+        this.hits = tag.getInt("Hits");
+    }
+
+    @Override
+    public void setLevel(Level level) {
+        super.setLevel(level);
     }
 }
