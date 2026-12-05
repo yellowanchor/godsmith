@@ -88,6 +88,7 @@ ZH = {
     "gui.godsmith.slot.result": "成品",
     "gui.godsmith.smith.title": "锻造师",
     "gui.godsmith.smith.rank": "锻造师等级：%s",
+    "gui.godsmith.smith.bonus": "强化 +%s%% / 词条 +%s%% / 锻造 +%s%%",
     "gui.godsmith.smith.exp": "锻造经验 %s / %s",
     "gui.godsmith.smith.equipment_forged": "锻造过的装备",
     "gui.godsmith.smith.material_forged": "锻造过的材料",

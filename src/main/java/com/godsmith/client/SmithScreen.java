@@ -95,6 +95,12 @@ public class SmithScreen extends Screen {
                 Component.translatable("gui.godsmith.smith.rank", rank.displayName()),
                 left + 12, top + 26, 0xFFFFD75E);
 
+        // 等级加成：让玩家一眼看到「练级有什么用」
+        graphics.drawString(this.font,
+                Component.translatable("gui.godsmith.smith.bonus",
+                        rank.enhanceBonus(), rank.affixBonus(), rank.forgeBonus()),
+                left + 12, top + 14, 0xFF8FD0FF);
+
         // 经验条：底槽 + 进度 + 数字
         int barX = left + 12;
         int barY = top + 40;

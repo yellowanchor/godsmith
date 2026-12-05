@@ -149,7 +149,9 @@ public final class ModEvents {
             return false;
         }
         int before = AffixManager.getAffixes(stack).size();
-        if (!AffixManager.resolvePending(stack, player.level())) {
+        int affixBonus = player instanceof net.minecraft.server.level.ServerPlayer sp
+                ? com.godsmith.smith.SmithService.stats(sp).rank().affixBonus() : 0;
+        if (!AffixManager.resolvePending(stack, player.level(), affixBonus)) {
             return false;
         }
         if (AffixManager.getAffixes(stack).size() == before) {

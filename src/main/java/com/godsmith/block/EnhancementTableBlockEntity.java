@@ -209,7 +209,11 @@ public class EnhancementTableBlockEntity extends BlockEntity {
     private void evaluate(ServerLevel level, Player player, ItemStack equipment) {
         StoneTier tier = this.items.get(SLOT_STONE).getItem() instanceof ReinforcementStoneItem stone ? stone.tier() : null;
         int currentLevel = AffixManager.getRefinement(equipment);
-        float chance = RefineMath.successChance(currentLevel, tier);
+        // 锻造师等级会加成功率、并削减损坏率（等级越高越稳）
+        com.godsmith.smith.SmithRank rank = player instanceof net.minecraft.server.level.ServerPlayer sp
+                ? com.godsmith.smith.SmithService.stats(sp).rank()
+                : com.godsmith.smith.SmithRank.APPRENTICE;
+        float chance = RefineMath.successChance(currentLevel, tier, rank.enhanceBonus());
 
         // 强化石不管成没成功都会被吃掉（一次强化消耗一颗）
         if (!this.items.get(SLOT_STONE).isEmpty()) {
@@ -238,7 +242,7 @@ public class EnhancementTableBlockEntity extends BlockEntity {
         }
 
         // 失败：先判损坏。碎裂时只播铁砧碎裂音（两个音叠在一起会被熄灭音盖掉）
-        if (level.getRandom().nextFloat() < RefineMath.breakChance(currentLevel)) {
+        if (level.getRandom().nextFloat() < RefineMath.breakChance(currentLevel, rank.breakMultiplier())) {
             if (this.items.get(SLOT_CHARM).is(ModItems.PROTECTION_CHARM.get())) {
                 this.items.get(SLOT_CHARM).shrink(1);
                 this.sync();

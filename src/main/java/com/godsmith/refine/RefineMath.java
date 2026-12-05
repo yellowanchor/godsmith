@@ -56,29 +56,55 @@ public final class RefineMath {
         return 0.2D;
     }
 
-    /** 最终成功率（0.0 ~ 1.0）。{@code tier} 为 null 表示没放强化石，只吃基础值。 */
-    public static float successChance(int level, StoneTier tier) {
+    /** 成功率下限：再怎么差也留 5%，避免高段位彻底无解。 */
+    public static final int MIN_PERCENT = 5;
+    /** 成功率上限：95%（终极石例外，必成）。 */
+    public static final int MAX_PERCENT = 95;
+
+    /**
+     * 最终成功率（0.0 ~ 1.0）。
+     *
+     * @param tier      强化石档位，null 表示没放石头
+     * @param rankBonus 锻造师等级加成（百分点，0~25）
+     */
+    public static float successChance(int level, StoneTier tier, int rankBonus) {
+        if (tier != null && tier.ignoresPenalty()) {
+            return 1.0F; // 终极强化石：必成
+        }
         int percent = baseChance(level);
         if (tier != null) {
-            double multiplier = tier.ignoresPenalty() ? 1.0D : stoneMultiplier(level);
-            percent += (int) Math.round(tier.value() * multiplier);
+            percent += (int) Math.round(tier.value() * stoneMultiplier(level));
         }
-        return Math.max(0.0F, Math.min(1.0F, percent / 100.0F));
+        percent += rankBonus;
+        percent = Math.max(MIN_PERCENT, Math.min(MAX_PERCENT, percent));
+        return percent / 100.0F;
     }
 
-    /** 失败后装备碎裂的概率（0.0 ~ 1.0）。 */
-    public static float breakChance(int level) {
+    /** 兼容旧调用：不带等级加成。 */
+    public static float successChance(int level, StoneTier tier) {
+        return successChance(level, tier, 0);
+    }
+
+    /** 失败后装备碎裂的概率（0.0 ~ 1.0），按锻造师等级衰减。 */
+    public static float breakChance(int level, float rankMultiplier) {
+        float base;
         if (level <= 9) {
-            return 0.0F;
+            base = 0.0F;
+        } else if (level <= 15) {
+            base = 0.3F;
+        } else {
+            base = 0.5F;
         }
-        if (level <= 15) {
-            return 0.3F;
-        }
-        return 0.5F;
+        return base * Math.max(0.0F, rankMultiplier);
+    }
+
+    /** 兼容旧调用：不衰减。 */
+    public static float breakChance(int level) {
+        return breakChance(level, 1.0F);
     }
 
     /** 把成功率显示成百分数（给提示文字用）。 */
-    public static int percent(int level, StoneTier tier) {
-        return Math.round(successChance(level, tier) * 100.0F);
+    public static int percent(int level, StoneTier tier, int rankBonus) {
+        return Math.round(successChance(level, tier, rankBonus) * 100.0F);
     }
 }

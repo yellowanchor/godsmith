@@ -250,6 +250,15 @@ public final class AffixManager {
      * @return 是否真的结算了东西（用来决定要不要刷新容器/发提示）
      */
     public static boolean resolvePending(ItemStack stack, net.minecraft.world.level.Level level) {
+        return resolvePending(stack, level, 0);
+    }
+
+    /**
+     * 结算「待重铸」标记。
+     *
+     * @param affixBonus 锻造师等级的词条刷新加成（百分点），0~15
+     */
+    public static boolean resolvePending(ItemStack stack, net.minecraft.world.level.Level level, int affixBonus) {
         if (level.isClientSide || !stack.has(ModDataComponents.PENDING_AFFIX_ROLL.get())) {
             return false;
         }
@@ -259,7 +268,8 @@ public final class AffixManager {
         if (!isAffixable(stack)) {
             return true;
         }
-        if (level.getRandom().nextFloat() >= SMITHING_AFFIX_CHANCE) {
+        float chance = Math.min(0.95F, SMITHING_AFFIX_CHANCE + affixBonus / 100.0F);
+        if (level.getRandom().nextFloat() >= chance) {
             // 失败：把重铸前的词条还回去
             setAffixes(stack, backup);
             refreshAttributes(stack, level.registryAccess());
