@@ -29,6 +29,7 @@ public class MaterialFurnaceMenu extends AbstractContainerMenu {
     private static final int PLAYER_INV_END = 2 + 36;
 
     private final Container container;
+    /** 数据槽数量必须与服务端 ContainerData.getCount() 一致：进度 / 总量 / 炉级 / 燃料源。 */
     private final ContainerData data;
     private final ContainerLevelAccess access;
 
@@ -41,7 +42,7 @@ public class MaterialFurnaceMenu extends AbstractContainerMenu {
     /** 客户端构造：只拿到坐标，槽位内容由服务端同步下来（和原版熔炉一样）。 */
     public MaterialFurnaceMenu(int containerId, Inventory playerInventory, FriendlyByteBuf buf) {
         this(containerId, playerInventory, new SimpleContainer(MaterialFurnaceCoreBlockEntity.SLOT_COUNT),
-                new SimpleContainerData(3), ContainerLevelAccess.NULL);
+                new SimpleContainerData(4), ContainerLevelAccess.NULL);
     }
 
     private MaterialFurnaceMenu(int containerId, Inventory playerInventory, Container container,

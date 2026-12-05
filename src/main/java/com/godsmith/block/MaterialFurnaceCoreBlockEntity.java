@@ -98,6 +98,10 @@ public class MaterialFurnaceCoreBlockEntity extends BlockEntity implements Conta
     public void setTier(int newTier) {
         this.tier = newTier;
         this.progress = 0;
+        // 成型/换级的瞬间就把燃料源状态算出来，否则界面要等下一个 20 刻才会亮
+        if (this.level != null) {
+            this.fueled = FurnaceStructure.hasFuel(this.level, this.worldPosition, newTier);
+        }
         this.setChanged();
     }
 

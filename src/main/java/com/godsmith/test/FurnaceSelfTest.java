@@ -139,6 +139,14 @@ public final class FurnaceSelfTest {
                 missing == null ? "无" : missing, menu, produced);
 
         // 收尾：炉子留在原地，方便肉眼确认外观与发光
+        var formed = level.getBlockState(core);
+        var formedFurnace = level.getBlockEntity(core) instanceof MaterialFurnaceCoreBlockEntity be ? be : null;
+        Godsmith.LOGGER.info("[熔炉自检] 核心朝向 facing={} tier={}｜界面数据 燃料源={} 进度={}/{}",
+                formed.getValue(MaterialFurnaceCoreBlock.FACING),
+                formed.getValue(MaterialFurnaceCoreBlock.TIER),
+                formedFurnace != null && formedFurnace.isFueled(),
+                formedFurnace != null ? formedFurnace.getProgress() : -1,
+                formedFurnace != null ? formedFurnace.getTotalTicks() : -1);
         Godsmith.LOGGER.info("[熔炉自检] 测试炉保留在 {}, {}, {}（可走过去看；挖掉不影响存档）",
                 core.getX(), core.getY(), core.getZ());
     }
