@@ -8,7 +8,7 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.Registry;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.ItemTags;
@@ -100,6 +100,7 @@ public final class AffixManager {
 
 /** 写强化等级；<=0 时直接移除组件，省得背包里一堆「+0」。 */
     public static void setRefinement(ItemStack stack, int level) {
+        syncBaseName(stack);
         stack.set(ModDataComponents.REFINEMENT.get(), Math.max(0, level));
         applyRefinedName(stack);
     }
@@ -113,24 +114,50 @@ public final class AffixManager {
      */
     public static void applyRefinedName(ItemStack stack) {
         int level = getRefinement(stack);
-        if (level <= 0) {
-            if (stack.has(ModDataComponents.BASE_NAME.get())) {
-                stack.remove(DataComponents.CUSTOM_NAME);
-                stack.remove(ModDataComponents.BASE_NAME.get());
-            }
-            return;
-        }
         Component base = stack.get(ModDataComponents.BASE_NAME.get());
         if (base == null) {
-            base = stack.getHoverName();
+            base = Component.literal(stripRefinement(stack.getHoverName().getString()));
             stack.set(ModDataComponents.BASE_NAME.get(), base);
         }
-        int color = nameColor(level);
-        Component name = Component.empty()
-                .append(base)
-                .append(Component.literal(" +" + level))
-                .withStyle(style -> style.withColor(color).withItalic(false));
-        stack.set(DataComponents.CUSTOM_NAME, name);
+        // 玩家用铁砧改过名（基础名≠物品默认名）时，0 级也要保留自定义名
+        boolean renamed = !base.getString().equals(
+                Component.translatable(stack.getItem().getDescriptionId(stack)).getString());
+        if (level <= 0 && !renamed) {
+            stack.remove(DataComponents.CUSTOM_NAME);
+            stack.remove(ModDataComponents.BASE_NAME.get());
+            return;
+        }
+        Style style = level > 0
+                ? Style.EMPTY.withColor(nameColor(level)).withItalic(false)
+                : stack.getRarity().getStyleModifier().apply(Style.EMPTY);
+        net.minecraft.network.chat.MutableComponent name = Component.empty().append(base);
+        if (level > 0) {
+            name = name.append(Component.literal(" +" + level));
+        }
+        stack.set(DataComponents.CUSTOM_NAME, name.copy().withStyle(style));
+    }
+
+    /** 去掉名字末尾的「 +N」。 */
+    public static String stripRefinement(String name) {
+        return name.replaceAll("\\s*\\+\\d+$", "");
+    }
+
+    /**
+     * 让基础名跟上玩家当前看到的名字：铁砧改名后 {@code custom_name} 变成新名字，
+     * 这里把「去掉 +N 的新名字」写回 base_name，再把 +N 与颜色重新套上，
+     * 于是改过名的装备继续强化时不会退回原来的物品名，颜色也保持等级色。
+     */
+    public static void syncBaseName(ItemStack stack) {
+        if (!stack.has(DataComponents.CUSTOM_NAME)) {
+            return;
+        }
+        String stripped = stripRefinement(stack.getHoverName().getString());
+        Component base = stack.get(ModDataComponents.BASE_NAME.get());
+        if (base != null && base.getString().equals(stripped)) {
+            return;
+        }
+        stack.set(ModDataComponents.BASE_NAME.get(), Component.literal(stripped));
+        applyRefinedName(stack);
     }
 
 /** 读词条 ID 列表，没附过词条返回空列表。 */
@@ -271,22 +298,8 @@ public final class AffixManager {
                 if (affix == null) {
                     continue;
                 }
-                // 第一条加成和词条名写在同一行：「锋利 +2」
-                if (!affix.modifiers().isEmpty()) {
-                    AffixModifier first = affix.modifiers().get(0);
-                    affixLines.add(Component.translatable("tooltip.godsmith.affix_line",
-                                    affix.displayName(), formatAmount(first.amount()))
-                            .withStyle(ChatFormatting.AQUA));
-                    for (int i = 1; i < affix.modifiers().size(); i++) {
-                        AffixModifier extra = affix.modifiers().get(i);
-                        affixLines.add(Component.translatable("tooltip.godsmith.affix_extra",
-                                        formatAmount(extra.amount()),
-                                        Component.translatable(extra.attributeKey()))
-                                .withStyle(ChatFormatting.GRAY));
-                    }
-                } else {
-                    affixLines.add(affix.displayName());
-                }
+                // 词条行只显示名字（数值已经在下面属性明细里），只有物品名后面跟「 +N」
+                affixLines.add(affix.displayName().copy().withStyle(ChatFormatting.AQUA));
             }
         }
         // 名字行存在时词条插在它下面；某些调用方（如 /godsmith test）传进来的是空列表

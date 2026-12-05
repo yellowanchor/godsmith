@@ -127,7 +127,7 @@ public class EnhancementMenu extends AbstractContainerMenu {
 
         this.data = new ContainerData() {
             /** 客户端缓存：由原版同步包通过 set() 写进来。 */
-            private final int[] clientCache = new int[6];
+            private final int[] clientCache = new int[7];
 
             @Override
             public int get(int index) {
@@ -144,6 +144,8 @@ public class EnhancementMenu extends AbstractContainerMenu {
                     // 5 = 现在能不能点「开始强化」（客户端没有方块实体，只能靠这个同步值）
                     case 5 -> table != null && !table.isRefining() && table.canUpgrade()
                             && table.getItem(SLOT_RESULT).isEmpty() ? 1 : 0;
+                    // 6 = 状态序号：客户端靠它判断「又出了一次结果」，用于浮现提示
+                    case 6 -> table == null ? 0 : table.getStatusSeq();
                     default -> 0;
                 };
             }
@@ -155,7 +157,7 @@ public class EnhancementMenu extends AbstractContainerMenu {
 
             @Override
             public int getCount() {
-                return 6;
+                return 7;
             }
         };
         this.addDataSlots(this.data);
@@ -220,6 +222,11 @@ public class EnhancementMenu extends AbstractContainerMenu {
 
     public int getStatusLevel() {
         return this.data.get(3);
+    }
+
+    /** 状态序号：每结算一次 +1，客户端据此触发一次浮现提示。 */
+    public int getStatusSeq() {
+        return this.data.get(6);
     }
 
     /** 结果槽被取走的回调（原版取物本来就会从容器里移走，这里只用来同步一次）。 */

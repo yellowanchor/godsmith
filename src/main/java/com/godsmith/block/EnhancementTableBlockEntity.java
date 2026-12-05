@@ -54,6 +54,9 @@ public class EnhancementTableBlockEntity extends BlockEntity implements Containe
     /** 结果附带数值：成功=新等级，失败=成功率百分比，碎裂/护符=原等级。 */
     private int statusLevel;
 
+    /** 每结算一次 +1，界面靠它判断「又出了一次结果」。 */
+    private int statusSeq;
+
     public EnhancementTableBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.ENHANCEMENT_TABLE.get(), pos, state);
     }
@@ -91,6 +94,8 @@ public class EnhancementTableBlockEntity extends BlockEntity implements Containe
         }
         int currentLevel = AffixManager.getRefinement(equipment);
         ItemStack result = equipment.copyWithCount(1);
+        // 序号 +1：界面看到它变了才会弹一次提示（连续两次同样结果也能各弹一次）
+        this.statusSeq++;
 
         if (level.getRandom().nextFloat() < EnhancementMenu.refineChance(currentLevel)) {
             AffixManager.setRefinement(result, currentLevel + 1);
@@ -105,9 +110,8 @@ public class EnhancementTableBlockEntity extends BlockEntity implements Containe
                     this.status = STATUS_CHARM;
                     this.statusLevel = currentLevel;
                 } else {
-                    // 碎裂：装备、强化石一起没了，结果槽也清空
+                    // 碎裂：只毁掉装备，强化石留在原格（玩家会立刻发现「石头被吞了」）
                     this.items.set(SLOT_EQUIPMENT, ItemStack.EMPTY);
-                    this.items.set(SLOT_MATERIAL, ItemStack.EMPTY);
                     this.items.set(SLOT_RESULT, ItemStack.EMPTY);
                     this.status = STATUS_BROKEN;
                     this.statusLevel = currentLevel;
@@ -156,6 +160,10 @@ public class EnhancementTableBlockEntity extends BlockEntity implements Containe
 
     public int getStatus() {
         return this.status;
+    }
+
+    public int getStatusSeq() {
+        return this.statusSeq;
     }
 
     public int getStatusLevel() {

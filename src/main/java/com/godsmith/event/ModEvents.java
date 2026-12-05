@@ -99,6 +99,12 @@ public final class ModEvents {
         }
         boolean changed = resolvePending(stack, player);
         changed |= applyInitial(stack, player);
+        // 铁砧改名后把新名字同步进 base_name，并把「 +N」与等级色重新套上
+        if (stack.has(net.minecraft.core.component.DataComponents.CUSTOM_NAME)
+                || stack.has(com.godsmith.registry.ModDataComponents.BASE_NAME.get())) {
+            AffixManager.syncBaseName(stack);
+            changed = true;
+        }
         return changed;
     }
 
