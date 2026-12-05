@@ -18,6 +18,9 @@ from pathlib import Path
 
 import random
 
+import colorsys
+import math
+
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -639,6 +642,165 @@ def material_items():
         from_rows(img, rows, palette)
         save(img, f"item/{material_id}.png")
 
+def save_animated(frames, relative_path: str, frametime: int = 2):
+    """
+    把若干张 16x16 帧拼成一列存成动画贴图。
+
+    Minecraft 的动画贴图靠「图集」实现：PNG 高度 = 帧数 × 单帧高度，
+    相邻帧在文件里上下排列，客户端按 .mcmeta 里的 frametime 逐帧切。
+    物品图标也一样（item/generated 的 layer0 指向这张图即可），
+    所以不需要改模型 JSON，只要多写一个同名 .mcmeta。
+    """
+    if not frames:
+        raise ValueError("动画贴图至少需要 1 帧")
+    width, height = frames[0].size
+    sheet = Image.new("RGBA", (width, height * len(frames)), (0, 0, 0, 0))
+    for index, frame in enumerate(frames):
+        sheet.paste(frame, (0, height * index))
+    target = ASSETS / relative_path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    sheet.save(target)
+    # interpolate=true 让相邻帧之间做颜色插值，1.21 支持；不写就默认不插值
+    (ASSETS / (relative_path + ".mcmeta")).write_text(
+        '{\n  "animation": {\n    "frametime": %d,\n    "interpolate": true\n  }\n}\n' % frametime,
+        encoding="utf-8",
+    )
+    print(f"  + {target.relative_to(ROOT)} ({len(frames)} 帧)")
+
+
+def _hsv(hue_deg, sat, val):
+    """HSV → RGBA 四元组。七彩效果避免手算 RGB。"""
+    r, g, b = colorsys.hsv_to_rgb((hue_deg % 360) / 360.0, sat, val)
+    return (int(r * 255), int(g * 255), int(b * 255), 255)
+
+
+# ------------------------------------------------- 星陨锭：七彩交替
+def starmetal_ingot():
+    """
+    星陨锭 = 锭轮廓 + 七彩流光。
+
+    七彩不是随机撒色，而是让色相随「x + y + 帧」线性推进：
+    每一帧整条色带横向平移一点，看起来像光在锭面上流动（而不是闪烁）。
+    """
+    frames = []
+    frame_count = 16
+    for frame in range(frame_count):
+        img = new_image()
+        px = img.load()
+        for y, row in enumerate(INGOT_ROWS):
+            for x, ch in enumerate(row):
+                if ch == ".":
+                    continue
+                # 色相按位置 + 帧偏移推进；每帧移动 24°，16 帧正好转一圈
+                hue = x * 20 + y * 10 + frame * 24
+                if ch == "W":
+                    px[x, y] = _hsv(hue, 0.42, 1.0)     # 受光顶面：亮而淡
+                elif ch == "o":
+                    px[x, y] = _hsv(hue, 0.78, 0.86)    # 锭体：饱和
+                elif ch == "d":
+                    px[x, y] = _hsv(hue, 0.86, 0.66)    # 中暗部
+                else:
+                    px[x, y] = _hsv(hue, 0.92, 0.42)    # 最暗边
+        frames.append(img)
+    save_animated(frames, "item/starmetal_ingot.png", frametime=2)
+
+
+# ------------------------------------------------- 山铜锭：铜锭 + 发光脉动
+def orichalcum_ingot():
+    """
+    山铜锭 = 铜锭轮廓 + 脉动发光（不是附魔光效）。
+
+    做法：以铜色为底，挑「受光面 + 一圈内缘」按帧做亮度脉冲，
+    用 16 帧一呼一吸，视觉上像金属自身在发热，而不是附魔的紫色斜纹。
+    """
+    copper = (200, 112, 60)
+    glow = (255, 232, 150)
+    frames = []
+    frame_count = 16
+    for frame in range(frame_count):
+        # 0 → 1 → 0 的呼吸曲线，避免首尾跳帧
+        pulse = 0.5 - 0.5 * math.cos(2 * math.pi * frame / frame_count)
+        img = new_image()
+        px = img.load()
+        for y, row in enumerate(INGOT_ROWS):
+            for x, ch in enumerate(row):
+                if ch == ".":
+                    continue
+                if ch == "W":
+                    base = _mix(copper, glow, 0.35 + 0.60 * pulse)
+                elif ch == "o":
+                    base = _mix(copper, glow, 0.05 + 0.55 * pulse)
+                elif ch == "d":
+                    # 暗部也带一点发光，否则只有顶面在亮、看不出「整块金属在发热」
+                    base = _mix(_shade(copper, 0.80), glow, 0.05 + 0.30 * pulse)
+                else:
+                    # 边缘做「外发光」：越靠外越亮，脉冲时最明显
+                    base = _mix(_shade(copper, 0.60), (255, 214, 120), 0.10 + 0.70 * pulse)
+                px[x, y] = base
+        # 四点固定位置的「火花」，只在中段帧最亮，形成闪动
+        for (sx, sy) in ((6, 5), (9, 4), (11, 6), (8, 8), (10, 5)):
+            if INGOT_ROWS[sy][sx] != ".":
+                px[sx, sy] = _mix(glow, (255, 255, 255), pulse * pulse)
+        frames.append(img)
+    save_animated(frames, "item/orichalcum_ingot.png", frametime=2)
+
+
+def _mix(a, b, t):
+    """两色线性混合，t=0 取 a、t=1 取 b。"""
+    t = max(0.0, min(1.0, t))
+    return tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(3)) + (255,)
+
+
+# ------------------------------------------------- 原初金属：液态太极
+def primordial_metal():
+    """
+    原初金属 = 不规则液体团，内部黑白太极缓慢旋转，边缘持续流动。
+
+    为什么不用锭形：设计上它是「天地造物」，是唯一不是工业制品的材料，
+    液态圆更符合「原初」的语义。
+    算法：
+      1) 每一帧用 3 次 + 5 次谐波算半径 R(θ)，得到不规则圆（每帧相位不同 → 向内向外流动）；
+      2) 圆内按「旋转后的角度」分黑白两块，中间各嵌一个反向小圆点 = 太极；
+      3) 圆外再多描一圈紫色微光，模拟液体表面张力。
+    """
+    center = 7.5
+    base_radius = 6.4
+    frames = []
+    frame_count = 16
+    for frame in range(frame_count):
+        phase = frame / frame_count * 2 * math.pi
+        img = new_image()
+        px = img.load()
+        for y in range(16):
+            for x in range(16):
+                dx = x + 0.5 - center
+                dy = y + 0.5 - center
+                dist = math.hypot(dx, dy)
+                theta = math.atan2(dy, dx)
+                # 半径随角度与帧变化：三次谐波给大起伏，五次谐波给小波纹
+                radius = base_radius + 1.05 * math.sin(3 * theta + phase) + 0.6 * math.sin(5 * theta - 1.7 * phase)
+                if dist > radius:
+                    continue
+                # 太极分界：一条随帧旋转的直径；用 sin 正负决定黑/白
+                spin = theta - phase * 0.8
+                light = math.sin(spin) <= 0
+                # 两个小圆点：直径两侧各嵌一个相反色，半径 1.4 像素
+                for sign in (1.0, -1.0):
+                    cxp = center + 1.95 * math.cos(spin) * sign
+                    cyp = center + 1.95 * math.sin(spin) * sign
+                    if math.hypot(x + 0.5 - cxp, y + 0.5 - cyp) < 1.55:
+                        light = not light
+                        break
+                # 边缘一圈紫色液体膜（贴着轮廓，不做整圈内缩，避免出现脏环）
+                if dist > radius - 0.8:
+                    # 整圈统一紫色液体膜：黑白两侧用同一描边，轮廓才连成一整个圆
+                    px[x, y] = (150, 122, 210, 255)
+                else:
+                    px[x, y] = (240, 238, 234, 255) if light else (18, 16, 22, 255)
+        frames.append(img)
+    save_animated(frames, "item/primordial_metal.png", frametime=3)
+
+
 def main():
     print("生成神匠占位贴图……")
     reinforcement_stone()
@@ -648,6 +810,9 @@ def main():
     masterwork_items()
     affix_codexes()
     material_items()
+    starmetal_ingot()
+    orichalcum_ingot()
+    primordial_metal()
     word_spirit()
     slag()
     tabletop_top()
