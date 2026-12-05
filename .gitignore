@@ -24,3 +24,6 @@ src/generated/resources/.cache/
 Thumbs.db
 desktop.ini
 *.log
+
+# 工作日志（本机留档，不进仓库）
+工作文档/
