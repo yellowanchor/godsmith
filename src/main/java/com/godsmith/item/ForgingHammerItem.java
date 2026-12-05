@@ -1,7 +1,9 @@
 package com.godsmith.item;
 
+import com.godsmith.registry.ModDataComponents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.SwordItem;
@@ -38,8 +40,86 @@ public class ForgingHammerItem extends SwordItem {
         return SwordItem.createAttributes(Tiers.IRON, ATTACK_DAMAGE, ATTACK_SPEED);
     }
 
+    /* ---------------- 等级 ---------------- */
+
+    /** 读锤子等级（没有组件时按初级算）。 */
+    public static HammerTier tierOf(ItemStack stack) {
+        return HammerTier.byIndex(stack.getOrDefault(ModDataComponents.HAMMER_TIER.get(), 0));
+    }
+
+    /** 写锤子等级。 */
+    public static void setTier(ItemStack stack, HammerTier tier) {
+        stack.set(ModDataComponents.HAMMER_TIER.get(), tier.ordinal());
+    }
+
+    /* ---------------- 灵魂绑定 ---------------- */
+
+    /**
+     * 把锤子绑定到玩家。
+     * <p>
+     * 存 UUID 字符串而不是 Player 引用：玩家下线重连、换维度之后 UUID 仍然稳定，
+     * 而引用会随实体卸载失效。
+     */
+    public static void bindTo(ItemStack stack, Player player) {
+        stack.set(ModDataComponents.HAMMER_OWNER.get(), player.getUUID().toString());
+    }
+
+    /** 取出绑定主人 UUID；没有绑定时返回 null。 */
+    public static java.util.UUID ownerOf(ItemStack stack) {
+        String raw = stack.get(ModDataComponents.HAMMER_OWNER.get());
+        if (raw == null) {
+            return null;
+        }
+        try {
+            return java.util.UUID.fromString(raw);
+        } catch (IllegalArgumentException ignored) {
+            return null;
+        }
+    }
+
+    /* ---------------- 原版行为覆盖 ---------------- */
+
+    /** 名字按等级染色，和装备的「名字 +N」保持同一套视觉语言。 */
+    @Override
+    public Component getName(ItemStack stack) {
+        HammerTier tier = tierOf(stack);
+        return super.getName(stack).copy().withStyle(tier.color());
+    }
+
+    /** 神级锤自带附魔光效，暗示它不是普通工具。 */
+    @Override
+    public boolean isFoil(ItemStack stack) {
+        return tierOf(stack) == HammerTier.DIVINE || super.isFoil(stack);
+    }
+
+    /** 不可附魔：附魔台不给附。 */
+    @Override
+    public boolean isEnchantable(ItemStack stack) {
+        return false;
+    }
+
+    /** 不可附魔：铁砧也不给敲书。 */
+    @Override
+    public boolean isBookEnchantable(ItemStack stack, ItemStack book) {
+        return false;
+    }
+
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.translatable("tooltip.godsmith.forging_hammer").withStyle(ChatFormatting.GRAY));
+        HammerTier tier = tierOf(stack);
+        tooltip.add(Component.translatable("tooltip.godsmith.hammer_tier", tier.displayName())
+                .withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.translatable("tooltip.godsmith.forging_hammer").withStyle(ChatFormatting.DARK_GRAY));
+        if (tier.isMax()) {
+            tooltip.add(Component.translatable("tooltip.godsmith.hammer_max").withStyle(ChatFormatting.GOLD));
+        } else {
+            tooltip.add(Component.translatable("tooltip.godsmith.hammer_next",
+                    tier.next().displayName(),
+                    Component.translatable(tier.materialHint())).withStyle(ChatFormatting.DARK_GRAY));
+        }
+        if (ownerOf(stack) != null) {
+            tooltip.add(Component.translatable("tooltip.godsmith.hammer_soulbound")
+                    .withStyle(ChatFormatting.LIGHT_PURPLE));
+        }
     }
 }

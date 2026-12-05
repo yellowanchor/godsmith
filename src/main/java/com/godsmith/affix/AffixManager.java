@@ -198,7 +198,8 @@ public final class AffixManager {
 
     /** 有耐久、且在 affixable 标签里的东西才配吃词条（剑、镐、护甲……）。 */
     public static boolean isAffixable(ItemStack stack) {
-        return stack.is(AFFIXABLE) && stack.isDamageableItem() && !stack.isEmpty();
+        // 只看标签：锻造锤是无限耐久件，不能再用 isDamageableItem 当门槛
+        return !stack.isEmpty() && stack.is(AFFIXABLE);
     }
 
     /** 还能不能再附词条：没满、没有待掷骰标记、且物品本身合格。 */

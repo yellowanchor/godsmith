@@ -1,6 +1,8 @@
 package com.godsmith.registry;
 
 import com.godsmith.Godsmith;
+import com.godsmith.item.ForgingHammerItem;
+import com.godsmith.item.HammerTier;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.CreativeModeTab;
@@ -9,32 +11,55 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 
 import java.util.function.Supplier;
 
-/** 创造模式物品栏分页。 */
+/**
+ * 模块：注册 —— 创造模式物品栏。
+ * <p>
+ * 按用户要求拆成三个独立页签：装备 / 材料 / 方块。
+ * 为什么不用一个页签：材料类有 5 档强化石 + 6 档材料 + 模板，方块单独一类，
+ * 混在一起找东西很痛苦；原版也是按「建筑方块 / 工具 / 材料」分页的。
+ */
 public final class ModCreativeTabs {
     private ModCreativeTabs() {
     }
 
-    /*
-     * 【类说明】创造模式物品栏分页。
-     * displayItems 里一个个 accept 的物品才会出现在「神匠」页签里；
-     * 新加物品时记得也在这里加一行，否则创造模式找不到（合成表仍然可用）。
-     */
-
     public static final DeferredRegister<CreativeModeTab> TABS =
             DeferredRegister.create(Registries.CREATIVE_MODE_TAB, Godsmith.MODID);
 
-    public static final Supplier<CreativeModeTab> MAIN = TABS.register("main", () -> CreativeModeTab.builder()
-            .title(Component.translatable("itemGroup.godsmith"))
-            .icon(() -> new ItemStack(ModItems.FORGING_HAMMER.get()))
-            .displayItems((params, output) -> {
-                output.accept(ModItems.STONE_INFERIOR.get());
-                output.accept(ModItems.STONE_COMMON.get());
-                output.accept(ModItems.STONE_SUPERIOR.get());
-                output.accept(ModItems.STONE_EXQUISITE.get());
-                output.accept(ModItems.STONE_ULTIMATE.get());
-                output.accept(ModItems.AFFIX_TEMPLATE.get());
-                output.accept(ModItems.FORGING_HAMMER.get());
-                output.accept(ModBlocks.ENHANCEMENT_TABLE_ITEM.get());
-            })
-            .build());
+    /** 装备：锻造锤（七档各一个，方便直接拿高级锤测试）。 */
+    public static final Supplier<CreativeModeTab> EQUIPMENT = TABS.register("equipment",
+            () -> CreativeModeTab.builder()
+                    .title(Component.translatable("itemGroup.godsmith.equipment"))
+                    .icon(() -> new ItemStack(ModItems.FORGING_HAMMER.get()))
+                    .displayItems((params, output) -> {
+                        for (HammerTier tier : HammerTier.values()) {
+                            ItemStack hammer = new ItemStack(ModItems.FORGING_HAMMER.get());
+                            ForgingHammerItem.setTier(hammer, tier);
+                            output.accept(hammer);
+                        }
+                        output.accept(ModItems.PROTECTION_CHARM.get());
+                    })
+                    .build());
+
+    /** 材料：五档强化石 + 词条模板。 */
+    public static final Supplier<CreativeModeTab> MATERIALS = TABS.register("materials",
+            () -> CreativeModeTab.builder()
+                    .title(Component.translatable("itemGroup.godsmith.materials"))
+                    .icon(() -> new ItemStack(ModItems.STONE_EXQUISITE.get()))
+                    .displayItems((params, output) -> {
+                        output.accept(ModItems.STONE_INFERIOR.get());
+                        output.accept(ModItems.STONE_COMMON.get());
+                        output.accept(ModItems.STONE_SUPERIOR.get());
+                        output.accept(ModItems.STONE_EXQUISITE.get());
+                        output.accept(ModItems.STONE_ULTIMATE.get());
+                        output.accept(ModItems.AFFIX_TEMPLATE.get());
+                    })
+                    .build());
+
+    /** 方块：强化台。 */
+    public static final Supplier<CreativeModeTab> BLOCKS = TABS.register("blocks",
+            () -> CreativeModeTab.builder()
+                    .title(Component.translatable("itemGroup.godsmith.blocks"))
+                    .icon(() -> new ItemStack(ModBlocks.ENHANCEMENT_TABLE_ITEM.get()))
+                    .displayItems((params, output) -> output.accept(ModBlocks.ENHANCEMENT_TABLE_ITEM.get()))
+                    .build());
 }

@@ -20,6 +20,7 @@ import java.util.function.Supplier;
  * 强化等级、词条列表都直接挂在物品栈上，随物品一起保存和联网同步，不需要额外的存档逻辑。
  */
 public final class ModDataComponents {
+
     private ModDataComponents() {
     }
 
@@ -31,6 +32,26 @@ public final class ModDataComponents {
 
     public static final DeferredRegister.DataComponents DATA_COMPONENTS =
             DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, Godsmith.MODID);
+
+    /**
+     * 锻造锤等级（0..6，对应 {@link com.godsmith.item.HammerTier}）。
+     */
+    public static final Supplier<DataComponentType<Integer>> HAMMER_TIER =
+            DATA_COMPONENTS.register("hammer_tier",
+                    () -> DataComponentType.<Integer>builder()
+                            .persistent(Codec.INT)
+                            .networkSynchronized(ByteBufCodecs.VAR_INT)
+                            .build());
+
+    /**
+     * 锻造锤灵魂绑定：记录主人 UUID。死亡、掉地都会凭这个 UUID 回到主人背包。
+     */
+    public static final Supplier<DataComponentType<String>> HAMMER_OWNER =
+            DATA_COMPONENTS.register("hammer_owner",
+                    () -> DataComponentType.<String>builder()
+                            .persistent(Codec.STRING)
+                            .networkSynchronized(ByteBufCodecs.STRING_UTF8)
+                            .build());
 
     /** 强化等级，0 表示未强化。 */
     public static final Supplier<DataComponentType<Integer>> REFINEMENT =

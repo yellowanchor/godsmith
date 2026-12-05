@@ -217,6 +217,9 @@ public class EnhancementTableBlockEntity extends BlockEntity {
         }
 
         if (level.getRandom().nextFloat() < chance) {
+            if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
+                com.godsmith.smith.SmithService.awardEnhance(serverPlayer, equipment, true);
+            }
             AffixManager.setRefinement(equipment, currentLevel + 1);
             AffixManager.refreshAttributes(equipment, level.registryAccess());
             this.sync();
@@ -227,6 +230,11 @@ public class EnhancementTableBlockEntity extends BlockEntity {
                     this.worldPosition.getX() + 0.5, this.worldPosition.getY() + 1.2, this.worldPosition.getZ() + 0.5,
                     10, 0.3, 0.2, 0.3, 0.02);
             return;
+        }
+
+        // 失败：先记一次失败统计（护符保住装备也算失败一次），再判损坏
+        if (player instanceof net.minecraft.server.level.ServerPlayer failedPlayer) {
+            com.godsmith.smith.SmithService.awardEnhance(failedPlayer, equipment, false);
         }
 
         // 失败：先判损坏。碎裂时只播铁砧碎裂音（两个音叠在一起会被熄灭音盖掉）
@@ -246,6 +254,9 @@ public class EnhancementTableBlockEntity extends BlockEntity {
                     this.worldPosition.getX() + 0.5, this.worldPosition.getY() + 1.1, this.worldPosition.getZ() + 0.5,
                     12, 0.2, 0.2, 0.2, 0.02);
             return;
+        }
+        if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
+            com.godsmith.smith.SmithService.awardEnhance(serverPlayer, equipment, false);
         }
         // 没碎：才是「东西被烧掉」的熄灭音
         level.playSound(null, this.worldPosition, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 1.0F, 0.9F);

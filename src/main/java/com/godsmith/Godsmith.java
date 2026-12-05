@@ -39,6 +39,7 @@ public class Godsmith {
     public Godsmith(IEventBus modBus, ModContainer container) {
         ModBlocks.BLOCKS.register(modBus);
         ModItems.ITEMS.register(modBus);
+        com.godsmith.registry.ModAttachments.ATTACHMENT_TYPES.register(modBus);
         ModBlockEntities.BLOCK_ENTITIES.register(modBus);
         ModDataComponents.DATA_COMPONENTS.register(modBus);
         ModRecipes.SERIALIZERS.register(modBus);

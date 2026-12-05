@@ -3,6 +3,7 @@ package com.godsmith.command;
 import com.godsmith.Godsmith;
 import com.godsmith.affix.AffixManager;
 import com.mojang.brigadier.Command;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.server.level.ServerPlayer;
@@ -43,12 +44,27 @@ public final class GodsmithCommands {
                                 .executes(context -> selfTest(context.getSource())))
                         .then(Commands.literal("give")
                                 .requires(source -> source.hasPermission(2))
-                                .executes(context -> giveTestItem(context.getSource()))));
+                                .executes(context -> giveTestItem(context.getSource())))
+                        // 发锻造锤：每个玩家一生一把，等级用参数选（0=初级 … 6=神级）
+                        .then(Commands.literal("hammer")
+                                .requires(source -> source.hasPermission(0))
+                                .executes(context -> giveHammer(context.getSource(), 0))
+                                .then(Commands.argument("tier", IntegerArgumentType.integer(0, 6))
+                                        .executes(context -> giveHammer(context.getSource(),
+                                                IntegerArgumentType.getInteger(context, "tier"))))));
 
         // 测试模式才注册 /gs（热重载等开发期命令）；正式环境里这条命令不存在。
         if (com.godsmith.test.TestMode.isEnabled()) {
             TestCommands.register(event.getDispatcher());
         }
+    }
+
+    /** 锻造锤：走 {@code SmithService.grantHammer}，保证「一生一把」的规则不被绕过。 */
+    private static int giveHammer(CommandSourceStack source, int tierIndex) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        boolean granted = com.godsmith.smith.SmithService.grantHammer(
+                player, com.godsmith.item.HammerTier.byIndex(tierIndex));
+        return granted ? Command.SINGLE_SUCCESS : 0;
     }
 
     /**

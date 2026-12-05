@@ -54,7 +54,23 @@ public final class ClientSetup {
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
         HammerSwing.tick();
+
+        // 锻造师面板：默认 G 键。用边沿触发（isDown && !wasDown）避免按住一直开。
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        if (mc.player == null || mc.screen != null) {
+            wasGDown = false;
+            return;
+        }
+        boolean down = com.mojang.blaze3d.platform.InputConstants.isKeyDown(
+                mc.getWindow().getWindow(), org.lwjgl.glfw.GLFW.GLFW_KEY_G);
+        if (down && !wasGDown) {
+            mc.setScreen(new SmithScreen());
+        }
+        wasGDown = down;
     }
+
+    /** G 键上一刻是否按下（边沿触发用）。 */
+    private static boolean wasGDown;
 
     /**
      * 第一人称锤打：在 RenderHandEvent 里改手中物品的姿势。

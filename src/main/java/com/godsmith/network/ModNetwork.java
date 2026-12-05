@@ -26,5 +26,23 @@ public final class ModNetwork {
                 HammerSwingPayload.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(
                         () -> com.godsmith.client.HammerSwing.start(payload.entityId())));
+
+        // 锻造师面板：客户端点开面板时请求一次，服务端把数字发回来
+        registrar.playToServer(
+                SmithStatsRequestPayload.TYPE,
+                SmithStatsRequestPayload.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> {
+                    if (context.player() instanceof net.minecraft.server.level.ServerPlayer player) {
+                        int[] packed = com.godsmith.smith.SmithService.pack(
+                                com.godsmith.smith.SmithService.stats(player));
+                        net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(
+                                player, new SmithStatsPayload(packed));
+                    }
+                }));
+        registrar.playToClient(
+                SmithStatsPayload.TYPE,
+                SmithStatsPayload.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(
+                        () -> com.godsmith.client.SmithScreen.receive(payload)));
     }
 }

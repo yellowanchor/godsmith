@@ -60,7 +60,8 @@ public final class ModItems {
     public static final DeferredItem<ForgingHammerItem> FORGING_HAMMER =
             ITEMS.registerItem("forging_hammer", ForgingHammerItem::new,
                     new Item.Properties()
-                            .durability(250)
+                            // 无限耐久：不给 MAX_DAMAGE 组件就不可损坏；同时不可堆叠
+                            .stacksTo(1)
                             .rarity(Rarity.UNCOMMON)
                             .attributes(ForgingHammerItem.createAttributes()));
 }
