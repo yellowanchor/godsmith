@@ -43,6 +43,14 @@ public final class ModDataComponents {
                             .networkSynchronized(ByteBufCodecs.VAR_INT)
                             .build());
 
+    /** 锻造锤外形（0=方头战锤 / 1=圆头锤 / 2=巨锤）。 */
+    public static final Supplier<DataComponentType<Integer>> HAMMER_STYLE =
+            DATA_COMPONENTS.register("hammer_style",
+                    () -> DataComponentType.<Integer>builder()
+                            .persistent(Codec.INT)
+                            .networkSynchronized(ByteBufCodecs.VAR_INT)
+                            .build());
+
     /**
      * 锻造锤灵魂绑定：记录主人 UUID。死亡、掉地都会凭这个 UUID 回到主人背包。
      */

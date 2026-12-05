@@ -96,6 +96,7 @@ public final class SmithService {
             return false;
         }
         ItemStack hammer = new ItemStack(com.godsmith.registry.ModItems.FORGING_HAMMER.get());
+        com.godsmith.item.ForgingHammerItem.setStyle(hammer, 0);
         com.godsmith.item.ForgingHammerItem.setTier(hammer, tier);
         com.godsmith.item.ForgingHammerItem.bindTo(hammer, player);
         if (!player.getInventory().add(hammer)) {

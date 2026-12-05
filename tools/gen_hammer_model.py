@@ -263,9 +263,10 @@ def rot_y(el, deg):
     return el
 
 
-def build_model():
+def build_model(parts=None, atlas_name="forging_hammer_3d"):
+    parts = parts if parts is not None else PARTS
     elements = []
-    for name, f, t, side, rune in PARTS:
+    for name, f, t, side, rune in parts:
         faces = {}
         mapping = faces_of(side, rune)
         for face, tile in mapping.items():
@@ -278,8 +279,8 @@ def build_model():
         # 结果就是物品渲染成空白。用 block/block 作为根即可沿用我们自己的 elements 与 display。
         "parent": "minecraft:block/block",
         "gui_light": "front",
-        "textures": {"0": "godsmith:item/forging_hammer_3d",
-                     "particle": "godsmith:item/forging_hammer_3d"},
+        "textures": {"0": f"godsmith:item/{atlas_name}",
+                     "particle": f"godsmith:item/{atlas_name}"},
         "elements": elements,
         # 手持姿势：不能照抄原版重锤的 [0,-90,55]。
         # 重锤是 2D 贴图（薄片），绕 Y 转 -90 只是让薄片侧过来；
@@ -358,16 +359,107 @@ def render_preview(path, scale=16, pad=14):
     return img.size
 
 
+# ---------------------------------------------------------------- 造型预设与档位配色
+# 造型只改「从哪里到哪里、用哪块贴图」，贴图本身共用同一套小块，
+# 所以 7 档 × 3 造型只需要 7 张图集 + 21 个模型文件。
+SHAPES = {
+    # 0：方头战锤（默认，最稳）
+    0: PARTS,
+    # 1：圆头锤（锤头更窄更高，两端外凸，像砸金属用的小锤）
+    1: [
+        ("handle", (7.2, 2.0, 7.6), (8.8, 11.4, 8.4), "wood", False),
+        ("grip", (7.0, 2.0, 7.4), (9.0, 5.8, 8.6), "grip", False),
+        ("pommel", (7.0, 0.4, 7.4), (9.0, 2.0, 8.6), "gold", False),
+        ("collar", (6.8, 9.6, 7.3), (9.2, 10.8, 8.7), "gold", False),
+        ("head", (4.6, 10.8, 6.8), (11.4, 14.2, 9.2), "iron", True),
+        ("head_top", (5.6, 14.2, 7.0), (10.4, 15.0, 9.0), "iron_top", False),
+        ("strike_west", (4.0, 11.2, 7.0), (4.6, 13.8, 9.0), "steel", False),
+        ("strike_east", (11.4, 11.2, 7.0), (12.0, 13.8, 9.0), "steel", False),
+    ],
+    # 2：巨锤（锤头更宽更厚、柄更长，重击感）
+    2: [
+        ("handle", (7.1, 1.6, 7.5), (8.9, 12.0, 8.5), "wood", False),
+        ("grip", (6.8, 1.6, 7.2), (9.2, 5.6, 8.8), "grip", False),
+        ("pommel", (6.8, 0.2, 7.2), (9.2, 1.6, 8.8), "gold", False),
+        ("collar", (6.4, 10.6, 7.0), (9.6, 11.8, 9.0), "gold", False),
+        ("head", (2.0, 11.6, 5.6), (14.0, 15.6, 10.4), "iron", True),
+        ("head_top", (2.4, 15.6, 6.0), (13.6, 16.4, 10.0), "iron_top", False),
+        ("strike_west", (1.2, 11.8, 6.2), (2.0, 15.4, 9.8), "steel", False),
+        ("strike_east", (14.0, 11.8, 6.2), (14.8, 15.4, 9.8), "steel", False),
+    ],
+}
+
+# 每档只换金属色与符文色，木柄、缠皮保持不变（保持「同一把锤子被强化」的观感）
+TIER_RECOLOR = {
+    0: {},  # 初级：原始铁色
+    1: {"iron_hi": (0xCB, 0xD6, 0xE6), "iron": (0x9F, 0xAE, 0xC2), "iron_mid": (0x7E, 0x8C, 0xA0),
+        "iron_dark": (0x5F, 0x6B, 0x7C), "shadow": (0x4A, 0x54, 0x62)},
+    2: {"iron_hi": (0xE8, 0xCF, 0x9A), "iron": (0xC9, 0xA0, 0x63), "iron_mid": (0xA8, 0x80, 0x40),
+        "iron_dark": (0x7E, 0x5D, 0x2C), "shadow": (0x5E, 0x45, 0x20)},
+    3: {"iron_hi": (0xD6, 0xEF, 0xD2), "iron": (0xA8, 0xD0, 0xA0), "iron_mid": (0x7F, 0xA9, 0x7A),
+        "iron_dark": (0x5C, 0x7E, 0x58), "shadow": (0x44, 0x5C, 0x42), "rune": (0x7C, 0xF0, 0x7C)},
+    4: {"iron_hi": (0xCB, 0xD9, 0xF5), "iron": (0x93, 0xAE, 0xE0), "iron_mid": (0x6C, 0x86, 0xB8),
+        "iron_dark": (0x4C, 0x61, 0x8C), "shadow": (0x38, 0x47, 0x64), "rune": (0x8F, 0xC8, 0xFF)},
+    5: {"iron_hi": (0xDC, 0xCB, 0xF5), "iron": (0xB0, 0x92, 0xE0), "iron_mid": (0x8A, 0x6B, 0xB8),
+        "iron_dark": (0x63, 0x48, 0x8C), "shadow": (0x49, 0x34, 0x64), "rune": (0xD9, 0x9C, 0xFF)},
+    6: {"iron_hi": (0xFF, 0xE9, 0xA8), "iron": (0xF2, 0xC7, 0x4E), "iron_mid": (0xC9, 0x9A, 0x2E),
+        "iron_dark": (0x96, 0x70, 0x1C), "shadow": (0x6E, 0x52, 0x14), "rune": (0xFF, 0xF2, 0xB0)},
+}
+
+
+def recolored_atlas(tier):
+    """把基础图集按档位换色：逐像素查表，命中基础色就替换。"""
+    base = build_atlas()
+    mapping = TIER_RECOLOR.get(tier, {})
+    if not mapping:
+        return base
+    table = {}
+    for key, new in mapping.items():
+        if key in C:
+            table[C[key]] = new
+    px = base.load()
+    for y in range(base.height):
+        for x in range(base.width):
+            r, g, b, a = px[x, y]
+            new = table.get((r, g, b))
+            if new is not None:
+                px[x, y] = (new[0], new[1], new[2], a)
+    return base
+
+
 def main():
-    PREVIEW.mkdir(parents=True, exist_ok=True)
-    atlas = build_atlas()
-    atlas.save(ASSETS / "textures/item/forging_hammer_3d.png")
-    model = build_model()
     import json
+
+    PREVIEW.mkdir(parents=True, exist_ok=True)
+    written = []
+    for tier in range(7):
+        atlas_name = f"forging_hammer_t{tier}"
+        recolored_atlas(tier).save(ASSETS / f"textures/item/{atlas_name}.png")
+        for shape, parts in SHAPES.items():
+            model = build_model(parts, atlas_name)
+            out = ASSETS / f"models/item/forging_hammer_s{shape}_t{tier}.json"
+            out.write_text(json.dumps(model, ensure_ascii=False, indent=2), encoding="utf-8")
+            written.append(out.name)
+
+    # 物品总模型：默认样子 + 按 custom_model_data = 造型*7+档位 切换
+    base_model = build_model(SHAPES[0], "forging_hammer_t0")
+    overrides = []
+    for shape in SHAPES:
+        for tier in range(7):
+            index = shape * 7 + tier
+            if index == 0:
+                continue
+            overrides.append({
+                "predicate": {"custom_model_data": index},
+                "model": f"godsmith:item/forging_hammer_s{shape}_t{tier}",
+            })
+    base_model["overrides"] = overrides
     (ASSETS / "models/item/forging_hammer.json").write_text(
-        json.dumps(model, ensure_ascii=False, indent=2), encoding="utf-8")
-    size = render_preview(PREVIEW / "forging_hammer_3d.png")
-    print(f"atlas {atlas.size} / elements {len(model['elements'])} / preview {size}")
+        json.dumps(base_model, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    render_preview(PREVIEW / "forging_hammer_3d.png")
+    print(f"图集 7 张 / 模型 {len(written)} 个 / overrides {len(overrides)} 条")
 
 
-main()
+if __name__ == "__main__":
+    main()

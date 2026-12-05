@@ -48,10 +48,21 @@ public final class GodsmithCommands {
                         // 发锻造锤：每个玩家一生一把，等级用参数选（0=初级 … 6=神级）
                         .then(Commands.literal("hammer")
                                 .requires(source -> source.hasPermission(0))
-                                .executes(context -> giveHammer(context.getSource(), 0))
+                                .executes(context -> giveHammer(context.getSource(), 0, -1))
                                 .then(Commands.argument("tier", IntegerArgumentType.integer(0, 6))
                                         .executes(context -> giveHammer(context.getSource(),
-                                                IntegerArgumentType.getInteger(context, "tier"))))));
+                                                IntegerArgumentType.getInteger(context, "tier"), -1))
+                                        // 外形：0 方头战锤 / 1 圆头锤 / 2 巨锤
+                                        .then(Commands.argument("style", IntegerArgumentType.integer(0, 2))
+                                                .executes(context -> giveHammer(context.getSource(),
+                                                        IntegerArgumentType.getInteger(context, "tier"),
+                                                        IntegerArgumentType.getInteger(context, "style"))))))
+                        // 只换外形（不换档位），用于已有锤子
+                        .then(Commands.literal("style")
+                                .requires(source -> source.hasPermission(0))
+                                .then(Commands.argument("style", IntegerArgumentType.integer(0, 2))
+                                        .executes(context -> setHammerStyle(context.getSource(),
+                                                IntegerArgumentType.getInteger(context, "style"))))));
 
         // 测试模式才注册 /gs（热重载等开发期命令）；正式环境里这条命令不存在。
         if (com.godsmith.test.TestMode.isEnabled()) {
@@ -60,11 +71,42 @@ public final class GodsmithCommands {
     }
 
     /** 锻造锤：走 {@code SmithService.grantHammer}，保证「一生一把」的规则不被绕过。 */
-    private static int giveHammer(CommandSourceStack source, int tierIndex) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+    private static int giveHammer(CommandSourceStack source, int tierIndex, int style) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         ServerPlayer player = source.getPlayerOrException();
         boolean granted = com.godsmith.smith.SmithService.grantHammer(
                 player, com.godsmith.item.HammerTier.byIndex(tierIndex));
+        if (granted && style >= 0) {
+            applyStyleToOwnedHammer(player, style);
+        }
         return granted ? Command.SINGLE_SUCCESS : 0;
+    }
+
+    /** 只换外形：在背包里找到自己的锤子改 custom_model_data。 */
+    private static int setHammerStyle(CommandSourceStack source, int style) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        return applyStyleToOwnedHammer(player, style) ? Command.SINGLE_SUCCESS : 0;
+    }
+
+    private static boolean applyStyleToOwnedHammer(ServerPlayer player, int style) {
+        int changed = 0;
+        for (net.minecraft.world.item.ItemStack stack : player.getInventory().items) {
+            if (stack.getItem() instanceof com.godsmith.item.ForgingHammerItem) {
+                com.godsmith.item.ForgingHammerItem.setStyle(stack, style);
+                changed++;
+            }
+        }
+        if (changed == 0) {
+            player.displayClientMessage(
+                    Component.translatable("message.godsmith.no_hammer").withStyle(net.minecraft.ChatFormatting.RED), true);
+            return false;
+        }
+        player.getInventory().setChanged();
+        player.containerMenu.broadcastChanges();
+        player.displayClientMessage(
+                Component.translatable("message.godsmith.style_changed",
+                        Component.translatable("hammer_style.godsmith." + Math.max(0, Math.min(2, style))))
+                        .withStyle(net.minecraft.ChatFormatting.GOLD), false);
+        return true;
     }
 
     /**

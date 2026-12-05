@@ -47,9 +47,34 @@ public class ForgingHammerItem extends SwordItem {
         return HammerTier.byIndex(stack.getOrDefault(ModDataComponents.HAMMER_TIER.get(), 0));
     }
 
-    /** 写锤子等级。 */
+    /** 写锤子等级，同时刷新模型（每档贴图不一样）。 */
     public static void setTier(ItemStack stack, HammerTier tier) {
         stack.set(ModDataComponents.HAMMER_TIER.get(), tier.ordinal());
+        refreshModel(stack);
+    }
+
+    /** 读外形（0=方头战锤 / 1=圆头锤 / 2=巨锤）。 */
+    public static int styleOf(ItemStack stack) {
+        return Math.max(0, Math.min(2, stack.getOrDefault(ModDataComponents.HAMMER_STYLE.get(), 0)));
+    }
+
+    /** 换外形。 */
+    public static void setStyle(ItemStack stack, int style) {
+        stack.set(ModDataComponents.HAMMER_STYLE.get(), Math.max(0, Math.min(2, style)));
+        refreshModel(stack);
+    }
+
+    /**
+     * 把「外形 + 档位」写进 {@code custom_model_data}，由物品模型的 overrides 选出对应 JSON。
+     * <p>
+     * 为什么用 custom_model_data 而不是给每个档位注册一个物品：
+     * 物品 id 一旦变化，玩家已有的锤子、灵魂绑定 UUID、词条都会对不上；
+     * 而 custom_model_data 只是渲染层的一个数字，换档位是纯外观变化。
+     */
+    public static void refreshModel(ItemStack stack) {
+        int index = styleOf(stack) * 7 + tierOf(stack).ordinal();
+        stack.set(net.minecraft.core.component.DataComponents.CUSTOM_MODEL_DATA,
+                new net.minecraft.world.item.component.CustomModelData(index));
     }
 
     /* ---------------- 灵魂绑定 ---------------- */
