@@ -36,6 +36,8 @@
   "command.godsmith.give": "Gave a test Godsmith item",
   "command.godsmith.test_setup": "Test kit ready: %s stacks + 1 dummy (/gs test reset to clean up)",
   "command.godsmith.test_setup_nodummy": "Test kit ready: %s stacks (MmmMmmMmmMmm missing, no dummy)",
+  "message.godsmith.refine_cooldown": "锻造锤还没抬起来，再等一下",
+  "message.godsmith.refine_max_level": "已经强化到上限了",
   "hint.godsmith.need_equipment": "手持装备右键强化台，把装备放上去",
   "hint.godsmith.need_stone": "手持强化石右键，放一颗强化石",
   "hint.godsmith.ready": "手持锻造锤，右键连敲 5 下开始强化",

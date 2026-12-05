@@ -16,6 +16,8 @@
 
 from pathlib import Path
 
+import random
+
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -159,6 +161,28 @@ def enhancement_table_top():
     d.line([(5, 8), (10, 8)], fill=rune)
     save(img, "block/enhancement_table_top.png")
 
+    # ---------- 台面（薄石台）的顶面：打磨石板，只做轻微颗粒与倒角 ----------
+    img = Image.new("RGBA", (16, 16))
+    d = ImageDraw.Draw(img)
+    base = (172, 172, 184, 255)
+    dark = (140, 140, 152, 255)
+    darker = (112, 112, 124, 255)
+    light = (196, 196, 208, 255)
+    d.rectangle([0, 0, 15, 15], fill=base)
+    # 稀疏单像素颗粒（固定种子），只用来打破纯色，不形成块状图案
+    rng = random.Random(11)
+    for _ in range(14):
+        x, y = rng.randrange(2, 14), rng.randrange(2, 14)
+        d.point([(x, y)], fill=rng.choice([light, dark]))
+    # 倒角：上/左受光，下/右压暗
+    d.line([(0, 0), (15, 0)], fill=light)
+    d.line([(0, 0), (0, 15)], fill=light)
+    d.line([(0, 15), (15, 15)], fill=darker)
+    d.line([(15, 0), (15, 15)], fill=darker)
+    # 外圈 1px 深色描边，让方块边界清楚
+    d.rectangle([0, 0, 15, 15], outline=darker)
+    save(img, "block/tabletop_top.png")
+
 
 def enhancement_table_side():
     """强化台侧面：石砖 + 中部金属带。"""
@@ -254,7 +278,7 @@ def preview_sheet():
     只写到 build/preview 下（已被 .gitignore 忽略），不会进 jar。
     """
     files = [
-        "item/reinforcement_stone.png",
+        "block/tabletop_top.png",
         "item/forging_hammer.png",
         "item/affix_template.png",
         "block/enhancement_table_top.png",
@@ -265,14 +289,18 @@ def preview_sheet():
     cell = 16 * scale + pad * 2
     sheet = Image.new("RGBA", (cell * len(files), cell), (32, 34, 38, 255))
     for i, rel in enumerate(files):
+        if not (ASSETS / rel).exists():
+            continue  # 已下线的贴图不参与预览
         tile = Image.open(ASSETS / rel).convert("RGBA").resize((16 * scale, 16 * scale), Image.NEAREST)
         sheet.alpha_composite(tile, (i * cell + pad, pad))
     out = ROOT / "build" / "preview"
     out.mkdir(parents=True, exist_ok=True)
     sheet.save(out / "items_sheet.png")
 
-    gui = Image.open(ASSETS / "gui/container/enhancement_table.png").convert("RGBA")
-    gui.resize((gui.width * 2, gui.height * 2), Image.NEAREST).save(out / "gui.png")
+    gui_path = ASSETS / "gui/container/enhancement_table.png"
+    if gui_path.exists():  # 强化台改交互后已经不需要 GUI 贴图
+        gui = Image.open(gui_path).convert("RGBA")
+        gui.resize((gui.width * 2, gui.height * 2), Image.NEAREST).save(out / "gui.png")
     print(f"  + {out / 'items_sheet.png'}")
 
 

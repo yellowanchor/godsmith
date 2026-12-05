@@ -1,0 +1,242 @@
+{
+  "meta": {
+    "format_version": "4.9",
+    "model_format": "java_block",
+    "box_uv": false
+  },
+  "name": "godsmith_hammer_swing",
+  "resolution": {
+    "width": 16,
+    "height": 16
+  },
+  "elements": [
+    {
+      "name": "body",
+      "from": [
+        -4,
+        12,
+        -2
+      ],
+      "to": [
+        4,
+        24,
+        2
+      ],
+      "origin": [
+        0,
+        24,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#3E7A4E",
+      "uuid": "body",
+      "faces": {}
+    },
+    {
+      "name": "head",
+      "from": [
+        -4,
+        24,
+        -4
+      ],
+      "to": [
+        4,
+        32,
+        4
+      ],
+      "origin": [
+        0,
+        24,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#C8926B",
+      "uuid": "head",
+      "faces": {}
+    },
+    {
+      "name": "rightArm",
+      "from": [
+        -6,
+        13,
+        -2
+      ],
+      "to": [
+        -2,
+        25,
+        2
+      ],
+      "origin": [
+        -4,
+        24,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#C8926B",
+      "uuid": "rightArm",
+      "faces": {}
+    },
+    {
+      "name": "hammerHandle",
+      "from": [
+        -5,
+        2,
+        -1
+      ],
+      "to": [
+        -3,
+        20,
+        1
+      ],
+      "origin": [
+        -4,
+        20,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#9C6B38",
+      "uuid": "hammerHandle",
+      "faces": {}
+    },
+    {
+      "name": "hammerHead",
+      "from": [
+        -8,
+        18,
+        -3
+      ],
+      "to": [
+        2,
+        24,
+        3
+      ],
+      "origin": [
+        -4,
+        22,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#A8A8B4",
+      "uuid": "hammerHead",
+      "faces": {}
+    }
+  ],
+  "outliner": [
+    {
+      "name": "body",
+      "uuid": "body",
+      "children": []
+    },
+    {
+      "name": "head",
+      "uuid": "head",
+      "children": []
+    },
+    {
+      "name": "rightArm",
+      "uuid": "rightArm",
+      "children": []
+    },
+    {
+      "name": "hammerHandle",
+      "uuid": "hammerHandle",
+      "children": []
+    },
+    {
+      "name": "hammerHead",
+      "uuid": "hammerHead",
+      "children": []
+    }
+  ],
+  "animations": [
+    {
+      "name": "hammer_swing",
+      "loop": "once",
+      "length": 1.0,
+      "snapping": 0.0,
+      "animators": {
+        "rightArm": {
+          "rotation": {
+            "0.0": [
+              0,
+              0,
+              0
+            ],
+            "0.3": [
+              -62,
+              -12,
+              -6
+            ],
+            "0.5": [
+              38,
+              8,
+              -4
+            ],
+            "0.65": [
+              30,
+              6,
+              -3
+            ],
+            "1.0": [
+              0,
+              0,
+              0
+            ]
+          },
+          "position": {
+            "0.0": [
+              0,
+              0,
+              0
+            ],
+            "0.5": [
+              0,
+              -1.2,
+              0.6
+            ],
+            "1.0": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "hammerHead": {
+          "rotation": {
+            "0.0": [
+              0,
+              0,
+              0
+            ],
+            "1.0": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "textures": []
+}

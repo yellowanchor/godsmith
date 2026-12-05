@@ -8,6 +8,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.entity.ItemRenderer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemDisplayContext;
@@ -21,7 +22,7 @@ import net.minecraft.world.item.ItemStack;
  */
 public class EnhancementTableRenderer implements BlockEntityRenderer<EnhancementTableBlockEntity> {
     /** 排查渲染问题用：打开后每 2 秒打一行日志。 */
-    private static final boolean DEBUG = Boolean.parseBoolean(System.getProperty("godsmith.debugTable", "true"));
+    private static final boolean DEBUG = Boolean.parseBoolean(System.getProperty("godsmith.debugTable", "false"));
 
     private final ItemRenderer itemRenderer;
 
@@ -33,9 +34,8 @@ public class EnhancementTableRenderer implements BlockEntityRenderer<Enhancement
     public void render(EnhancementTableBlockEntity table, float partialTick, PoseStack pose,
                        MultiBufferSource buffer, int packedLight, int packedOverlay) {
         long time = table.getLevel() == null ? 0L : table.getLevel().getGameTime();
-        int hits = table.getHits();
-        // 刚敲过的一帧轻轻沉一下，制造「被砸了一下」的手感
-        float bounce = hits > 0 ? Mth.sin(time * 0.9F + partialTick) * 0.012F : 0.0F;
+        // 不自转、不浮动：躺放就是稳稳贴在台面上（之前上下浮动是敲击弹跳引起的）
+        float bounce = 0.0F;
 
         ItemStack equipment = table.getItem(EnhancementTableBlockEntity.SLOT_EQUIPMENT);
         ItemStack stone = table.getItem(EnhancementTableBlockEntity.SLOT_STONE);
@@ -44,7 +44,7 @@ public class EnhancementTableRenderer implements BlockEntityRenderer<Enhancement
         // 全部「躺放」在台面上：绕 X 轴转 90° 让模型贴平，再给一点偏航让轮廓好看
         if (!equipment.isEmpty()) {
             renderItem(equipment, pose, buffer, packedLight, packedOverlay,
-                    0.5F, 1.02F + bounce, 0.52F, 0.8F, -90.0F, -20.0F);
+                    0.5F, 0.55F + bounce, 0.52F, 0.8F, -90.0F, -20.0F);
         }
         if (!stone.isEmpty()) {
             int count = Math.min(stone.getCount(), 4);
@@ -52,12 +52,12 @@ public class EnhancementTableRenderer implements BlockEntityRenderer<Enhancement
                 float dx = count == 1 ? 0.0F : (i - (count - 1) / 2.0F) * 0.14F;
                 float dz = count == 1 ? 0.0F : ((i % 2 == 0) ? -0.05F : 0.06F);
                 renderItem(stone, pose, buffer, packedLight, packedOverlay,
-                        0.30F + dx, 1.01F + i * 0.004F, 0.34F + dz, 0.42F, -90.0F, 15.0F + i * 35.0F);
+                        0.30F + dx, 0.53F + i * 0.012F, 0.34F + dz, 0.42F, -90.0F, 15.0F + i * 35.0F);
             }
         }
         if (!charm.isEmpty()) {
             renderItem(charm, pose, buffer, packedLight, packedOverlay,
-                    0.70F, 1.01F, 0.34F, 0.42F, -90.0F, -15.0F);
+                    0.70F, 0.53F, 0.34F, 0.42F, -90.0F, -15.0F);
         }
 
         if (DEBUG && !equipment.isEmpty() && time % 40 == 0) {
@@ -76,7 +76,8 @@ public class EnhancementTableRenderer implements BlockEntityRenderer<Enhancement
         pose.mulPose(Axis.YP.rotationDegrees(yawDeg));
         pose.mulPose(Axis.XP.rotationDegrees(pitchDeg));
         pose.scale(scale, scale, scale);
-        this.itemRenderer.renderStatic(stack, ItemDisplayContext.FIXED, packedLight, packedOverlay,
+        // 用全亮光照渲染：台面上的物品如果跟随方块光照，在暗处会黑成一团，看不出材质
+        this.itemRenderer.renderStatic(stack, ItemDisplayContext.FIXED, LightTexture.FULL_BRIGHT, packedOverlay,
                 pose, buffer, Minecraft.getInstance().level, 0);
         pose.popPose();
     }

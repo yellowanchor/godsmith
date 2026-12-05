@@ -21,6 +21,9 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
 
@@ -64,6 +67,15 @@ public class EnhancementTableBlock extends BaseEntityBlock {
      * 手持物品右键：锤子 → 锤打；装备/强化石/护符 → 放进对应格子。
      */
     @Override
+    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        // 视觉上是 8 像素厚的台子，碰撞与准星也要跟着变矮，否则会在空气里点到它
+        return SHAPE;
+    }
+
+    /** 台面高 8 像素。 */
+    private static final VoxelShape SHAPE = Block.box(0.0D, 0.0D, 0.0D, 16.0D, 8.0D, 16.0D);
+
+    @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                              Player player, InteractionHand hand, BlockHitResult hit) {
         BlockEntity blockEntity = level.getBlockEntity(pos);
@@ -71,12 +83,23 @@ public class EnhancementTableBlock extends BaseEntityBlock {
             return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
 
-        // 锻造锤：锤打一次，客户端也挥一下手，保证手感同步
+        // 锻造锤：锤打一次
         if (stack.is(ModItems.FORGING_HAMMER.get())) {
-            player.swing(hand);
             if (level instanceof ServerLevel serverLevel) {
-                if (!table.strike(serverLevel, player)) {
-                    player.displayClientMessage(Component.translatable("message.godsmith.refine_need_equipment"), true);
+                EnhancementTableBlockEntity.StrikeResult result = table.strike(serverLevel, player);
+                // 原版挥手会和自定义动画打架，所以只在「真的敲到了」时发动画通知
+                if (result == EnhancementTableBlockEntity.StrikeResult.SUCCESS) {
+                    net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingEntityAndSelf(
+                            player, new com.godsmith.network.HammerSwingPayload(player.getId()));
+                }
+                Component note = switch (result) {
+                    case NO_EQUIPMENT -> Component.translatable("message.godsmith.refine_need_equipment");
+                    case COOLDOWN -> Component.translatable("message.godsmith.refine_cooldown");
+                    case MAX_LEVEL -> Component.translatable("message.godsmith.refine_max_level");
+                    case SUCCESS -> null;
+                };
+                if (note != null) {
+                    player.displayClientMessage(note, true);
                 }
             }
             return ItemInteractionResult.sidedSuccess(level.isClientSide);

@@ -143,24 +143,36 @@ public class EnhancementTableBlockEntity extends BlockEntity {
         return stack;
     }
 
+    /** 一次锤击的结果，界面/提示要靠它区分「没放东西」和「敲太快」。 */
+    public enum StrikeResult {
+        /** 正常敲到了（可能触发结算）。 */
+        SUCCESS,
+        /** 还在 1 秒冷却里。 */
+        COOLDOWN,
+        /** 台面上没有可强化的装备。 */
+        NO_EQUIPMENT,
+        /** 已经到强化上限。 */
+        MAX_LEVEL
+    }
+
     /**
      * 锤击一次。
      *
-     * @return 是否真的敲到了（装备在、没到上限）
+     * @return 敲击结果；调用方据此决定给玩家什么提示
      */
-    public boolean strike(ServerLevel level, Player player) {
+    public StrikeResult strike(ServerLevel level, Player player) {
         ItemStack equipment = this.items.get(SLOT_EQUIPMENT);
         if (equipment.isEmpty() || !AffixManager.isAffixable(equipment)) {
-            return false;
+            return StrikeResult.NO_EQUIPMENT;
         }
         if (AffixManager.getRefinement(equipment) >= AffixManager.MAX_REFINEMENT) {
-            return false;
+            return StrikeResult.MAX_LEVEL;
         }
 
         // 至少隔 20 刻（1 秒）才能再敲一下，避免疯狂右键刷进度
         long now = level.getGameTime();
         if (now - this.lastStrikeTick < STRIKE_COOLDOWN) {
-            return false;
+            return StrikeResult.COOLDOWN;
         }
         this.lastStrikeTick = now;
 
@@ -175,7 +187,7 @@ public class EnhancementTableBlockEntity extends BlockEntity {
             this.hits = 0;
             this.evaluate(level, player, equipment);
         }
-        return true;
+        return StrikeResult.SUCCESS;
     }
 
     /** 五下敲完后的结算：成功 +1 级、失败不变、按损坏率碎装备；护符可挡一次。 */

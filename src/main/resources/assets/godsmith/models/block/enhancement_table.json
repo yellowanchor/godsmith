@@ -1,8 +1,23 @@
 {
-  "parent": "minecraft:block/cube_bottom_top",
+  "parent": "minecraft:block/block",
   "textures": {
-    "top": "godsmith:block/enhancement_table_top",
-    "bottom": "godsmith:block/enhancement_table_bottom",
-    "side": "godsmith:block/enhancement_table_side"
-  }
+    "particle": "godsmith:block/tabletop_top",
+    "top": "godsmith:block/tabletop_top",
+    "side": "godsmith:block/enhancement_table_side",
+    "bottom": "godsmith:block/enhancement_table_bottom"
+  },
+  "elements": [
+    {
+      "from": [0, 0, 0],
+      "to": [16, 8, 16],
+      "faces": {
+        "down": {"texture": "#bottom"},
+        "up": {"texture": "#top"},
+        "north": {"texture": "#side"},
+        "south": {"texture": "#side"},
+        "west": {"texture": "#side"},
+        "east": {"texture": "#side"}
+      }
+    }
+  ]
 }

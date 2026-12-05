@@ -28,6 +28,9 @@ public final class TableHintOverlay {
     /** 玩家离方块最远多少格还显示提示（原版交互距离约 4.5 格）。 */
     private static final double MAX_DISTANCE_SQR = 5.0D * 5.0D;
 
+    /** 当前 actionbar 上那条提示是不是我们写的（不是就别去清别人的）。 */
+    private static boolean thisHintVisible;
+
     private TableHintOverlay() {
     }
 
@@ -38,23 +41,32 @@ public final class TableHintOverlay {
         if (player == null || mc.level == null || mc.screen != null) {
             return;
         }
-        // 每 5 刻刷新一次就够，既不闪烁也不浪费
-        if (mc.level.getGameTime() % 5L != 0L) {
+        EnhancementTableBlockEntity table = lookingAt(mc, player);
+        if (table == null) {
+            // 准星一离开就立刻清掉：actionbar 默认会挂 60 刻，不清就会一直留在屏幕上
+            if (thisHintVisible) {
+                mc.gui.setOverlayMessage(Component.empty(), false);
+                thisHintVisible = false;
+            }
             return;
         }
+        mc.gui.setOverlayMessage(hintFor(table), false);
+        thisHintVisible = true;
+    }
 
+    /** 视线命中强化台且在交互距离内时返回它，否则 null。 */
+    private static EnhancementTableBlockEntity lookingAt(Minecraft mc, Player player) {
         HitResult hit = mc.hitResult;
         if (hit == null || hit.getType() != HitResult.Type.BLOCK || !(hit instanceof BlockHitResult blockHit)) {
-            return;
+            return null;
         }
         if (!(mc.level.getBlockEntity(blockHit.getBlockPos()) instanceof EnhancementTableBlockEntity table)) {
-            return;
+            return null;
         }
         if (player.distanceToSqr(Vec3.atCenterOf(blockHit.getBlockPos())) > MAX_DISTANCE_SQR) {
-            return;
+            return null;
         }
-
-        mc.gui.setOverlayMessage(hintFor(table), false);
+        return table;
     }
 
     /** 根据台面上现有的东西，给出下一步提示。 */

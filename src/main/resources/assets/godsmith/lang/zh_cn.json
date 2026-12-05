@@ -36,6 +36,8 @@
   "command.godsmith.give": "已获得测试用神匠装备",
   "command.godsmith.test_setup": "测试环境就绪：%s 件物品 + 1 个假人（/gs test reset 清理）",
   "command.godsmith.test_setup_nodummy": "测试环境就绪：%s 件物品（未装 MmmMmmMmmMmm，跳过假人）",
+  "message.godsmith.refine_cooldown": "锻造锤还没抬起来，再等一下",
+  "message.godsmith.refine_max_level": "已经强化到上限了",
   "hint.godsmith.need_equipment": "手持装备右键强化台，把装备放上去",
   "hint.godsmith.need_stone": "手持强化石右键，放一颗强化石",
   "hint.godsmith.ready": "手持锻造锤，右键连敲 5 下开始强化",
