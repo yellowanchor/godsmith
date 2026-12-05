@@ -1,6 +1,7 @@
 package com.godsmith.client;
 
 import com.godsmith.Godsmith;
+import com.godsmith.block.EnhancementTableBlockEntity;
 import com.godsmith.menu.EnhancementMenu;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -59,6 +60,7 @@ public class EnhancementTableScreen extends AbstractContainerScreen<EnhancementM
         graphics.blit(TEXTURE, this.leftPos, this.topPos, 0, 0, this.imageWidth, this.imageHeight);
         this.renderProgressBar(graphics);
         this.renderStartButton(graphics, mouseX, mouseY);
+        this.renderStatusText(graphics);
     }
 
     /** 槽位标签：直接写在槽位下方，比 tooltip 更直观。 */
@@ -114,12 +116,49 @@ public class EnhancementTableScreen extends AbstractContainerScreen<EnhancementM
                 active || this.menu.isRefining() ? 0xFFFFFF : 0xBFBFBF);
     }
 
+    /**
+     * 把上一次强化的结果直接写在按钮下方，不用再去聊天栏找提示。
+     * 成功=绿色 +n，失败=红色成功率，碎裂=深红，护符=金色。
+     */
+    private void renderStatusText(GuiGraphics graphics) {
+        int status = this.menu.getStatus();
+        if (status == EnhancementTableBlockEntity.STATUS_NONE) {
+            return;
+        }
+        int level = this.menu.getStatusLevel();
+        Component text;
+        int color;
+        switch (status) {
+            case EnhancementTableBlockEntity.STATUS_SUCCESS -> {
+                text = Component.translatable("gui.godsmith.status.success", level);
+                color = 0xFF55FF55;
+            }
+            case EnhancementTableBlockEntity.STATUS_FAILED -> {
+                text = Component.translatable("gui.godsmith.status.failed", level);
+                color = 0xFFFF5555;
+            }
+            case EnhancementTableBlockEntity.STATUS_BROKEN -> {
+                text = Component.translatable("gui.godsmith.status.broken");
+                color = 0xFFAA0000;
+            }
+            case EnhancementTableBlockEntity.STATUS_CHARM -> {
+                text = Component.translatable("gui.godsmith.status.charm");
+                color = 0xFFD8AE3C;
+            }
+            default -> {
+                return;
+            }
+        }
+        graphics.drawCenteredString(this.font, text, this.leftPos + 88, this.topPos + 78, color);
+    }
+
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         int x = this.leftPos + BUTTON_X;
         int y = this.topPos + BUTTON_Y;
         if (button == 0 && mouseX >= x && mouseX < x + BUTTON_W && mouseY >= y && mouseY < y + BUTTON_H) {
-            if (this.menu.canStart() && this.minecraft != null && this.minecraft.gameMode != null) {
+            // 不在客户端用 canStart() 拦：本地缓存可能还没同步到，直接发按钮包，让服务端判定
+            if (this.minecraft != null && this.minecraft.gameMode != null) {
                 this.minecraft.gameMode.handleInventoryButtonClick(this.menu.containerId,
                         EnhancementMenu.BUTTON_START);
             }

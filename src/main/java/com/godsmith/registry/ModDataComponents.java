@@ -4,6 +4,8 @@ import com.godsmith.Godsmith;
 import com.mojang.serialization.Codec;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
@@ -54,6 +56,18 @@ public final class ModDataComponents {
             DATA_COMPONENTS.registerComponentType("base_attributes",
                     builder -> builder.persistent(ItemAttributeModifiers.CODEC)
                             .networkSynchronized(ItemAttributeModifiers.STREAM_CODEC)
+                            .cacheEncoding());
+
+    /**
+     * 物品的原始名字（强化前）。
+     * <p>
+     * 强化后会把 {@code custom_name} 改成「原名 +N」并按等级染色；把原名存一份在这里，
+     * 才能反复重写而不会变成「钻石剑 +2 +3 +4」这种套娃。
+     */
+    public static final Supplier<DataComponentType<Component>> BASE_NAME =
+            DATA_COMPONENTS.registerComponentType("base_name",
+                    builder -> builder.persistent(ComponentSerialization.CODEC)
+                            .networkSynchronized(ComponentSerialization.STREAM_CODEC)
                             .cacheEncoding());
 
     /**

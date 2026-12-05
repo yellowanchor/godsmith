@@ -1,9 +1,10 @@
 package com.godsmith.menu;
 
+import com.godsmith.Godsmith;
 import com.godsmith.affix.AffixManager;
+import com.godsmith.block.EnhancementTableBlockEntity;
 import com.godsmith.registry.ModItems;
-import com.godsmith.registry.ModMenus;
-import net.minecraft.network.chat.Component;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
@@ -13,217 +14,221 @@ import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.Level;
 
 /**
- * 强化台界面。
+ * 强化台菜单：只负责「视图 + 按钮 + 把方块实体的状态同步给客户端」。
  * <p>
- * 布局：护符(17,30) 装备(44,30) 强化石(71,30) → 箭头读条(95,32) → 成品(134,30)，成品下方是「开始强化」按钮。
- * <p>
- * 规则：
- * <ul>
- *   <li>点「开始强化」才开跑，两格都放好后读条 5 秒（100 tick）；</li>
- *   <li>成功率随等级递减，失败不涨级；从 +9 开始失败还可能把装备打碎；</li>
- *   <li>护符槽里放保护护符，碎裂时先消耗护符保装备；护符槽空着也能强化；</li>
- *   <li>成品是「服务端掷完骰子」之后写进结果槽的真实物品，客户端只收同步。</li>
- * </ul>
+ * 强化本身的状态（进度、是否在读条、结果、结果状态码）全部存在
+ * {@link EnhancementTableBlockEntity} 里，所以关掉界面再打开，读条还在跑、成品还在。
+ * 菜单不再持有任何"会被丢弃的业务状态"。
  */
 public class EnhancementMenu extends AbstractContainerMenu {
-/** 槽位序号：0 = 装备，1 = 强化石，2 = 保护护符，3 = 成品（只读结果槽）。 */
     public static final int SLOT_EQUIPMENT = 0;
     public static final int SLOT_MATERIAL = 1;
     public static final int SLOT_CHARM = 2;
     public static final int SLOT_RESULT = 3;
 
-    /** 界面按钮编号：开始强化。 */
+    /** 「开始强化」按钮的 id。 */
     public static final int BUTTON_START = 0;
 
-    /** 强化读条时长：100 tick = 5 秒。 */
+    /** 强化一次要读条多少 tick（100 tick = 5 秒）。 */
     public static final int REFINE_TICKS = 100;
 
-    /** 各等级成功率，下标是当前等级。 */
+    /** 各等级的成功率：+0→+1 必成，越往上越低。 */
     private static final float[] REFINE_CHANCE = {
-            1.0F, 0.9F, 0.8F, 0.65F, 0.5F,
-            0.45F, 0.4F, 0.35F, 0.3F, 0.25F,
-            0.22F, 0.2F, 0.18F, 0.16F, 0.14F,
-            0.12F, 0.1F, 0.09F, 0.08F, 0.07F};
-
-    /** 从 +9 开始，强化失败有概率直接把装备打碎。 */
-    public static final int BREAK_FROM_LEVEL = 9;
-
-    /** 各等级「失败后碎裂」概率，下标是当前等级。 */
-    private static final float[] BREAK_CHANCE = {
-            0.0F, 0.0F, 0.0F, 0.0F, 0.0F,
-            0.0F, 0.0F, 0.0F, 0.0F, 0.10F,
-            0.12F, 0.15F, 0.18F, 0.22F, 0.26F,
-            0.30F, 0.35F, 0.40F, 0.50F, 0.60F};
-
-/** 玩家背包在 slots 列表里的范围 [4, 40)，shift 点击搬运用。 */
-    private static final int PLAYER_INV_START = 4;
-    private static final int PLAYER_INV_END = 40;
-
-/** 打开界面的玩家：掷骰、发提示都要用。 */
-    private final Player player;
-/** 方块实体容器（3 格）或测试命令用的临时容器。 */
-    private final Container container;
-    /** 结果槽背后的容器：只在服务端掷骰完成后写入。 */
-    private final SimpleContainer resultSlots = new SimpleContainer(1);
-/** 方块位置访问器；临时容器用 ContainerLevelAccess.NULL。 */
-    private final ContainerLevelAccess access;
-    /** 临时容器（锻造锤/测试命令打开的）关闭时要掉落物品，方块实体容器则不用。 */
-    private final boolean dropOnClose;
-
-/** 当前读条进度（tick），由 tick() 推进。 */
-    private int progress;
-/** 是否正在读条：点「开始强化」后为 true，结算或条件失效后回 false。 */
-    private boolean refining;
-
-    /** 数据槽：0 = 进度，1 = 总时长，2 = 是否强化中。 */
-    private final ContainerData data = new ContainerData() {
-        @Override
-        public int get(int index) {
-            return switch (index) {
-                case 0 -> EnhancementMenu.this.progress;
-                case 1 -> REFINE_TICKS;
-                default -> EnhancementMenu.this.refining ? 1 : 0;
-            };
-        }
-
-        @Override
-        public void set(int index, int value) {
-            switch (index) {
-                case 0 -> EnhancementMenu.this.progress = value;
-                case 2 -> EnhancementMenu.this.refining = value != 0;
-                default -> {
-                }
-            }
-        }
-
-        @Override
-        public int getCount() {
-            return 3;
-        }
+            1.0F, 0.9F, 0.8F, 0.65F, 0.5F, 0.45F, 0.4F, 0.35F, 0.3F, 0.25F,
+            0.22F, 0.2F, 0.18F, 0.16F, 0.14F, 0.12F, 0.1F, 0.09F, 0.08F, 0.07F
     };
 
-    /** 客户端构造：内容由服务端同步。 */
-/** 客户端构造：只建槽位与数据槽，真实内容由服务端同步过来。 */
-    public EnhancementMenu(int windowId, Inventory playerInventory) {
-        this(windowId, playerInventory, new SimpleContainer(3), ContainerLevelAccess.NULL, true);
+    /** 从这一级开始，强化失败会有碎裂风险。 */
+    public static final int BREAK_FROM_LEVEL = 9;
+
+    /** 各等级的碎裂概率（失败之后再判定一次）。 */
+    private static final float[] BREAK_CHANCE = {
+            0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.10F,
+            0.12F, 0.15F, 0.18F, 0.22F, 0.26F, 0.30F, 0.35F, 0.40F, 0.50F, 0.60F
+    };
+
+    /** 玩家背包在 slots 里的范围：4 个机器槽之后。 */
+    public static final int PLAYER_INV_START = 4;
+    public static final int PLAYER_INV_END = 40;
+
+    private final Container container;
+    private final ContainerLevelAccess access;
+    private final boolean dropOnClose;
+    private final Player player;
+
+    /** 同步给客户端的数据槽：进度 / 总时长 / 状态 / 状态数值 / 是否在读条。 */
+    private final ContainerData data;
+
+    /**
+     * 客户端专用的简化构造器：由 {@code ModMenus} 的菜单工厂调用。
+     * <p>
+     * 客户端不持有方块实体，槽位内容由原版同步包填进来，所以这里只给一个同尺寸的空容器占位。
+     */
+    public EnhancementMenu(int containerId, Inventory inventory) {
+        this(containerId, inventory, new SimpleContainer(EnhancementTableBlockEntity.SIZE),
+                ContainerLevelAccess.NULL, false);
     }
 
-    public EnhancementMenu(int windowId, Inventory playerInventory, Container container,
+    /**
+     * @param container   正常游戏里是强化台的方块实体；{@code /godsmith menu} 测试时是临时容器
+     * @param dropOnClose 关界面时是否把容器里的东西都还给玩家（临时容器必须 true，否则会丢）
+     */
+    public EnhancementMenu(int containerId, Inventory inventory, Container container,
                            ContainerLevelAccess access, boolean dropOnClose) {
-        super(ModMenus.ENHANCEMENT_TABLE.get(), windowId);
-        this.player = playerInventory.player;
+        // 必须带上自己的 MenuType：服务端要靠它告诉客户端「该开哪个界面」，
+        // 传 null 会在客户端抛 UnsupportedOperationException: Unable to construct this menu by type
+        super(com.godsmith.registry.ModMenus.ENHANCEMENT_TABLE.get(), containerId);
         this.container = container;
         this.access = access;
         this.dropOnClose = dropOnClose;
+        this.player = inventory.player;
 
-        this.addSlot(new Slot(container, SLOT_EQUIPMENT, 44, 30));
+        // 装备槽
+        this.addSlot(new Slot(container, SLOT_EQUIPMENT, 44, 30) {
+            @Override
+            public boolean mayPlace(ItemStack stack) {
+                return AffixManager.isAffixable(stack);
+            }
+        });
+        // 强化石槽：只收强化石
         this.addSlot(new Slot(container, SLOT_MATERIAL, 71, 30) {
             @Override
             public boolean mayPlace(ItemStack stack) {
                 return stack.is(ModItems.REINFORCEMENT_STONE.get());
             }
         });
+        // 保护护符槽
         this.addSlot(new Slot(container, SLOT_CHARM, 17, 30) {
             @Override
             public boolean mayPlace(ItemStack stack) {
                 return stack.is(ModItems.PROTECTION_CHARM.get());
             }
         });
-        this.addSlot(new Slot(this.resultSlots, 0, 134, 30) {
+        // 成品槽：只能取不能放，内容是方块实体算好的真实成品
+        this.addSlot(new Slot(container, SLOT_RESULT, 134, 30) {
             @Override
             public boolean mayPlace(ItemStack stack) {
                 return false;
             }
-
-            @Override
-            public boolean mayPickup(Player player) {
-                return EnhancementMenu.this.isReady();
-            }
-
-            @Override
-            public void onTake(Player player, ItemStack stack) {
-                EnhancementMenu.this.finishTake();
-            }
         });
 
+        // 玩家背包 3x9
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                this.addSlot(new Slot(playerInventory, col + row * 9 + 9, 8 + col * 18, 84 + row * 18));
+                this.addSlot(new Slot(inventory, col + row * 9 + 9, 8 + col * 18, 84 + row * 18));
             }
         }
+        // 快捷栏
         for (int col = 0; col < 9; col++) {
-            this.addSlot(new Slot(playerInventory, col, 8 + col * 18, 142));
+            this.addSlot(new Slot(inventory, col, 8 + col * 18, 142));
         }
 
+        this.data = new ContainerData() {
+            /** 客户端缓存：由原版同步包通过 set() 写进来。 */
+            private final int[] clientCache = new int[6];
+
+            @Override
+            public int get(int index) {
+                if (EnhancementMenu.this.player.level().isClientSide) {
+                    return this.clientCache[index];
+                }
+                EnhancementTableBlockEntity table = EnhancementMenu.this.be();
+                return switch (index) {
+                    case 0 -> table == null ? 0 : table.getProgress();
+                    case 1 -> REFINE_TICKS;
+                    case 2 -> table == null ? 0 : table.getStatus();
+                    case 3 -> table == null ? 0 : table.getStatusLevel();
+                    case 4 -> table != null && table.isRefining() ? 1 : 0;
+                    // 5 = 现在能不能点「开始强化」（客户端没有方块实体，只能靠这个同步值）
+                    case 5 -> table != null && !table.isRefining() && table.canUpgrade()
+                            && table.getItem(SLOT_RESULT).isEmpty() ? 1 : 0;
+                    default -> 0;
+                };
+            }
+
+            @Override
+            public void set(int index, int value) {
+                this.clientCache[index] = value;
+            }
+
+            @Override
+            public int getCount() {
+                return 6;
+            }
+        };
         this.addDataSlots(this.data);
     }
 
+    /** 只有真正的方块实体才有强化状态；测试容器返回 null。 */
+    private EnhancementTableBlockEntity be() {
+        return this.container instanceof EnhancementTableBlockEntity table ? table : null;
+    }
+
+    /**
+     * 点按钮：交给方块实体开始读条。
+     * <p>
+     * 客户端也会走一次这个方法（返回 false 不影响），真正开始读条的是服务端那一份。
+     */
     @Override
-/** 服务端每 tick 由 ServerPlayer 调：推进读条、结算、再同步槽位。 */
-    public void broadcastChanges() {
-        if (!this.player.level().isClientSide) {
-            this.tick();
-        }
-        super.broadcastChanges();
-    }
-
-    /** 服务端每 tick：条件不满足就归零；强化中才推进读条，走满就结算。 */
-    private void tick() {
-        if (!this.canUpgrade()) {
-            if (this.refining || this.progress != 0) {
-                this.refining = false;
-                this.progress = 0;
-                this.clearResult();
+    public boolean clickMenuButton(Player player, int id) {
+        if (id == BUTTON_START) {
+            EnhancementTableBlockEntity table = this.be();
+            if (table == null) {
+                Godsmith.LOGGER.warn("[enhance] 收到开始强化按钮，但找不到方块实体（客户端或测试容器）");
+                return false;
             }
-            return;
+            boolean started = table.startRefining();
+            Godsmith.LOGGER.info("[enhance] 开始强化 started={} 装备={}", started,
+                    table.getItem(EnhancementTableBlockEntity.SLOT_EQUIPMENT).getItem());
+            return started;
         }
-        if (!this.refining) {
-            return;
-        }
-        if (this.progress < REFINE_TICKS) {
-            this.progress++;
-        }
-        if (this.progress >= REFINE_TICKS) {
-            this.refining = false;
-            this.evaluate();
-        }
+        return false;
     }
 
-    /** 是否正在读条（给界面画按钮文字用）。 */
+    /**
+     * 界面上能不能点「开始强化」。
+     * <p>
+     * 注意必须读数据槽而不是直接问方块实体：客户端那份菜单里容器只是个占位
+     * {@code SimpleContainer}，{@code be()} 永远是 null，直接判断会一直返回 false，
+     * 表现就是「按钮点不动」（之前就踩过）。
+     */
+    public boolean canStart() {
+        return this.data.get(5) != 0;
+    }
+
     public boolean isRefining() {
-        return this.refining;
+        return this.data.get(4) != 0;
     }
 
-    /** 结果槽里是否已经有成品。 */
     public boolean isReady() {
-        return !this.resultSlots.getItem(0).isEmpty();
+        return !this.container.getItem(SLOT_RESULT).isEmpty();
     }
 
-/** 给界面画读条用：当前进度 tick 数。 */
     public int getProgress() {
-        return this.progress;
+        return this.data.get(0);
     }
 
-/** 给界面画读条用：总时长 tick 数。 */
     public int getProgressMax() {
         return REFINE_TICKS;
     }
 
-    /** 点「开始强化」之前要满足：装备在、强化石在、没到上限、没在强化、结果槽是空的。 */
-    public boolean canStart() {
-        return !this.refining && this.canUpgrade() && !this.isReady();
+    public int getStatus() {
+        return this.data.get(2);
     }
 
-    /** 装备还在、强化石够、且没到上限时才能开始强化。 */
-    public boolean canUpgrade() {
-        ItemStack equipment = this.container.getItem(SLOT_EQUIPMENT);
-        ItemStack material = this.container.getItem(SLOT_MATERIAL);
-        return !equipment.isEmpty()
-                && material.is(ModItems.REINFORCEMENT_STONE.get())
-                && AffixManager.getRefinement(equipment) < AffixManager.MAX_REFINEMENT;
+    public int getStatusLevel() {
+        return this.data.get(3);
+    }
+
+    /** 结果槽被取走的回调（原版取物本来就会从容器里移走，这里只用来同步一次）。 */
+    @Override
+    public void clicked(int slotId, int button, net.minecraft.world.inventory.ClickType clickType, Player player) {
+        super.clicked(slotId, button, clickType, player);
+        if (!player.level().isClientSide) {
+            this.broadcastChanges();
+        }
     }
 
     public static float refineChance(int currentLevel) {
@@ -231,109 +236,34 @@ public class EnhancementMenu extends AbstractContainerMenu {
         return REFINE_CHANCE[index];
     }
 
-    /** 当前等级失败后碎裂的概率（未到 9 级恒为 0）。 */
     public static float breakChance(int currentLevel) {
         if (currentLevel < BREAK_FROM_LEVEL) {
             return 0.0F;
         }
-        int index = Math.min(BREAK_CHANCE.length - 1, currentLevel);
+        int index = Math.max(0, Math.min(BREAK_CHANCE.length - 1, currentLevel));
         return BREAK_CHANCE[index];
     }
 
-    /** 界面上的按钮被点：只有「开始强化」一个按钮，所有判定都在服务端再做一遍。 */
-    @Override
-    public boolean clickMenuButton(Player player, int id) {
-        if (id == BUTTON_START && !player.level().isClientSide && this.canStart()) {
-            this.refining = true;
-            this.progress = 0;
-            this.clearResult();
-            this.broadcastChanges();
-            return true;
-        }
-        return false;
-    }
-
-    /** 服务端：读条走完掷一次骰，成功 +1、失败不变、9 级后还可能碎裂。 */
-    private void evaluate() {
-        ItemStack equipment = this.container.getItem(SLOT_EQUIPMENT);
-        if (equipment.isEmpty()) {
-            return;
-        }
-        ItemStack result = equipment.copyWithCount(1);
-        int level = AffixManager.getRefinement(equipment);
-
-        if (this.player.getRandom().nextFloat() < refineChance(level)) {
-            AffixManager.setRefinement(result, level + 1);
-            Level world = this.player.level();
-            AffixManager.refreshAttributes(result, world.registryAccess());
-            this.player.displayClientMessage(
-                    Component.translatable("message.godsmith.refine_success", level + 1), true);
-        } else {
-            this.player.displayClientMessage(
-                    Component.translatable("message.godsmith.refine_failed",
-                            Math.round(refineChance(level) * 100.0F)), true);
-            if (this.player.getRandom().nextFloat() < breakChance(level)) {
-                if (this.container.getItem(SLOT_CHARM).is(ModItems.PROTECTION_CHARM.get())) {
-                    this.container.removeItem(SLOT_CHARM, 1);
-                    this.container.setChanged();
-                    this.player.displayClientMessage(
-                            Component.translatable("message.godsmith.charm_used"), true);
-                } else {
-                    this.container.removeItem(SLOT_EQUIPMENT, 1);
-                    this.container.setChanged();
-                    this.progress = 0;
-                    this.player.displayClientMessage(
-                            Component.translatable("message.godsmith.refine_broken"), true);
-                    this.clearResult();
-                    return;
-                }
-            }
-        }
-        this.resultSlots.setItem(0, result);
-        this.resultSlots.setChanged();
-    }
-
-    private void clearResult() {
-        if (!this.resultSlots.getItem(0).isEmpty()) {
-            this.resultSlots.setItem(0, ItemStack.EMPTY);
-        }
-    }
-
-    /** 取走成品后的收尾：扣装备与强化石、清结果槽、读条归零。 */
-    private void finishTake() {
-        this.container.removeItem(SLOT_EQUIPMENT, 1);
-        this.container.removeItem(SLOT_MATERIAL, 1);
-        this.container.setChanged();
-        this.clearResult();
-        this.progress = 0;
-        this.refining = false;
-        if (!this.player.level().isClientSide) {
-            this.broadcastChanges();
-        }
-    }
-
-    /** 关界面时把东西还给玩家，绝不吞物品。 */
+    /**
+     * 关界面：机器槽（装备/强化石/护符/成品）留在方块实体里不丢，下次打开还在；
+     * 只有测试用的临时容器才把东西还给玩家。
+     */
     @Override
     public void removed(Player player) {
         super.removed(player);
         if (player.level().isClientSide) {
             return;
         }
-        dropStack(this.resultSlots.removeItemNoUpdate(0));
         if (this.dropOnClose) {
             for (int i = 0; i < this.container.getContainerSize(); i++) {
-                dropStack(this.container.removeItemNoUpdate(i));
+                ItemStack stack = this.container.removeItemNoUpdate(i);
+                if (!stack.isEmpty()) {
+                    if (!player.getInventory().add(stack)) {
+                        player.drop(stack, false);
+                    }
+                }
             }
             this.container.setChanged();
-        }
-    }
-
-    private void dropStack(ItemStack stack) {
-        if (stack.isEmpty()) {
-            return;
-        }
-        if (!this.player.getInventory().add(stack)) {
-            this.player.drop(stack, false);
         }
     }
 
@@ -343,34 +273,21 @@ public class EnhancementMenu extends AbstractContainerMenu {
         if (slot == null || !slot.hasItem()) {
             return ItemStack.EMPTY;
         }
-
-        if (index == SLOT_RESULT) {
-            ItemStack result = slot.getItem().copy();
-            if (!this.moveItemStackTo(slot.getItem(), PLAYER_INV_START, PLAYER_INV_END, true)) {
-                return ItemStack.EMPTY;
-            }
-            if (!this.resultSlots.getItem(0).isEmpty()) {
-                return ItemStack.EMPTY;
-            }
-            slot.onTake(player, result);
-            return ItemStack.EMPTY;
-        }
-
         ItemStack stack = slot.getItem();
         ItemStack copy = stack.copy();
-
-        if (index < SLOT_RESULT) {
-            if (!this.moveItemStackTo(stack, PLAYER_INV_START, PLAYER_INV_END, false)) {
+        if (index < PLAYER_INV_START) {
+            // 机器槽 → 玩家背包
+            if (!this.moveItemStackTo(stack, PLAYER_INV_START, PLAYER_INV_END, true)) {
                 return ItemStack.EMPTY;
             }
-        } else if (!this.moveItemStackTo(stack, SLOT_EQUIPMENT, SLOT_CHARM + 1, false)) {
+        } else if (!this.moveItemStackTo(stack, SLOT_EQUIPMENT, SLOT_RESULT, false)) {
+            // 玩家背包 → 机器槽放不下时在背包内互换
             int from = index >= 31 ? 4 : 31;
             int to = index >= 31 ? 31 : PLAYER_INV_END;
             if (!this.moveItemStackTo(stack, from, to, index < 31)) {
                 return ItemStack.EMPTY;
             }
         }
-
         if (stack.isEmpty()) {
             slot.setByPlayer(ItemStack.EMPTY);
         } else {
@@ -382,5 +299,10 @@ public class EnhancementMenu extends AbstractContainerMenu {
     @Override
     public boolean stillValid(Player player) {
         return stillValid(this.access, player, com.godsmith.registry.ModBlocks.ENHANCEMENT_TABLE.get());
+    }
+
+    /** 测试用：造一个临时容器，方便 {@code /godsmith menu} 直接开界面看排版。 */
+    public static SimpleContainer createTestContainer() {
+        return new SimpleContainer(EnhancementTableBlockEntity.SIZE);
     }
 }

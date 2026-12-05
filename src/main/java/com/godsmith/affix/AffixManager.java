@@ -8,6 +8,7 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.Registry;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.ItemTags;
@@ -100,6 +101,36 @@ public final class AffixManager {
 /** 写强化等级；<=0 时直接移除组件，省得背包里一堆「+0」。 */
     public static void setRefinement(ItemStack stack, int level) {
         stack.set(ModDataComponents.REFINEMENT.get(), Math.max(0, level));
+        applyRefinedName(stack);
+    }
+
+    /**
+     * 把「强化等级」写进物品名：{@code 钻石剑 +3}，并按等级染色。
+     * <p>
+     * 用的是原版 {@code custom_name} 组件，所以背包里、快捷栏、手上 HUD 名、掉落物名牌
+     * 显示的都是同一个名字、同一个颜色——不需要每个界面各画一遍。
+     * 原名存在 {@code base_name} 组件里，反复改写不会套娃；等级回到 0 就把组件撤掉。
+     */
+    public static void applyRefinedName(ItemStack stack) {
+        int level = getRefinement(stack);
+        if (level <= 0) {
+            if (stack.has(ModDataComponents.BASE_NAME.get())) {
+                stack.remove(DataComponents.CUSTOM_NAME);
+                stack.remove(ModDataComponents.BASE_NAME.get());
+            }
+            return;
+        }
+        Component base = stack.get(ModDataComponents.BASE_NAME.get());
+        if (base == null) {
+            base = stack.getHoverName();
+            stack.set(ModDataComponents.BASE_NAME.get(), base);
+        }
+        int color = nameColor(level);
+        Component name = Component.empty()
+                .append(base)
+                .append(Component.literal(" +" + level))
+                .withStyle(style -> style.withColor(color).withItalic(false));
+        stack.set(DataComponents.CUSTOM_NAME, name);
     }
 
 /** 读词条 ID 列表，没附过词条返回空列表。 */
@@ -222,19 +253,10 @@ public final class AffixManager {
         int level = getRefinement(stack);
         int color = nameColor(level);
 
-        // 1) 物品名那一行：按强化等级染色，并在名字后面接上「强化等级 +N」
-        if (!tooltip.isEmpty()) {
+        // 1) 名字行：强化等级已经写进 custom_name（「钻石剑 +3」），这里只兜底染色
+        if (!tooltip.isEmpty() && color != COLOR_DEFAULT) {
             Component name = tooltip.get(0);
-            if (color != COLOR_DEFAULT) {
-                name = name.copy().withStyle(style -> style.withColor(color));
-            }
-            if (level > 0) {
-                name = name.copy()
-                        .append(Component.literal(" "))
-                        .append(Component.translatable("tooltip.godsmith.refinement", level)
-                                .withStyle(style -> style.withColor(color == COLOR_DEFAULT ? 0xAAAAAA : color)));
-            }
-            tooltip.set(0, name);
+            tooltip.set(0, name.copy().withStyle(style -> style.withColor(color)));
         }
 
         // 2) 词条：紧贴名字下方
@@ -395,5 +417,7 @@ public final class AffixManager {
         }
 
         stack.set(DataComponents.ATTRIBUTE_MODIFIERS, builder.build());
+        // 顺手补一次名字：读档、指令直接给等级的物品也能马上显示「+n」
+        applyRefinedName(stack);
     }
 }

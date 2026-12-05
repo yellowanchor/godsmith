@@ -83,7 +83,7 @@ public final class GodsmithCommands {
      */
     private static int openMenu(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         ServerPlayer player = source.getPlayerOrException();
-        SimpleContainer container = new SimpleContainer(3);
+        SimpleContainer container = EnhancementMenu.createTestContainer();
         player.openMenu(new SimpleMenuProvider(
                 (windowId, inventory, p) -> new EnhancementMenu(windowId, inventory, container, ContainerLevelAccess.NULL, true),
                 Component.translatable("container.godsmith.enhancement_table")));

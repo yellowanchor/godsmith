@@ -1,6 +1,7 @@
 package com.godsmith.block;
 
 import com.godsmith.menu.EnhancementMenu;
+import com.godsmith.registry.ModBlockEntities;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -13,6 +14,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.Containers;
@@ -59,6 +62,19 @@ public class EnhancementTableBlock extends BaseEntityBlock {
             player.openMenu(provider);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
+    }
+
+    /**
+     * 注册服务端 tick：强化读条和结算都跑在方块实体里，所以必须给方块实体一个 ticker。
+     * 客户端不跑（界面只读同步过来的状态），省得两端各算一次。
+     */
+    @Override
+    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
+        if (level.isClientSide) {
+            return null;
+        }
+        return createTickerHelper(type, ModBlockEntities.ENHANCEMENT_TABLE.get(),
+                EnhancementTableBlockEntity::serverTick);
     }
 
     @Override
