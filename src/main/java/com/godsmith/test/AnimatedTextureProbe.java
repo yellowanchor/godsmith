@@ -20,8 +20,12 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
  */
 @EventBusSubscriber(modid = Godsmith.MODID, value = Dist.CLIENT)
 public final class AnimatedTextureProbe {
-    private static final String[] TARGETS = {
+    private static final String[] ITEM_TARGETS = {
             "starmetal_ingot", "orichalcum_ingot", "primordial_metal", "true_fire_shard",
+    };
+    /** 方块贴图同理：真火岩浆块是 8 帧的忽明忽暗，靠这张表确认它真的在烧。 */
+    private static final String[] BLOCK_TARGETS = {
+            "truefire_magma_block",
     };
     private static boolean done;
     private static int ticks;
@@ -40,8 +44,16 @@ public final class AnimatedTextureProbe {
             return;
         }
         done = true;
-        for (String name : TARGETS) {
-            ResourceLocation id = Godsmith.id("item/" + name);
+        for (String name : ITEM_TARGETS) {
+            check(minecraft, name, Godsmith.id("item/" + name));
+        }
+        for (String name : BLOCK_TARGETS) {
+            check(minecraft, name, Godsmith.id("block/" + name));
+        }
+    }
+
+    private static void check(Minecraft minecraft, String name, ResourceLocation id) {
+        {
             try {
                 // 1.21.1 这里拿到的不是 TextureAtlas 对象，而是一个「按 id 取 sprite」的函数
                 java.util.function.Function<ResourceLocation, TextureAtlasSprite> atlas =

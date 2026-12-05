@@ -709,19 +709,92 @@ def true_fire_shard():
     save_animated(frames, "item/true_fire_shard.png", frametime=2)
 
 
+# 真火岩浆块的调色板：暗壳 → 亮缝，只有这六色，保持原版「4~6 色一图」的规矩
+TF_CRUST_DARK = (44, 38, 52)
+TF_CRUST_MID = (62, 54, 72)
+TF_CRUST_LIT = (86, 76, 96)
+TF_CRACK_DIM = (128, 40, 16)
+TF_CRACK_HOT = (232, 104, 28)
+TF_CRACK_CORE = (255, 206, 120)
+
+# 五块壳的种子点（固定坐标 → 每次生成结果一致，重跑脚本不会改像素）
+TF_PLATES = ((2.4, 3.0), (12.6, 2.0), (9.4, 6.2), (3.4, 13.2), (13.0, 11.6))
+TF_POOL = 2  # 中间那块的种子位置 = 熔池，温度最高
+# 三粒「火星」：每帧不同亮度，让静态图有跳动的焦点
+TF_EMBERS = ((5, 5, 0), (12, 11, 3), (8, 14, 5))
+
+
 def truefire_magma_block():
-    """真火岩浆块：原版岩浆块换色 —— 底色压深成暗红，缝隙烧成亮橙。"""
-    img = vanilla_texture("block/magma.png")
-    px = img.load()
-    for y in range(16):
-        for x in range(16):
-            r, g, b, a = px[x, y]
-            heat = max(r, g, b) / 255.0        # 原图越亮 = 缝隙越热
-            if heat > 0.55:
-                px[x, y] = (255, int(150 + 80 * heat), int(60 + 60 * heat), a)
-            else:
-                px[x, y] = (int(70 + 40 * heat), int(26 + 18 * heat), int(20 + 12 * heat), a)
-    save(img, "block/truefire_magma_block.png")
+    """
+    真火岩浆块：16×16 × 8 帧的**忽明忽暗**方块贴图（不再拿原版岩浆换色）。
+
+    画法分三层：
+      1) 壳：用 5 个固定种子点做「最近/次近距离」分割，得到 5 块龟裂的壳，
+         壳与壳的交界带就是裂缝；壳面按左上受光给两档亮度。
+      2) 缝：随帧在「暗红 → 橙 → 亮黄」之间呼吸，做出岩浆在壳下翻涌的感觉；
+         呼吸周期是一整圈（8 帧暗↔亮各一次），肉眼能明显看出「忽明忽暗」。
+      3) 火星：三粒固定位置的火星按帧错相打点，避免整张图同步闪。
+    边缘 1px 强制压成壳色：方块并排时不会拼出「一张图重复」的缝。
+    """
+    size, frames = 16, 8
+    images = []
+    for f in range(frames):
+        # 呼吸：整圈 sin，0 帧最暗、4 帧最亮（frametime=3 → 约 0.45 秒一个来回）
+        pulse = 0.5 - 0.5 * math.cos(2.0 * math.pi * f / frames)
+        img = Image.new("RGBA", (size, size), TF_CRUST_DARK + (255,))
+        px = img.load()
+        for y in range(size):
+            for x in range(size):
+                cx, cy = x + 0.5, y + 0.5
+                dists = sorted((math.hypot(cx - sx, cy - sy), i) for i, (sx, sy) in enumerate(TF_PLATES))
+                (d0, plate_index), (d1, _), (d2, _) = dists[0], dists[1], dists[2]
+                gap = d1 - d0                                  # 0 = 正踩在缝上
+                # 缝宽随方向轻微变化（0.8~1.2 倍），否则每条缝一样粗，像画上去的十字
+                width_scale = 1.0 + 0.20 * math.sin(3.0 * math.atan2(cy - 8.0, cx - 8.0) + 0.6)
+                t = max(0.0, min(1.0, (1.9 * width_scale - gap) / (1.9 * width_scale)))      # 缝宽 1.9px：再宽会糊成一片、再窄就只剩描线
+                # 熔池：那块壳的种子周围直接烧成一片，不是线而是面
+                if plate_index == TF_POOL:
+                    # 熔池边缘加角度扰动 + 随帧轻微鼓动，避免看上去是一个转正的菱形
+                    ang = math.atan2(cy - sy, cx - sx)
+                    wobble = 1.0 + 0.22 * math.sin(3.0 * ang + 0.9 * f) + 0.10 * math.sin(5.0 * ang - 0.7 * f)
+                    t = max(t, max(0.0, min(1.0, 1.0 - d0 / (3.0 * wobble))))
+                # 壳面上零星的「烤穿点」：不是线，是两三个亮点，让整张图有散落的火
+                for (hx, hy) in ((2, 2), (13, 6), (4, 13)):
+                    if (x, y) == (hx, hy):
+                        t = max(t, 0.55 + 0.35 * pulse)
+                # 壳面：光源左上；flank>0 表示像素在自己那块壳的左上侧 → 受光
+                sx, sy = TF_PLATES[plate_index]
+                flank = (sx - cx) + (sy - cy)
+                shade = 0.45 * min(1.0, flank / 4.5) if flank > 0 else 0.32 * min(1.0, -flank / 4.5)
+                noise = (((x * 73856093) ^ (y * 19349663)) % 17) / 17.0 - 0.5
+                crust = _mix(TF_CRUST_DARK, TF_CRUST_MID, 0.5 + shade + noise * 0.35)[:3]
+                if 2.2 < gap < 3.0:
+                    crust = _mix(crust, (30, 26, 38), 0.35)[:3]   # 不发光的细裂纹，给壳面加岩石层次
+                if flank > 0.5 and gap > 2.6:
+                    crust = _mix(crust, TF_CRUST_LIT, 0.35)[:3]   # 受光的壳顶再提一档
+                if t > 0.0:
+                    # 缝心最热、缝边先烤红，脉动时一起变亮变暗
+                    hot = _mix(TF_CRACK_HOT, TF_CRACK_CORE, t * (0.5 + 0.5 * pulse))[:3]
+                    rim = _mix(crust, TF_CRACK_DIM, min(1.0, t * 1.8) * 0.6)
+                    base = _mix(rim, hot, min(1.0, t * (0.40 + 0.80 * pulse)))
+                else:
+                    base = crust
+                px[x, y] = tuple(base) if len(base) == 4 else tuple(base) + (255,)
+        # 火星：各自错相，闪烁频率是整圈的两倍
+        for (ex, ey, phase) in TF_EMBERS:
+            flicker = math.sin(2.0 * math.pi * ((f + phase) % frames) / frames)
+            if flicker > 0.2:
+                amount = (flicker - 0.2) / 0.8
+                px[ex, ey] = _mix(TF_CRACK_HOT, TF_CRACK_CORE, amount)
+                if amount > 0.75 and ex + 1 < size:
+                    px[ex + 1, ey] = _mix(TF_CRACK_DIM, TF_CRACK_HOT, amount * 0.7)
+        # 四周 1px 压回壳色，并排时不出现画框感
+        for i in range(size):
+            for (ex, ey) in ((i, 0), (i, size - 1), (0, i), (size - 1, i)):
+                r, g, b, a = px[ex, ey]
+                px[ex, ey] = _mix((r, g, b), TF_CRUST_DARK, 0.55)
+        images.append(img)
+    save_animated(images, "block/truefire_magma_block.png", frametime=3)
 
 
 ARROW_W, ARROW_H = 24, 16
