@@ -87,11 +87,9 @@ public class EnhancementTableBlock extends BaseEntityBlock {
         if (stack.is(ModItems.FORGING_HAMMER.get())) {
             if (level instanceof ServerLevel serverLevel) {
                 EnhancementTableBlockEntity.StrikeResult result = table.strike(serverLevel, player);
-                // 原版挥手会和自定义动画打架，所以只在「真的敲到了」时发动画通知
-                if (result == EnhancementTableBlockEntity.StrikeResult.SUCCESS) {
-                    net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingEntityAndSelf(
-                            player, new com.godsmith.network.HammerSwingPayload(player.getId()));
-                }
+                // 只要在台子上挥锤就播动画：空台 / 冷却时也要有动作反馈，否则玩家只看到原版挥手
+                net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingEntityAndSelf(
+                        player, new com.godsmith.network.HammerSwingPayload(player.getId()));
                 Component note = switch (result) {
                     case NO_EQUIPMENT -> Component.translatable("message.godsmith.refine_need_equipment");
                     case COOLDOWN -> Component.translatable("message.godsmith.refine_cooldown");

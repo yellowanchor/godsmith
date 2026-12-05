@@ -34,13 +34,11 @@ public abstract class HumanoidModelMixin {
         }
 
         HumanoidModel<?> self = (HumanoidModel<?>) (Object) this;
-        // progress: 负值=举锤、正值=砸下；乘系数得到手臂俯仰角，落锤一侧夹住防止手臂甩到背后
-        float swing = Math.min(progress, 1.0F);
-        self.rightArm.xRot = swing * 1.55F;
-        self.rightArm.yRot = -0.18F + progress * 0.25F;
-        self.rightArm.zRot = -0.08F;
-        // 上半身跟着轻微前倾，砸下去时更用力
-        self.body.xRot = Math.max(0.0F, swing) * 0.22F;
-        self.head.xRot += Math.max(0.0F, swing) * 0.12F;
+        // 只改右臂：负 progress=抬锤（手臂向后上方翻起），正 progress=落锤（砸向台面）。
+        // 不动 body/head——之前让躯干前倾，玩家会看到「半边身子也在动」。
+        float swing = Math.max(-1.0F, Math.min(progress, 1.0F));
+        self.rightArm.xRot = 0.35F + swing * 1.45F;
+        self.rightArm.yRot = -0.12F - swing * 0.20F;
+        self.rightArm.zRot = -0.06F;
     }
 }

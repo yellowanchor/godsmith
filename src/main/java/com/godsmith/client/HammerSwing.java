@@ -35,6 +35,9 @@ public final class HammerSwing {
     /** 每刻的毫秒数（20 刻 = 1 秒）。 */
     private static final float MS_PER_TICK = 50.0F;
 
+    /** 诊断日志节流。 */
+    private static long LAST_LOG_MS = 0L;
+
     private HammerSwing() {
     }
 
@@ -69,6 +72,13 @@ public final class HammerSwing {
             return -1.0F;
         }
         float elapsed = (System.currentTimeMillis() - startMs) / MS_PER_TICK;
+        // 临时诊断：每次锤打只打一条，确认渲染侧真的读到了进度
+        long nowMs = System.currentTimeMillis();
+        if (nowMs - LAST_LOG_MS > 400L) {
+            LAST_LOG_MS = nowMs;
+            com.godsmith.Godsmith.LOGGER.info("[swing-progress] elapsed={} progress={}",
+                    String.format("%.2f", elapsed), String.format("%.2f", elapsed));
+        }
         if (elapsed > LENGTH) {
             START_MS.remove(entity.getId());
             return -1.0F;
