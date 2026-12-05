@@ -34,21 +34,26 @@ def face_color(model, face):
     return tuple(sum(p[i] for p in px) // n for i in range(3))
 
 
-def rotate(p, deg):
-    """绕 Z 轴旋转（第三人称手持主要就是这一下倾斜）。"""
-    a = math.radians(deg)
+def rotate_xyz(p, rot):
+    """按 Minecraft display 的欧拉角旋转：R = Rz * Ry * Rx（先绕 X，再绕 Y，最后绕 Z）。"""
     x, y, z = p
-    return (x * math.cos(a) - y * math.sin(a), x * math.sin(a) + y * math.cos(a), z)
+    rx, ry, rz = (math.radians(a) for a in rot)
+    # 绕 X
+    y, z = y * math.cos(rx) - z * math.sin(rx), y * math.sin(rx) + z * math.cos(rx)
+    # 绕 Y
+    x, z = x * math.cos(ry) + z * math.sin(ry), -x * math.sin(ry) + z * math.cos(ry)
+    # 绕 Z
+    x, y = x * math.cos(rz) - y * math.sin(rz), x * math.sin(rz) + y * math.cos(rz)
+    return (x, y, z)
 
 
 def load():
     return json.loads(MODEL.read_text(encoding="utf-8"))
 
 
-def render(slot, tilt, out_name):
+def render(slot, rot, out_name):
     model = load()
     disp = model["display"][slot]
-    rot = disp.get("rotation", [0, 0, 0])
     scale = disp.get("scale", [1, 1, 1])
 
     pts, faces = [], []
@@ -81,7 +86,7 @@ def render(slot, tilt, out_name):
         for (x, y, z) in quad:
             x, y, z = x - 8, y - 8, z - 8
             x *= scale[0]; y *= scale[1]; z *= scale[2]
-            x, y, z = rotate((x, y, z), tilt)
+            x, y, z = rotate_xyz((x, y, z), rot)
             # 正交投影：屏幕 x = x，屏幕 y = -y（世界 Y 向上）
             pts2.append((W / 2 + x * scale_px, H / 2 - y * scale_px))
         polys.append((sum(p[2] for p in quad) / 4, pts2, color))
@@ -90,10 +95,15 @@ def render(slot, tilt, out_name):
         draw.polygon(pts2, fill=color + (255,), outline=(30, 30, 36, 255))
     OUT.mkdir(parents=True, exist_ok=True)
     img.save(OUT / out_name)
-    print("wrote", OUT / out_name, "tilt=", tilt)
+    print("wrote", OUT / out_name, "rot=", rot)
+
+
+def display_rot(slot):
+    """直接读模型 JSON 里的 display 旋转，保证预览和游戏里一致。"""
+    return load()["display"][slot].get("rotation", [0, 0, 0])
 
 
 if __name__ == "__main__":
-    render("thirdperson_righthand", 55, "hold_try_055.png")
-    render("thirdperson_righthand", -55, "hold_try_m055.png")
-    render("thirdperson_righthand", 0, "hold_try_000.png")
+    render("thirdperson_righthand", display_rot("thirdperson_righthand"), "hold_tp.png")
+    render("firstperson_righthand", display_rot("firstperson_righthand"), "hold_fp.png")
+    render("gui", display_rot("gui"), "hold_gui.png")

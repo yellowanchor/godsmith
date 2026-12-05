@@ -228,6 +228,41 @@ def faces_of(side, rune):
     }
 
 
+# 绕 Y 轴 90° 的「面名」映射：向量 (x,y,z) 旋转后 x'=z, z'=-x，
+# 所以 北(-Z)->西(-X)，南(+Z)->东(+X)，东(+X)->北(-Z)，西(-X)->南(+Z)，上下不变。
+FACE_ROT90 = {"north": "west", "west": "south", "south": "east", "east": "north",
+              "up": "up", "down": "down"}
+
+
+ROT_Y_DEG = 0.0  # 几何绕 Y 轴预旋转角度：0 = 锤头长边留在 X 轴（屏幕水平方向）
+
+
+def rot_y(el, deg):
+    """把元素绕 Y 轴转 90°（以模型中心 8 为轴），把锤头长边从 X 换到 Z。
+
+    为什么要转：原版工具的手持变换 [0,-90,55] 会把模型 +X 转到屏幕 -Z。
+    锤头长边若留在 X 上，一转就变成「对着镜头的一摞」，看着像横在手臂上；
+    先把长边转到 Z，转完正好落在屏幕水平方向，才是「锤头横着、锤柄穿过手朝上」。
+    """
+    if abs(deg) < 1e-6:
+        return el
+    import math
+    a = math.radians(deg)
+    ca, sa = math.cos(a), math.sin(a)
+    (x0, y0, z0), (x1, y1, z1) = el["from"], el["to"]
+    xs, zs = [], []
+    for x in (x0, x1):
+        for z in (z0, z1):
+            dx, dz = x - 8, z - 8
+            xs.append(8 + dx * ca + dz * sa)
+            zs.append(8 - dx * sa + dz * ca)
+    el["from"] = [min(xs), y0, min(zs)]
+    el["to"] = [max(xs), y1, max(zs)]
+    if abs(deg - 90) < 1e-6:
+        el["faces"] = {FACE_ROT90[d]: f for d, f in el["faces"].items()}
+    return el
+
+
 def build_model():
     elements = []
     for name, f, t, side, rune in PARTS:
@@ -235,7 +270,7 @@ def build_model():
         mapping = faces_of(side, rune)
         for face, tile in mapping.items():
             faces[face] = {"uv": uv(tile), "texture": "#0"}
-        elements.append({"name": name, "from": list(f), "to": list(t), "faces": faces})
+        elements.append(rot_y({"name": name, "from": list(f), "to": list(t), "faces": faces}, ROT_Y_DEG))
 
     return {
         # 注意：绝不能继承 item/handheld 或 item/generated——它们的根模型是 builtin/generated，
@@ -253,10 +288,10 @@ def build_model():
         # 所以第三人称只保留 Z 轴的倾斜（把锤子斜插进手里，锤头朝上偏左），
         # 不再做 Y 轴旋转；第一人称同理，倾斜小一点。
         "display": {
-            "thirdperson_righthand": {"rotation": [0, 0, 55], "translation": [0, 4.0, 1.0], "scale": [1, 1, 1]},
-            "thirdperson_lefthand": {"rotation": [0, 0, -55], "translation": [0, 4.0, 1.0], "scale": [1, 1, 1]},
-            "firstperson_righthand": {"rotation": [0, 0, 25], "translation": [0, 3.0, 0.8], "scale": [0.9, 0.9, 0.9]},
-            "firstperson_lefthand": {"rotation": [0, 0, -25], "translation": [0, 3.0, 0.8], "scale": [0.9, 0.9, 0.9]},
+            "thirdperson_righthand": {"rotation": [0, -35, 18], "translation": [0, 4.0, 1.0], "scale": [1, 1, 1]},
+            "thirdperson_lefthand": {"rotation": [0, 35, -18], "translation": [0, 4.0, 1.0], "scale": [1, 1, 1]},
+            "firstperson_righthand": {"rotation": [0, -35, 12], "translation": [0, 3.0, 0.8], "scale": [0.9, 0.9, 0.9]},
+            "firstperson_lefthand": {"rotation": [0, 35, -12], "translation": [0, 3.0, 0.8], "scale": [0.9, 0.9, 0.9]},
             "ground": {"rotation": [0, 0, 0], "translation": [0, 3, 0], "scale": [0.25, 0.25, 0.25]},
             "fixed": {"rotation": [0, 180, 0], "scale": [0.5, 0.5, 0.5]},
             "gui": {"rotation": [30, 225, 0], "scale": [0.625, 0.625, 0.625]}
