@@ -34,6 +34,15 @@ import java.util.List;
  */
 @EventBusSubscriber(modid = Godsmith.MODID)
 public final class ModEvents {
+    /**
+     * 兜底扫描间隔（tick）：40 tick = 2 秒。
+     * <p>
+     * 真正的触发点都是事件（铁砧改名走 AnvilUpdateEvent、锻造台产物走 PENDING 标记），
+     * 这一轮扫描只是给「命令刷物品、其它模组塞物品」这类没有事件的途径兜底，
+     * 因此没必要每 10 tick 跑一次。
+     */
+    private static final int SCAN_INTERVAL = 40;
+
     private ModEvents() {
     }
 
@@ -63,10 +72,26 @@ public final class ModEvents {
      * 之所以按 tick 扫描而不是监听合成事件：物品来源太多（工作台、箱子、怪物掉落、/give），
      * 统一按「进了背包就算数」处理最省心，也正好符合需求。
      */
+    /**
+     * 铁砧改名：原版只把 CUSTOM_NAME 换成新名字，会把「 +N」和等级色一起冲掉。
+     * <p>
+     * AnvilUpdateEvent 在「算出输出格物品」时触发，我们在把输出交出去之前就修好：
+     * 把去掉「 +N」的新名字写进 base_name，再重新套上后缀与颜色。
+     * 这样玩家一拿出铁砧就是「新名字 +N」，完全不需要轮询背包。
+     */
+    @SubscribeEvent
+    public static void onAnvilUpdate(net.neoforged.neoforge.event.AnvilUpdateEvent event) {
+        ItemStack output = event.getOutput();
+        if (output.isEmpty() || !output.has(net.minecraft.core.component.DataComponents.CUSTOM_NAME)) {
+            return;
+        }
+        AffixManager.syncBaseName(output);
+    }
+
     @SubscribeEvent
     public static void onPlayerTick(PlayerTickEvent.Post event) {
         Player player = event.getEntity();
-        if (player.level().isClientSide || player.tickCount % 10 != 0) {
+        if (player.level().isClientSide || player.tickCount % SCAN_INTERVAL != 0) {
             return;
         }
         boolean changed = process(player.getInventory().items, player);
@@ -95,6 +120,16 @@ public final class ModEvents {
 /** 处理单个槽位：先结算锻造台的待掷骰，再补「天生词条」。 */
     private static boolean processOne(ItemStack stack, Player player) {
         if (stack.isEmpty()) {
+            return false;
+        }
+        // 先做一次廉价判断：既没有名字工作也没有词条工作，就直接跳过，
+        // 避免对整背包做 getHoverName() 这类会产生对象的操作
+        boolean nameWork = stack.has(net.minecraft.core.component.DataComponents.CUSTOM_NAME)
+                || stack.has(com.godsmith.registry.ModDataComponents.BASE_NAME.get());
+        boolean affixWork = stack.has(com.godsmith.registry.ModDataComponents.PENDING_AFFIX_ROLL.get())
+                || (!stack.has(com.godsmith.registry.ModDataComponents.AFFIX_SCANNED.get())
+                        && AffixManager.isAffixable(stack));
+        if (!nameWork && !affixWork) {
             return false;
         }
         boolean changed = resolvePending(stack, player);
