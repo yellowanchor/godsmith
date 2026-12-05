@@ -168,6 +168,31 @@ public final class ModItems {
                             .build()));
 
     /*
+     * 12 种可炼材料（炼制链第一步的产物）。
+     * 【为什么先只注册不写行为】
+     * 材料的价值在与「档位 + 特性」参与铁砧保底与词条匹配（MaterialProfile 数据包注册表），
+     * 那一层还没实装；先把物品与配方落地，玩家能走通「工作台 → 成品」，
+     * 后面接 MaterialProfile 时只加 JSON，不动物品注册。
+     * 稀有度只影响名字颜色（下品白 / 中品绿 / 上品蓝 / 极品·史诗紫）。
+     */
+    public static final DeferredItem<Item> IRON_BILLET = material("iron_billet", Rarity.COMMON);
+    public static final DeferredItem<Item> COPPER_BILLET = material("copper_billet", Rarity.COMMON);
+    public static final DeferredItem<Item> TIN_INGOT = material("tin_ingot", Rarity.COMMON);
+    public static final DeferredItem<Item> BRONZE_INGOT = material("bronze_ingot", Rarity.UNCOMMON);
+    public static final DeferredItem<Item> STEEL_INGOT = material("steel_ingot", Rarity.UNCOMMON);
+    public static final DeferredItem<Item> REFINED_IRON_INGOT = material("refined_iron_ingot", Rarity.RARE);
+    public static final DeferredItem<Item> OBSIDIAN_INGOT = material("obsidian_ingot", Rarity.RARE);
+    public static final DeferredItem<Item> MITHRIL_INGOT = material("mithril_ingot", Rarity.EPIC);
+    public static final DeferredItem<Item> NETHERITE_BILLET = material("netherite_billet", Rarity.EPIC);
+    public static final DeferredItem<Item> STARMETAL_INGOT = material("starmetal_ingot", Rarity.EPIC);
+    public static final DeferredItem<Item> ORICHALCUM_INGOT = material("orichalcum_ingot", Rarity.EPIC);
+    public static final DeferredItem<Item> PRIMORDIAL_METAL = material("primordial_metal", Rarity.EPIC);
+
+    private static DeferredItem<Item> material(String name, Rarity rarity) {
+        return ITEMS.registerSimpleItem(name, new Item.Properties().rarity(rarity));
+    }
+
+    /*
      * 32 个书灵（每种词条一个）。
      * 【为什么用循环而不是写 32 个字段】
      * 书灵之间只有「记载哪条词条」不同，写 32 个字段等于抄 32 遍同一行代码。

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "godsmith:copper_billet"
+    },
+    {
+      "item": "godsmith:copper_billet"
+    },
+    {
+      "item": "godsmith:iron_billet"
+    }
+  ],
+  "result": {
+    "id": "godsmith:bronze_ingot",
+    "count": 1
+  }
+}

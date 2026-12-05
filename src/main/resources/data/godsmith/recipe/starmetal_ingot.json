@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "godsmith:mithril_ingot"
+    },
+    {
+      "item": "godsmith:netherite_billet"
+    }
+  ],
+  "result": {
+    "id": "godsmith:starmetal_ingot",
+    "count": 1
+  }
+}

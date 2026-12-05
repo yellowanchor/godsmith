@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "godsmith:steel_ingot"
+    },
+    {
+      "item": "godsmith:steel_ingot"
+    }
+  ],
+  "result": {
+    "id": "godsmith:refined_iron_ingot",
+    "count": 1
+  }
+}

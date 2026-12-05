@@ -560,6 +560,83 @@ def preview_sheet():
     print(f"  + {out / 'items_sheet.png'}")
 
 
+# ---------------------------------------------------------------- 材料锭 / 坯
+# 形状只画两套（锭=梯形、坯=小方坯），12 种材料只换调色板 —— 改一次形状 12 张全跟着变。
+INGOT_ROWS = [
+    "................",
+    "................",
+    "................",
+    "................",
+    ".....######.....",
+    "....#gggggg#....",
+    "....#wwwwww#....",
+    "...#ggwwwwww#...",
+    "...#wwwwwwww#...",
+    "..#ggwwwwwwww#..",
+    "..#wwwwwwwwww#..",
+    "..#dddddddddd#..",
+    "..############..",
+    "................",
+    "................",
+    "................",
+]
+
+BILLET_ROWS = [
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+    "....########....",
+    "....#ggwwww#....",
+    "....#wwwwww#....",
+    "....#wwwwww#....",
+    "....#dddddd#....",
+    "....########....",
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+]
+
+# 材料主色（沿用 docs/贴图规范.md 的固定调色板，新增色均为同族邻近色）
+MATERIAL_COLORS = {
+    "iron_billet": (168, 168, 180),
+    "copper_billet": (200, 112, 60),
+    "tin_ingot": (184, 196, 200),
+    "bronze_ingot": (184, 130, 60),
+    "steel_ingot": (140, 150, 168),
+    "refined_iron_ingot": (200, 210, 224),
+    "obsidian_ingot": (74, 58, 107),
+    "mithril_ingot": (127, 224, 208),
+    "netherite_billet": (74, 58, 58),
+    "starmetal_ingot": (106, 127, 216),
+    "orichalcum_ingot": (224, 184, 74),
+    "primordial_metal": (155, 107, 224),
+}
+
+
+def _shade(color, factor):
+    """按比例调亮/调暗，夹在 0-255。像素图里暗部 0.72、亮部 1.18 最稳。"""
+    return tuple(max(0, min(255, int(c * factor))) for c in color) + (255,)
+
+
+def material_items():
+    """12 种材料的图标：锭用梯形、坯/合金坯用方坯。"""
+    for material_id, base in MATERIAL_COLORS.items():
+        rows = BILLET_ROWS if material_id in ("iron_billet", "copper_billet", "netherite_billet") else INGOT_ROWS
+        palette = {
+            ".": (0, 0, 0, 0),
+            "#": _shade(base, 0.55),
+            "w": base + (255,),
+            "g": _shade(base, 1.18),
+            "d": _shade(base, 0.72),
+        }
+        img = new_image()
+        from_rows(img, rows, palette)
+        save(img, f"item/{material_id}.png")
+
 def main():
     print("生成神匠占位贴图……")
     reinforcement_stone()
@@ -568,6 +645,7 @@ def main():
     protection_charm()
     masterwork_items()
     affix_codexes()
+    material_items()
     word_spirit()
     slag()
     tabletop_top()

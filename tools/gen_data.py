@@ -370,6 +370,71 @@ dump(DATA / "godsmith/recipe/affix_smithing.json", {
     "addition": {"tag": "godsmith:affix_catalysts"},
 })
 
+# ---------------------------------------------------------------- 材料（炼制链第一步：12 种可炼材料）
+# 档位（下品~天地造物）只用于 tooltip 显示与铁砧保底计算，这里用物品稀有度粗对应。
+MATERIAL_ITEMS = [
+    # id, 中文名, 英文名, 稀有度（游戏内显示色）
+    ("iron_billet", "铁坯", "Iron Billet", "common"),
+    ("copper_billet", "铜坯", "Copper Billet", "common"),
+    ("tin_ingot", "锡锭", "Tin Ingot", "common"),
+    ("bronze_ingot", "青铜锭", "Bronze Ingot", "uncommon"),
+    ("steel_ingot", "钢锭", "Steel Ingot", "uncommon"),
+    ("refined_iron_ingot", "精铁锭", "Refined Iron Ingot", "rare"),
+    ("obsidian_ingot", "玄石锭", "Obsidian Ingot", "rare"),
+    ("mithril_ingot", "秘银锭", "Mithril Ingot", "epic"),
+    ("netherite_billet", "下界合金坯", "Netherite Billet", "epic"),
+    ("starmetal_ingot", "星陨锭", "Starmetal Ingot", "epic"),
+    ("orichalcum_ingot", "山铜锭", "Orichalcum Ingot", "epic"),
+    ("primordial_metal", "原初金属", "Primordial Metal", "epic"),
+]
+
+for _id, _zh, _en, _rarity in MATERIAL_ITEMS:
+    dump(ASSETS / f"models/item/{_id}.json", {
+        "parent": "minecraft:item/generated",
+        "textures": {"layer0": f"godsmith:item/{_id}"},
+    })
+    ZH[f"item.godsmith.{_id}"] = _zh
+    EN[f"item.godsmith.{_id}"] = _en
+
+# 炼制链的**临时配方**：全部走原版工作台，等材料锻造台多方块实装后整体迁移。
+# 之所以先给配方：玩家现在就能玩到整条线，迁移时只换 recipe 文件的 type，产物与材料不变。
+def _shapeless(ingredients, result, count=1):
+    return {
+        "type": "minecraft:crafting_shapeless",
+        "category": "misc",
+        "ingredients": ingredients,
+        "result": {"id": result, "count": count},
+    }
+
+_MATERIAL_RECIPES = {
+    "iron_billet": _shapeless([{"item": "minecraft:iron_ingot"}, {"item": "minecraft:iron_ingot"}],
+                              "godsmith:iron_billet"),
+    "copper_billet": _shapeless([{"item": "minecraft:copper_ingot"}, {"item": "minecraft:copper_ingot"}],
+                                "godsmith:copper_billet"),
+    # 没装别的模组时用铁坯代锡（文档 §二·E 的兼容策略），有锡矿后换成 #c:ingots/tin
+    "bronze_ingot": _shapeless([{"item": "godsmith:copper_billet"}, {"item": "godsmith:copper_billet"},
+                                {"item": "godsmith:iron_billet"}], "godsmith:bronze_ingot"),
+    "steel_ingot": _shapeless([{"item": "godsmith:iron_billet"}, {"item": "godsmith:iron_billet"},
+                               {"item": "minecraft:coal"}], "godsmith:steel_ingot"),
+    "refined_iron_ingot": _shapeless([{"item": "godsmith:steel_ingot"}, {"item": "godsmith:steel_ingot"}],
+                                     "godsmith:refined_iron_ingot"),
+    "obsidian_ingot": _shapeless([{"item": "godsmith:steel_ingot"}, {"item": "minecraft:obsidian"},
+                                  {"item": "minecraft:obsidian"}], "godsmith:obsidian_ingot"),
+    "mithril_ingot": _shapeless([{"item": "godsmith:refined_iron_ingot"}, {"item": "godsmith:refined_iron_ingot"},
+                                 {"item": "minecraft:amethyst_shard"}, {"item": "minecraft:amethyst_shard"}],
+                                "godsmith:mithril_ingot"),
+    "netherite_billet": _shapeless([{"item": "godsmith:obsidian_ingot"}, {"item": "minecraft:netherite_ingot"}],
+                                   "godsmith:netherite_billet"),
+    "starmetal_ingot": _shapeless([{"item": "godsmith:mithril_ingot"}, {"item": "godsmith:netherite_billet"}],
+                                  "godsmith:starmetal_ingot"),
+    "orichalcum_ingot": _shapeless([{"item": "godsmith:starmetal_ingot"}, {"item": "godsmith:starmetal_ingot"},
+                                    {"item": "godsmith:mithril_ingot"}, {"item": "minecraft:blaze_powder"}],
+                                   "godsmith:orichalcum_ingot"),
+    # 原初金属 = 天地造物，只能世界生成/boss/宝箱，没有配方；锡锭要有锡矿才炼，暂不给配方
+}
+
+for _id, _recipe in _MATERIAL_RECIPES.items():
+    dump(DATA / f"godsmith/recipe/{_id}.json", _recipe)
 # ---------------------------------------------------------------- 词条数据
 # 六档：common / rare / precious / epic / legendary / special
 # 属性型只需要 modifiers；行为型（special）额外写 effects，由 AffixCombatEvents 结算。

@@ -62,6 +62,19 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.AFFIX_TEMPLATE.get());
                         output.accept(ModItems.WORD_SPIRIT.get());
                         output.accept(ModItems.SLAG.get());
+            // 12 种可炼材料（炼制链产物，按档位从低到高）
+            output.accept(ModItems.IRON_BILLET.get());
+            output.accept(ModItems.COPPER_BILLET.get());
+            output.accept(ModItems.TIN_INGOT.get());
+            output.accept(ModItems.BRONZE_INGOT.get());
+            output.accept(ModItems.STEEL_INGOT.get());
+            output.accept(ModItems.REFINED_IRON_INGOT.get());
+            output.accept(ModItems.OBSIDIAN_INGOT.get());
+            output.accept(ModItems.MITHRIL_INGOT.get());
+            output.accept(ModItems.NETHERITE_BILLET.get());
+            output.accept(ModItems.STARMETAL_INGOT.get());
+            output.accept(ModItems.ORICHALCUM_INGOT.get());
+            output.accept(ModItems.PRIMORDIAL_METAL.get());
                     })
                     .build());
 
