@@ -1,8 +1,40 @@
 {
-  "parent": "minecraft:block/cube_bottom_top",
+  "parent": "minecraft:block/block",
   "textures": {
-    "top": "godsmith:block/enhancement_table_top",
-    "bottom": "godsmith:block/enhancement_table_bottom",
-    "side": "godsmith:block/enhancement_table_side"
+    "particle": "godsmith:block/tabletop_top",
+    "top": "godsmith:block/tabletop_top",
+    "side": "godsmith:block/tabletop_side",
+    "bottom": "godsmith:block/tabletop_bottom"
+  },
+  "elements": [
+    {
+      "from": [0, 0, 0],
+      "to": [16, 8, 16],
+      "faces": {
+        "down": {"texture": "#bottom", "uv": [0, 0, 16, 16]},
+        "up": {"texture": "#top", "uv": [0, 0, 16, 16]},
+        "north": {"texture": "#side", "uv": [0, 0, 16, 8]},
+        "south": {"texture": "#side", "uv": [0, 0, 16, 8]},
+        "west": {"texture": "#side", "uv": [0, 0, 16, 8]},
+        "east": {"texture": "#side", "uv": [0, 0, 16, 8]}
+      }
+    }
+  ],
+  "display": {
+    "gui": {
+      "rotation": [30, 225, 0],
+      "translation": [0, 0, 0],
+      "scale": [0.625, 0.625, 0.625]
+    },
+    "ground": {
+      "rotation": [0, 0, 0],
+      "translation": [0, 2, 0],
+      "scale": [0.25, 0.25, 0.25]
+    },
+    "fixed": {
+      "rotation": [0, 0, 0],
+      "translation": [0, 0, 0],
+      "scale": [0.5, 0.5, 0.5]
+    }
   }
 }

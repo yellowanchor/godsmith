@@ -55,18 +55,26 @@ public final class ClientSetup {
     public static void onClientTick(ClientTickEvent.Post event) {
         HammerSwing.tick();
 
-        // 锻造师面板：默认 G 键。用边沿触发（isDown && !wasDown）避免按住一直开。
+        // 锻造师面板：默认 G 键，开/关都靠它。
+        // 用边沿触发（isDown && !wasDown），并且**不能在界面打开时直接 return**，
+        // 否则第一次打开后 G 就再也进不来，变成「只能开不能关」。
         var mc = net.minecraft.client.Minecraft.getInstance();
-        if (mc.player == null || mc.screen != null) {
+        if (mc.player == null) {
             wasGDown = false;
             return;
         }
         boolean down = com.mojang.blaze3d.platform.InputConstants.isKeyDown(
                 mc.getWindow().getWindow(), org.lwjgl.glfw.GLFW.GLFW_KEY_G);
-        if (down && !wasGDown) {
-            mc.setScreen(new SmithScreen());
-        }
+        boolean pressed = down && !wasGDown;
         wasGDown = down;
+        if (!pressed) {
+            return;
+        }
+        if (mc.screen instanceof SmithScreen) {
+            mc.setScreen(null);       // 再按一次 G：关闭面板
+        } else if (mc.screen == null) {
+            mc.setScreen(new SmithScreen());  // 只有没开别的界面时才打开，避免顶掉箱子/聊天
+        }
     }
 
     /** G 键上一刻是否按下（边沿触发用）。 */

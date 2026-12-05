@@ -53,11 +53,25 @@ public final class SmithService {
         write(player, before, before.withMaterialForged(1, quality.exp()));
     }
 
-    /** 记一次强化结算：总/成功/失败 + 装备品质经验。 */
-    public static void awardEnhance(ServerPlayer player, ItemStack equipment, boolean success) {
+    /**
+     * 记一次强化结算。
+     * <p>
+     * 经验不按装备品质给 —— 那会把「一件下界合金剑强化一次」算成上千点，
+     * 几下就冲到神匠。改成按「当前强化等级」给：等级越高越难，给的也越多，
+     * 失败只给一半，保证「练级」是磨出来的而不是刷出来的。
+     */
+    public static void awardEnhance(ServerPlayer player, ItemStack equipment, boolean success, int currentLevel) {
         SmithStats before = stats(player);
-        SmithQuality quality = SmithQuality.of(equipment);
-        write(player, before, before.withEnhance(success, quality.exp()));
+        int gain = enhanceExp(currentLevel);
+        if (!success) {
+            gain = Math.max(1, gain / 2);
+        }
+        write(player, before, before.withEnhance(success, gain));
+    }
+
+    /** 强化一次的基础经验：10 + 5 × 当前等级（0 级 10，19 级 105）。 */
+    public static int enhanceExp(int currentLevel) {
+        return 10 + 5 * Math.max(0, currentLevel);
     }
 
     /** 给界面用：7 个数字，顺序必须和 {@code SmithStatsPayload} 一致。 */

@@ -263,14 +263,11 @@ for item in ("stone_inferior", "stone_common", "stone_superior", "stone_exquisit
 dump(ASSETS / "models/item/enhancement_table.json", {"parent": "godsmith:block/enhancement_table"})
 
 # ---------------------------------------------------------------- 方块模型与状态
-dump(ASSETS / "models/block/enhancement_table.json", {
-    "parent": "minecraft:block/cube_bottom_top",
-    "textures": {
-        "top": "godsmith:block/enhancement_table_top",
-        "bottom": "godsmith:block/enhancement_table_bottom",
-        "side": "godsmith:block/enhancement_table_side",
-    },
-})
+# 注意：强化台的方块模型是「8px 薄台 + 自定义 elements」，由手工维护，
+# 不能让本脚本再生成 cube_bottom_top —— 否则每次跑 gen_data 都会把它覆盖回满方块，
+# 台上的装备会被埋进方块里看不见。这里只校验文件存在，不重写。
+if not (ASSETS / "models/block/enhancement_table.json").exists():
+    raise SystemExit("缺少 models/block/enhancement_table.json（薄台模型），请先恢复该文件")
 dump(ASSETS / "blockstates/enhancement_table.json", {
     "variants": {"": {"model": "godsmith:block/enhancement_table"}},
 })

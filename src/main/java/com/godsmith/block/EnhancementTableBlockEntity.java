@@ -218,7 +218,7 @@ public class EnhancementTableBlockEntity extends BlockEntity {
 
         if (level.getRandom().nextFloat() < chance) {
             if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
-                com.godsmith.smith.SmithService.awardEnhance(serverPlayer, equipment, true);
+                com.godsmith.smith.SmithService.awardEnhance(serverPlayer, equipment, true, currentLevel);
             }
             AffixManager.setRefinement(equipment, currentLevel + 1);
             AffixManager.refreshAttributes(equipment, level.registryAccess());
@@ -234,7 +234,7 @@ public class EnhancementTableBlockEntity extends BlockEntity {
 
         // 失败：先记一次失败统计（护符保住装备也算失败一次），再判损坏
         if (player instanceof net.minecraft.server.level.ServerPlayer failedPlayer) {
-            com.godsmith.smith.SmithService.awardEnhance(failedPlayer, equipment, false);
+            com.godsmith.smith.SmithService.awardEnhance(failedPlayer, equipment, false, currentLevel);
         }
 
         // 失败：先判损坏。碎裂时只播铁砧碎裂音（两个音叠在一起会被熄灭音盖掉）
@@ -247,16 +247,13 @@ public class EnhancementTableBlockEntity extends BlockEntity {
             }
             this.items.set(SLOT_EQUIPMENT, ItemStack.EMPTY);
             this.sync();
-            // 装备碎掉：用铁砧被砸碎的音效，比熄灭音更有「毁了一件东西」的重量感
-            level.playSound(null, this.worldPosition, SoundEvents.ANVIL_BREAK, SoundSource.BLOCKS, 1.2F, 0.85F);
+            // 装备碎掉：用「方块被破坏」的音效（石头碎裂），不是铁砧被用坏的那个
+            level.playSound(null, this.worldPosition, SoundEvents.STONE_BREAK, SoundSource.BLOCKS, 1.2F, 0.7F);
             notify(player, Component.translatable("message.godsmith.refine_broken"));
             level.sendParticles(ParticleTypes.LARGE_SMOKE,
                     this.worldPosition.getX() + 0.5, this.worldPosition.getY() + 1.1, this.worldPosition.getZ() + 0.5,
                     12, 0.2, 0.2, 0.2, 0.02);
             return;
-        }
-        if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
-            com.godsmith.smith.SmithService.awardEnhance(serverPlayer, equipment, false);
         }
         // 没碎：才是「东西被烧掉」的熄灭音
         level.playSound(null, this.worldPosition, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 1.0F, 0.9F);
