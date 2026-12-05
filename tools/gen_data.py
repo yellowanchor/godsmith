@@ -481,6 +481,93 @@ AFFIX_NAMES = {
 for affix_id, (zh_name, en_name) in AFFIX_NAMES.items():
     ZH[f"affix.godsmith.{affix_id}"] = zh_name
     EN[f"affix.godsmith.{affix_id}"] = en_name
+
+# ---------------------------------------------------------------- 词条解释（tooltip 深灰第二行）
+# 【为什么用生成而不是手写 32 条】
+# 解释必须和 JSON 里的数值一致。手写解释在改数值时一定会漂：词条从 +2 改成 +3，
+# 解释还写着 +2，玩家就会觉得数据错了。这里从 AFFIXES 的 modifiers/effects 直接反推文案。
+ATTR_ZH = {
+    _AD: ("攻击伤害", "+{}"), _AS: ("攻击速度", "+{}"), _AR: ("护甲", "+{}"),
+    _AT: ("护甲韧性", "+{}"), _HP: ("最大生命", "+{}"), _MS: ("移动速度", "+{}%"),
+    _KB: ("击退抗性", "+{}"), _LK: ("幸运", "+{}"), _RG: ("交互距离", "+{}"),
+}
+# 移动速度是小数（0.02 = 2%），显示时乘 100
+ATTR_PERCENT = {_MS}
+
+EFFECT_ZH = {
+    "lifesteal": "命中时回复造成伤害 {ratio:.0%} 的生命",
+    "crit": "{chance:.0%} 概率打出 {multiplier:g} 倍伤害",
+    "armor_pierce": "无视目标 {pierce:.0%} 的护甲",
+    "chain_lightning": "{chance:.0%} 概率召唤闪电，弹射 {maxTargets:g} 个 {radius:g} 格内的敌人",
+    "frostbite": "命中使目标减速 {slow:.0%}，持续 {seconds:g} 秒",
+    "ignite": "命中点燃目标 {seconds:g} 秒",
+    "execute": "目标生命低于 {threshold:.0%} 时直接斩杀",
+}
+
+
+def fmt_num(value) -> str:
+    """数字去掉无意义的小数：2.0 → 2，0.08 → 0.08（tooltip 里「+2.0」很外行）。"""
+    if isinstance(value, (int, float)) and float(value).is_integer():
+        return str(int(value))
+    return f"{value:g}"
+
+
+def affix_desc(affix_id: str, body: dict) -> str:
+    """把一条词条的 modifiers / effects 翻成一句人话，给 tooltip 的深灰行用。"""
+    parts = []
+    for mod in body.get("modifiers", []):
+        attr = mod["attribute"]
+        label, fmt = ATTR_ZH.get(attr, (attr, "+{}"))
+        amount = mod["amount"]
+        if attr in ATTR_PERCENT:
+            amount = round(amount * 100, 2)
+        parts.append(label + " " + fmt.format(fmt_num(amount)))
+    for eff in body.get("effects", []):
+        etype = eff["type"]
+        params = eff.get("params", {})
+        template = EFFECT_ZH.get(etype)
+        if template is None:
+            continue
+        # 用 dict 里给的默认值兜底，缺参数时也不抛异常
+        safe = {"ratio": params.get("ratio", 0.05), "chance": params.get("chance", 0.3),
+                "multiplier": params.get("multiplier", 2.0), "pierce": params.get("pierce", 0.3),
+                "maxTargets": params.get("maxTargets", 2), "radius": params.get("radius", 4),
+                "slow": params.get("slow", 0.4), "seconds": params.get("seconds", 4),
+                "threshold": params.get("threshold", 0.04)}
+        parts.append(template.format(**safe))
+    return "，".join(parts)
+
+
+for affix_id, body in AFFIXES.items():
+    ZH[f"affix.godsmith.{affix_id}.desc"] = affix_desc(affix_id, body)
+    EN[f"affix.godsmith.{affix_id}.desc"] = affix_desc(affix_id, body)
+
+# ---------------------------------------------------------------- 书灵（每种词条一个）
+# 贴图按稀有度共用（6 张），所以模型里的 layer0 是 affix_codex_<rarity>
+AFFIX_RARITY = {affix_id: body["rarity"] for affix_id, body in AFFIXES.items()}
+for affix_id, rarity in AFFIX_RARITY.items():
+    dump(ASSETS / f"models/item/{affix_id}_codex.json", {
+        "parent": "minecraft:item/generated",
+        "textures": {"layer0": f"godsmith:item/affix_codex_{rarity}"},
+    })
+    zh_name, en_name = AFFIX_NAMES[affix_id]
+    ZH[f"item.godsmith.{affix_id}_codex"] = f"{zh_name}书灵"
+    EN[f"item.godsmith.{affix_id}_codex"] = f"Codex of {en_name}"
+
+# 书灵的通用提示（物品类里统一引用）
+ZH["tooltip.godsmith.codex.hint"] = "右键：把这条词条打进副手的装备"
+EN["tooltip.godsmith.codex.hint"] = "Right-click: apply to the item in your off hand"
+ZH["message.godsmith.codex.no_target"] = "副手要拿着要打词条的装备"
+EN["message.godsmith.codex.no_target"] = "Hold the target equipment in your off hand"
+ZH["message.godsmith.codex.not_affixable"] = "这件物品不能附带词条"
+EN["message.godsmith.codex.not_affixable"] = "This item cannot carry affixes"
+ZH["message.godsmith.codex.duplicate"] = "这件装备已经带有该词条"
+EN["message.godsmith.codex.duplicate"] = "This equipment already has that affix"
+ZH["message.godsmith.codex.full"] = "词条已满（最多 3 条）"
+EN["message.godsmith.codex.full"] = "Affix slots are full (max 3)"
+ZH["message.godsmith.codex.applied"] = "书灵化为言灵，写入了「{}」"
+EN["message.godsmith.codex.applied"] = "The codex speaks, granting {}"
+
 dump(ASSETS / "lang/zh_cn.json", ZH)
 dump(ASSETS / "lang/en_us.json", EN)
 

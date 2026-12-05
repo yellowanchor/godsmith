@@ -342,6 +342,61 @@ TABLETOP_TOP_ROWS = [
 ]
 
 
+# ---------------------------------------------------------------- 书灵（每种词条一本）
+# 【为什么按稀有度画 6 张，而不是 32 种词条各画一张】
+# 32 种各画一张 16x16 画不准也记不住；按稀有度分色（白/青/翠绿/紫/金/红），
+# 玩家看颜色就能判断这本书的档位，具体是哪条词条由物品名说明——
+# 和原版「附魔书共用一张贴图、靠名字区分」是同一个思路。
+AFFIX_CODEX_ROWS = [
+    "................",
+    "................",
+    "..############..",
+    "..#wwwwwwwwww#..",
+    "..#wwwwwwwwww#..",
+    "..#wwwggggwww#..",
+    "..#wwggggggww#..",
+    "..#wwggggggww#..",
+    "..#wwwggggwww#..",
+    "..#wwwwwwwwww#..",
+    "..#wwwwwwwwww#..",
+    "..############..",
+    "................",
+    "................",
+    "................",
+    "................",
+]
+
+# 书壳/书页固定色；宝石（g）由稀有度决定
+CODEX_SHELL = (46, 38, 58, 255)
+CODEX_SHELL_DARK = (30, 24, 38, 255)
+CODEX_PAGE = (222, 214, 194, 255)
+CODEX_PAGE_SHADE = (186, 176, 154, 255)
+
+
+def affix_codex(rarity: str, gem: tuple) -> None:
+    """画一张书灵图标：深色书壳 + 稀有度色宝石。"""
+    palette = {
+        ".": (0, 0, 0, 0),  # 透明：from_rows 遇到 alpha=0 会跳过，保留画布原样
+        "#": CODEX_SHELL,
+        "w": CODEX_PAGE,
+        "p": CODEX_PAGE_SHADE,
+        "g": gem,
+    }
+    img = new_image()
+    from_rows(img, AFFIX_CODEX_ROWS, palette)
+    save(img, f"item/affix_codex_{rarity}.png")
+
+
+def affix_codexes() -> None:
+    """六档各一张，颜色与词条稀有度色一致（见 AffixRarity）。"""
+    affix_codex("common", (245, 245, 245, 255))
+    affix_codex("rare", (85, 255, 255, 255))
+    affix_codex("precious", (0, 224, 160, 255))
+    affix_codex("epic", (204, 102, 255, 255))
+    affix_codex("legendary", (255, 170, 0, 255))
+    affix_codex("special", (255, 85, 85, 255))
+
+
 def tabletop_top():
     """强化台台面的顶面：打磨石板 + 2px 颗粒 + 四角金钉。"""
     img = new_image()
@@ -443,6 +498,7 @@ def main():
     affix_template()
     protection_charm()
     masterwork_items()
+    affix_codexes()
     tabletop_top()
     enhancement_table_gui()
     preview_sheet()

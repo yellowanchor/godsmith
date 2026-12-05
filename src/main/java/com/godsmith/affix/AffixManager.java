@@ -56,6 +56,9 @@ public final class AffixManager {
     /** 名字不染色时的返回值。 */
     public static final int COLOR_DEFAULT = -1;
 
+    /** 词条解释文字的深灰色（与 ChatFormatting.DARK_GRAY 同值），要求见 docs/内容清单.md §4.1。 */
+    public static final int COLOR_DESCRIPTION = 0x555555;
+
     /** 一件装备最多能带几条词条。 */
     public static final int MAX_AFFIXES = 3;
 
@@ -344,6 +347,11 @@ public final class AffixManager {
                 // common 白 / rare 青 / precious 翠绿 / epic 紫 / legendary 金 / special 红
                 affixLines.add(affix.displayName().copy()
                         .withStyle(style -> style.withColor(affix.rarity().color())));
+                // 名字下面跟一行深灰解释：告诉玩家「这条词条到底做什么」。
+                // 用深灰（0x555555）而不是稀有度色，是为了让文字退到背景里——
+                // 名字要醒目，解释只要读得清，两者抢视觉焦点会让 tooltip 很花。
+                affixLines.add(Component.translatable(affix.descriptionKey())
+                        .withStyle(style -> style.withColor(COLOR_DESCRIPTION)));
             }
         }
         // 名字行存在时词条插在它下面；某些调用方（如 /godsmith test）传进来的是空列表

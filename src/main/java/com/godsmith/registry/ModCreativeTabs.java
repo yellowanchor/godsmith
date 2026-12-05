@@ -43,6 +43,8 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.MASTERWORK_EARTHROOT.get());
                         output.accept(ModItems.MASTERWORK_WINDSTRIDE.get());
                         output.accept(ModItems.MASTERWORK_MOUNTAIN.get());
+                        // 32 个书灵：每种词条一本，右键把它打进副手装备
+                        ModItems.AFFIX_CODEXES.values().forEach(codex -> output.accept(codex.get()));
                     })
                     .build());
 

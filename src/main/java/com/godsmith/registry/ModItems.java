@@ -1,6 +1,8 @@
 package com.godsmith.registry;
 
 import com.godsmith.Godsmith;
+import com.godsmith.affix.AffixCodexTable;
+import com.godsmith.item.AffixCodexItem;
 import com.godsmith.item.ForgingHammerItem;
 import com.godsmith.item.MasterworkArmorItem;
 import com.godsmith.item.MasterworkWeaponItem;
@@ -12,6 +14,9 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Rarity;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /** 本 mod 的物品注册表。 */
 public final class ModItems {
@@ -132,4 +137,34 @@ public final class ModItems {
                             .stacksTo(1)
                             .rarity(Rarity.EPIC)
                             .attributes(MasterworkWeaponItem.createAttributes()));
+
+    /*
+     * 32 个书灵（每种词条一个）。
+     * 【为什么用循环而不是写 32 个字段】
+     * 书灵之间只有「记载哪条词条」不同，写 32 个字段等于抄 32 遍同一行代码。
+     * 循环注册在 DeferredRegister 里是合法的：注册的是名字与构造器，不是「实例」，
+     * 真正的物品实例仍然在注册表事件里按需创建。
+     * 外部要按词条取书灵用 {@link #affixCodex}。
+     */
+    public static final Map<String, DeferredItem<AffixCodexItem>> AFFIX_CODEXES = new LinkedHashMap<>();
+
+    static {
+        for (AffixCodexTable.Entry entry : AffixCodexTable.ALL) {
+            // 名字颜色沿用词条的稀有度（普通=白、传说=金、特殊=红），与词条行一致，玩家一眼能对上
+            Rarity rarity = switch (entry.rarity()) {
+                case COMMON -> Rarity.COMMON;
+                case RARE -> Rarity.UNCOMMON;
+                case PRECIOUS, EPIC -> Rarity.RARE;
+                case LEGENDARY, SPECIAL -> Rarity.EPIC;
+            };
+            AFFIX_CODEXES.put(entry.path(), ITEMS.register(entry.path() + "_codex",
+                    () -> new AffixCodexItem(Godsmith.id(entry.path()), entry.rarity().color(),
+                            new Item.Properties().stacksTo(16).rarity(rarity))));
+        }
+    }
+
+    /** 按词条路径取书灵，找不到返回 null（供命令与掉落表用）。 */
+    public static DeferredItem<AffixCodexItem> affixCodex(String affixPath) {
+        return AFFIX_CODEXES.get(affixPath);
+    }
 }
