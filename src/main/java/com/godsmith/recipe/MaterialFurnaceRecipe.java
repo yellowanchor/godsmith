@@ -45,7 +45,8 @@ import net.minecraft.world.level.Level;
  * @param experience 每熔炼 1 个原料给的经验；像原版熔炉一样先存在炉里，取产物时才发给玩家。
  *                   （原版铁矿 = 0.7，这里默认 0.1，可以通过配方 JSON 单独调，属于数值改动不进 Java）
  */
-public record MaterialFurnaceRecipe(Ingredient input, ItemStack result, int ticks, int tier, double experience)
+public record MaterialFurnaceRecipe(Ingredient input, Ingredient catalyst, ItemStack result, int ticks, int tier,
+                                    double experience)
         implements Recipe<SingleRecipeInput> {
 
     /** 默认耗时：文档里定的是 200 刻（10 秒）。 */
@@ -60,6 +61,8 @@ public record MaterialFurnaceRecipe(Ingredient input, ItemStack result, int tick
      */
     public static final MapCodec<MaterialFurnaceRecipe> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
             Ingredient.CODEC.fieldOf("input").forGetter(MaterialFurnaceRecipe::input),
+            // 催化剂可选：不写就是「单料熔炼」（粗矿 → 锭），写了就要第二格放对应物品
+            Ingredient.CODEC.optionalFieldOf("catalyst", Ingredient.EMPTY).forGetter(MaterialFurnaceRecipe::catalyst),
             ItemStack.CODEC.fieldOf("result").forGetter(MaterialFurnaceRecipe::result),
             com.mojang.serialization.Codec.INT.optionalFieldOf("ticks", DEFAULT_TICKS)
                     .forGetter(MaterialFurnaceRecipe::ticks),
@@ -72,11 +75,22 @@ public record MaterialFurnaceRecipe(Ingredient input, ItemStack result, int tick
     public static final StreamCodec<RegistryFriendlyByteBuf, MaterialFurnaceRecipe> STREAM_CODEC =
             StreamCodec.composite(
                     Ingredient.CONTENTS_STREAM_CODEC, MaterialFurnaceRecipe::input,
+                    Ingredient.CONTENTS_STREAM_CODEC, MaterialFurnaceRecipe::catalyst,
                     ItemStack.STREAM_CODEC, MaterialFurnaceRecipe::result,
                     ByteBufCodecs.VAR_INT, MaterialFurnaceRecipe::ticks,
                     ByteBufCodecs.VAR_INT, MaterialFurnaceRecipe::tier,
                     ByteBufCodecs.DOUBLE, MaterialFurnaceRecipe::experience,
                     MaterialFurnaceRecipe::new);
+
+    /** 这条配方要不要催化剂（JSON 里写了 catalyst 就要）。 */
+    public boolean needsCatalyst() {
+        return !this.catalyst.isEmpty();
+    }
+
+    /** 催化剂格子里放的东西对不对。 */
+    public boolean testCatalyst(ItemStack stack) {
+        return !this.needsCatalyst() || this.catalyst.test(stack);
+    }
 
     @Override
     public boolean matches(SingleRecipeInput input, Level level) {

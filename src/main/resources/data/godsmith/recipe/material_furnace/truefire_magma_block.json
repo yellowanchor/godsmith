@@ -1,0 +1,16 @@
+{
+  "type": "godsmith:material_furnace",
+  "input": {
+    "item": "godsmith:true_fire_shard"
+  },
+  "catalyst": {
+    "item": "minecraft:magma_block"
+  },
+  "result": {
+    "id": "godsmith:truefire_magma_block",
+    "count": 1
+  },
+  "ticks": 200,
+  "tier": 3,
+  "experience": 1.0
+}

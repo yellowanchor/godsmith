@@ -854,6 +854,12 @@ def material_furnace_gui():
 
     slot(56, 35)
     slot(116, 35)
+    # 催化剂槽：就在原料槽正下方，两个槽上下叠着看就是「两料配方」
+    slot(56, 57)
+    # 两槽之间一个向下小三角：提示「下面这格是和原料一起用掉的搭配料」
+    d.line([(61, 53), (65, 53)], fill=slot_shadow)
+    d.line([(62, 54), (64, 54)], fill=slot_shadow)
+    d.line([(63, 55), (63, 55)], fill=slot_shadow)
 
     interior, border = _arrow_cells()
     arrow_x, arrow_y = 79, 37

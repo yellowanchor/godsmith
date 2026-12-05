@@ -34,16 +34,19 @@ public final class TruefireSelfTest {
     private static final long TICK_BATCH = 260L;
     /** 真火岩浆块自检的世界刻。 */
     private static final long TICK_MAGMA = 340L;
+    /** 催化剂槽自检的世界刻。 */
+    private static final long TICK_CATALYST = 420L;
 
     private static boolean batchDone;
     private static boolean magmaDone;
+    private static boolean catalystDone;
 
     private TruefireSelfTest() {
     }
 
     @SubscribeEvent
     public static void onTick(ServerTickEvent.Post event) {
-        if (!TestMode.isAutoSelfTest() || (batchDone && magmaDone)) {
+        if (!TestMode.isAutoSelfTest() || (batchDone && magmaDone && catalystDone)) {
             return;
         }
         ServerLevel level = event.getServer().overworld();
@@ -63,6 +66,10 @@ public final class TruefireSelfTest {
         if (!magmaDone && now >= TICK_MAGMA) {
             magmaDone = true;
             testMagma(level, player);
+        }
+        if (!catalystDone && now >= TICK_CATALYST) {
+            catalystDone = true;
+            testCatalyst(level, player);
         }
     }
 
@@ -121,6 +128,47 @@ public final class TruefireSelfTest {
             Godsmith.LOGGER.warn("[熔炉经验] 倍率与期望不符（一级 {} / 四级 {}）", tier1, tier4);
         }
         furnace.takeExperience();
+    }
+
+    /**
+     * 催化剂槽：真火碎片 + 岩浆块（催化剂）→ 真火岩浆块，必须三级炉。
+     * 同时验证「放错催化剂」不会偷偷推进。
+     */
+    private static void testCatalyst(ServerLevel level, ServerPlayer player) {
+        BlockPos pos = player.blockPosition().offset(-6, 0, 0);
+        level.setBlockAndUpdate(pos, ModBlocks.MATERIAL_FURNACE_CORE.get().defaultBlockState());
+        if (!(level.getBlockEntity(pos) instanceof MaterialFurnaceCoreBlockEntity furnace)) {
+            Godsmith.LOGGER.warn("[催化剂自检] 方块实体没建出来，跳过");
+            return;
+        }
+        furnace.setTier(3);
+        furnace.clearContent();
+        furnace.setItem(MaterialFurnaceCoreBlockEntity.SLOT_INPUT, new ItemStack(ModItems.TRUE_FIRE_SHARD.get(), 4));
+        furnace.setItem(MaterialFurnaceCoreBlockEntity.SLOT_CATALYST, new ItemStack(Items.MAGMA_BLOCK, 4));
+
+        furnace.serverTick();
+        int total = furnace.getTotalTicks();
+        for (int i = 0; i < total + 2; i++) {
+            furnace.serverTick();
+        }
+        ItemStack out = furnace.getItem(MaterialFurnaceCoreBlockEntity.SLOT_OUTPUT);
+        int leftShard = furnace.getItem(MaterialFurnaceCoreBlockEntity.SLOT_INPUT).getCount();
+        int leftCatalyst = furnace.getItem(MaterialFurnaceCoreBlockEntity.SLOT_CATALYST).getCount();
+        Godsmith.LOGGER.info("[催化剂自检] 三级炉 真火碎片4+岩浆块4 周期={} 刻｜产出={}×{}｜剩余碎片={} 剩余催化剂={}",
+                total, out.getCount(), out.isEmpty() ? "空" : out.getHoverName().getString(), leftShard, leftCatalyst);
+        if (out.getCount() != 4 || leftShard != 0 || leftCatalyst != 0) {
+            Godsmith.LOGGER.warn("[催化剂自检] 与期望不符（期望 4×真火岩浆块、两槽都空）");
+        }
+
+        // 放错催化剂（圆石）应当完全不推进
+        furnace.clearContent();
+        furnace.setItem(MaterialFurnaceCoreBlockEntity.SLOT_INPUT, new ItemStack(ModItems.TRUE_FIRE_SHARD.get(), 2));
+        furnace.setItem(MaterialFurnaceCoreBlockEntity.SLOT_CATALYST, new ItemStack(Items.COBBLESTONE, 2));
+        for (int i = 0; i < total + 2; i++) {
+            furnace.serverTick();
+        }
+        Godsmith.LOGGER.info("[催化剂自检] 放错催化剂(圆石) 进度={} 产出={}",
+                furnace.getProgress(), furnace.getItem(MaterialFurnaceCoreBlockEntity.SLOT_OUTPUT).getCount());
     }
 
     /** 真火岩浆块：僵尸站在上面，潜行与否都应受 10 点伤害。 */

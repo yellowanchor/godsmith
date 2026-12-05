@@ -779,10 +779,15 @@ dump(DATA / "godsmith/loot_table/blocks/truefire_magma_block.json", {
 # ---- 真火碎片 / 真火岩浆块配方：真火碎片 + 岩浆块 无序合成 ----
 # 注：用户希望「三级熔炉炼制」，但现有 material_furnace 配方只有单输入 input;
 # 要两个材料进炉必须先给配方加 catalyst 字段 + 菜单第三个槽，留到下一步。
-dump(DATA / "godsmith/recipe/truefire_magma_block.json", {
-    "type": "minecraft:crafting_shapeless",
-    "ingredients": [{"item": "godsmith:true_fire_shard"}, {"item": "minecraft:magma_block"}],
+# 真火岩浆块：三级材料熔炉、真火碎片 + 岩浆块（催化剂槽） —— 原来是无序合成，按用户要求改成熔炉炼制
+dump(DATA / "godsmith/recipe/material_furnace/truefire_magma_block.json", {
+    "type": "godsmith:material_furnace",
+    "input": {"item": "godsmith:true_fire_shard"},
+    "catalyst": {"item": "minecraft:magma_block"},
     "result": {"id": "godsmith:truefire_magma_block", "count": 1},
+    "ticks": 200,
+    "tier": 3,
+    "experience": 1.0,
 })
 
 dump(ASSETS / "blockstates/material_furnace_core.json", {

@@ -47,8 +47,10 @@ import java.util.Optional;
  */
 public class MaterialFurnaceCoreBlockEntity extends BlockEntity implements Container, MenuProvider {
     public static final int SLOT_INPUT = 0;
-    public static final int SLOT_OUTPUT = 1;
-    public static final int SLOT_COUNT = 2;
+    /** 催化剂槽（二级：真火碎片 + 岩浆块 → 真火岩浆块 这类「两料」配方用）。 */
+    public static final int SLOT_CATALYST = 1;
+    public static final int SLOT_OUTPUT = 2;
+    public static final int SLOT_COUNT = 3;
     /** 一炉最多处理多少原料：一组。 */
     public static final int MAX_BATCH = 64;
 
@@ -186,6 +188,15 @@ public class MaterialFurnaceCoreBlockEntity extends BlockEntity implements Conta
         // 一次炼一整组：投进去多少（最多 64）这一炉就处理多少，
         // 周期仍按配方 ticks 算 —— 材料熔炉的定位是「后期量产」，逐件 200 刻没人受得了
         int batch = Math.min(input.getCount(), MAX_BATCH);
+        ItemStack catalyst = this.items.get(SLOT_CATALYST);
+        if (recipe.needsCatalyst()) {
+            if (!recipe.testCatalyst(catalyst)) {
+                this.progress = 0; // 催化剂没放/放错：不推进，也不消耗
+                return;
+            }
+            // 催化剂按「每产出 1 个消耗 1 个」算，同时限制这一批的产量
+            batch = Math.min(batch, catalyst.getCount());
+        }
         ItemStack output = this.items.get(SLOT_OUTPUT);
         if (!canAcceptBatch(output, recipe.result(), batch)) {
             return; // 产物装不下就停下来，进度不清零
@@ -206,6 +217,12 @@ public class MaterialFurnaceCoreBlockEntity extends BlockEntity implements Conta
                 input.getHoverName().getString(), perItem, batch, this.tier,
                 (float) (perItem * batch * Math.max(1, this.tier)));
         input.shrink(batch);
+        if (recipe.needsCatalyst()) {
+            catalyst.shrink(batch);
+            if (catalyst.isEmpty()) {
+                this.items.set(SLOT_CATALYST, ItemStack.EMPTY);
+            }
+        }
         ItemStack made = recipe.result().copy();
         made.setCount(made.getCount() * batch);
         if (output.isEmpty()) {
@@ -370,8 +387,11 @@ public class MaterialFurnaceCoreBlockEntity extends BlockEntity implements Conta
 
     @Override
     public boolean canPlaceItem(int slot, ItemStack stack) {
-        if (slot != SLOT_INPUT) {
+        if (slot == SLOT_OUTPUT) {
             return false; // 产物槽只出不进
+        }
+        if (slot == SLOT_CATALYST) {
+            return true; // 催化剂种类由配方决定，这里放什么都要允许（放错只是不推进）
         }
         return this.accepts(stack);
     }

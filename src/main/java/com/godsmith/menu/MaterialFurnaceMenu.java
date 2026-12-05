@@ -24,9 +24,10 @@ import net.minecraft.core.BlockPos;
  */
 public class MaterialFurnaceMenu extends AbstractContainerMenu {
     private static final int SLOT_INPUT = 0;
-    private static final int SLOT_OUTPUT = 1;
-    private static final int PLAYER_INV_START = 2;
-    private static final int PLAYER_INV_END = 2 + 36;
+    private static final int SLOT_CATALYST = 1;
+    private static final int SLOT_OUTPUT = 2;
+    private static final int PLAYER_INV_START = 3;
+    private static final int PLAYER_INV_END = 3 + 36;
 
     private final Container container;
     /** 数据槽数量必须与服务端 ContainerData.getCount() 一致：进度 / 总量 / 炉级 / 燃料源。 */
@@ -57,6 +58,13 @@ public class MaterialFurnaceMenu extends AbstractContainerMenu {
             @Override
             public boolean mayPlace(ItemStack stack) {
                 return container.canPlaceItem(SLOT_INPUT, stack);
+            }
+        });
+        // 催化剂槽：原料槽下方。放错东西不报错，只是炉子不推进（配方说了才算数）
+        this.addSlot(new Slot(container, SLOT_CATALYST, 56, 57) {
+            @Override
+            public boolean mayPlace(ItemStack stack) {
+                return container.canPlaceItem(SLOT_CATALYST, stack);
             }
         });
         // 产物槽：只出不进；取走时把炉内攒的经验结算给玩家（和原版熔炉一致）
@@ -125,8 +133,8 @@ public class MaterialFurnaceMenu extends AbstractContainerMenu {
                 return ItemStack.EMPTY;
             }
             slot.onQuickCraft(stack, copy);
-        } else if (index == SLOT_INPUT) {
-            // 原料 → 背包
+        } else if (index == SLOT_INPUT || index == SLOT_CATALYST) {
+            // 原料/催化剂 → 背包
             if (!this.moveItemStackTo(stack, PLAYER_INV_START, PLAYER_INV_END, false)) {
                 return ItemStack.EMPTY;
             }
