@@ -246,7 +246,10 @@ def build_model():
         elements.append({"name": name, "from": list(f), "to": list(t), "faces": faces})
 
     return {
-        "parent": "minecraft:item/handheld",
+        # 注意：绝不能继承 item/handheld 或 item/generated——它们的根模型是 builtin/generated，
+        # 1.21.1 遇到该根模型会走「按 layer0 重新生成」的快捷路径，把我们写的 elements 全部丢掉，
+        # 结果就是物品渲染成空白。用 block/block 作为根即可沿用我们自己的 elements 与 display。
+        "parent": "minecraft:block/block",
         "gui_light": "front",
         "textures": {"0": "godsmith:item/forging_hammer_3d",
                      "particle": "godsmith:item/forging_hammer_3d"},

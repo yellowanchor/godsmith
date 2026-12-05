@@ -1,5 +1,5 @@
 {
-  "parent": "minecraft:item/handheld",
+  "parent": "minecraft:block/block",
   "gui_light": "front",
   "textures": {
     "0": "godsmith:item/forging_hammer_3d",
