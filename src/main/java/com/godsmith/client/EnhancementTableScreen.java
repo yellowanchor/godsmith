@@ -64,6 +64,10 @@ public class EnhancementTableScreen extends AbstractContainerScreen<EnhancementM
         this.titleLabelY = 6;
         this.inventoryLabelX = 8;
         this.inventoryLabelY = this.imageHeight - 94;
+        // 打开界面时把「已经发生过的强化结果」当成基线：上次的提示不该在这里重播一遍
+        this.lastStatusSeq = this.menu.getStatusSeq();
+        this.toastText = null;
+        this.toastEndTick = 0L;
     }
 
     @Override
