@@ -37,6 +37,28 @@ def save(img: Image.Image, relative_path: str):
     print(f"  + {target.relative_to(ROOT)}")
 
 
+def from_rows(img: Image.Image, rows, palette):
+    """
+    按「字符网格」上色。
+
+    为什么要有这个函数：锻造模板、保护护符、台面石板这三张图在 art 轮次
+    （82a3c67 / f2bc818）里已经定稿成"优化后"的画法，但当时是直接改 PNG，
+    脚本里还留着旧画法 —— 一跑脚本就会把图改回旧样。
+
+    这里把定稿图存成 16 行字符 + 一张调色板：
+      * 改美术 = 改下面的字符，不用开绘图软件；
+      * 脚本重跑结果和仓库里已有的 PNG 逐像素一致，不会再有"贴图变回优化前"。
+    palette 的键是字符（"." 表示透明），值是 (r, g, b, a)。
+    """
+    px = img.load()
+    for y, row in enumerate(rows):
+        for x, ch in enumerate(row):
+            color = palette[ch]
+            if color[3] == 0:
+                continue  # 透明像素保持画布原样（全透明），不写字面量
+            px[x, y] = color
+
+
 def reinforcement_stone():
     """强化石：紫蓝色菱形宝石，左上亮、右下暗。"""
     img = new_image()
@@ -89,52 +111,84 @@ def forging_hammer():
     save(img, "item/forging_hammer.png")
 
 
-def affix_template():
-    """锻造模板：深色金属板 + 金色描边 + 青色符文。"""
-    img = new_image()
-    d = ImageDraw.Draw(img)
-    plate, plate_dark = (74, 82, 92, 255), (44, 50, 58, 255)
-    gold, gold_dark = (214, 176, 74, 255), (150, 118, 40, 255)
-    rune = (108, 224, 236, 255)
+# ---------------------------------------------------------------- 锻造模板（优化后定稿）
+# 调色板按 docs/贴图规范.md：深灰金属板 + 青色符文 + 一点金色描边，共 10 色（含透明）。
+AFFIX_TEMPLATE_PALETTE = {
+    ".": (0, 0, 0, 0),
+    "A": (32, 138, 150, 255),
+    "B": (78, 78, 90, 255),
+    "C": (79, 224, 224, 255),
+    "D": (104, 104, 116, 255),
+    "E": (132, 132, 144, 255),
+    "F": (150, 110, 24, 255),
+    "G": (150, 245, 246, 255),
+    "H": (160, 160, 172, 255),
+    "I": (186, 186, 198, 255),
+    "J": (216, 174, 60, 255),
+}
+AFFIX_TEMPLATE_ROWS = [
+    "................",
+    "......II........",
+    "......IHIIII....",
+    "......IHHHHHID..",
+    "......IHHHHHHDD.",
+    "......GGGGGGHDD.",
+    "......CCCCCAHDD.",
+    "......AAAAAAHDD.",
+    ".....IHHCAHHHDD.",
+    ".....IHHCAHHHDD.",
+    ".....IHHCAJFHDD.",
+    ".....IHHCAHHEBD.",
+    ".....IHACABBBBB.",
+    ".....IHEBBBB....",
+    ".....BBBBB......",
+    "......B.........",
+]
 
-    d.rounded_rectangle([1, 1, 14, 14], radius=2, fill=plate, outline=gold)
-    d.line([(2, 13), (13, 13)], fill=gold_dark)
-    d.line([(13, 2), (13, 13)], fill=gold_dark)
-    # 中间符文：一个小十字 + 上下点
-    d.line([(7, 4), (7, 11)], fill=rune)
-    d.line([(4, 7), (11, 7)], fill=rune)
-    d.rectangle([6, 3, 8, 4], fill=plate_dark)
-    d.rectangle([6, 11, 8, 12], fill=plate_dark)
+
+def affix_template():
+    """锻造模板：斜放的深色金属板 + 青色符文，参照原版锻造模板的构图。"""
+    img = new_image()
+    from_rows(img, AFFIX_TEMPLATE_ROWS, AFFIX_TEMPLATE_PALETTE)
     save(img, "item/affix_template.png")
 
 
-def protection_charm():
-    """保护护符：青铜圆牌 + 青色宝石 + 短链子，读起来像「护身符」。"""
-    img = new_image()
-    d = ImageDraw.Draw(img)
-    bronze = (196, 132, 62)
-    bronze_dark = (120, 74, 30)
-    bronze_light = (246, 200, 128)
-    gem = (96, 224, 236)
-    gem_dark = (36, 150, 176)
-    gem_light = (198, 250, 255)
+# ---------------------------------------------------------------- 保护护符（优化后定稿）
+# 金色圆牌 + 中央青色宝石 + 顶部挂环。
+PROTECTION_CHARM_PALETTE = {
+    ".": (0, 0, 0, 0),
+    "A": (32, 138, 150, 255),
+    "B": (78, 78, 90, 255),
+    "C": (79, 224, 224, 255),
+    "D": (150, 110, 24, 255),
+    "E": (150, 245, 246, 255),
+    "F": (216, 174, 60, 255),
+    "G": (242, 214, 140, 255),
+}
+PROTECTION_CHARM_ROWS = [
+    ".......GF.......",
+    ".......FD.......",
+    "................",
+    ".......FF.......",
+    ".....GGGGGG.....",
+    "....GBBBBBBF....",
+    "...FGBBECBBBF...",
+    "...FGBBEABBBF...",
+    "...FGBBCBBBBF...",
+    "...FGBBBBBBBF...",
+    "....FBBBBBBD....",
+    ".....FBBBBD.....",
+    "......FFFD......",
+    "................",
+    "................",
+    "................",
+]
 
-    # 圆牌：8x8 的圆角方块
-    d.rectangle([4, 6, 11, 13], fill=bronze)
-    for x, y in ((3, 7), (3, 8), (3, 9), (3, 10), (3, 11), (3, 12),
-                 (12, 7), (12, 8), (12, 9), (12, 10), (12, 11), (12, 12),
-                 (4, 5), (5, 5), (6, 5), (7, 5), (8, 5), (9, 5), (10, 5), (11, 5),
-                 (4, 14), (5, 14), (6, 14), (7, 14), (8, 14), (9, 14), (10, 14), (11, 14)):
-        d.point([(x, y)], fill=bronze)
-    # 左上受光
-    d.line([(4, 6), (6, 6), (4, 8)], fill=bronze_light)
-    d.line([(11, 13), (9, 13), (11, 11)], fill=bronze_dark)
-    # 中央宝石
-    d.rectangle([7, 8, 9, 11], fill=gem)
-    d.point([(8, 8), (7, 8)], fill=gem_light)
-    d.point([(8, 11), (9, 11)], fill=gem_dark)
-    # 顶上的挂环
-    d.point([(7, 3), (8, 3), (7, 4), (8, 4)], fill=bronze_dark)
+
+def protection_charm():
+    """保护护符：金色圆牌 + 青色宝石 + 顶部挂环。"""
+    img = new_image()
+    from_rows(img, PROTECTION_CHARM_ROWS, PROTECTION_CHARM_PALETTE)
     save(img, "item/protection_charm.png")
 
 
@@ -256,86 +310,43 @@ def masterwork_items():
     save(img, "item/masterwork_mountain.png")
 
 
-def enhancement_table_top():
-    """强化台顶面：深色石面 + 金属环 + 中央青色符文。"""
+# ---------------------------------------------------------------- 台面石板（优化后定稿）
+# 这是「强化台」方块实际使用的顶面（模型 models/block/enhancement_table.json 的 top 贴图）。
+# 2 像素一格的原版块状颗粒，只靠亮/暗两级灰 + 四角金钉，缩到 16px 也不糊。
+TABLETOP_TOP_PALETTE = {
+    ".": (0, 0, 0, 0),
+    "A": (104, 104, 104, 255),
+    "B": (122, 122, 122, 255),
+    "C": (140, 140, 140, 255),
+    "D": (150, 110, 24, 255),
+    "E": (216, 174, 60, 255),
+    "F": (242, 214, 140, 255),
+}
+TABLETOP_TOP_ROWS = [
+    "BBBBBBBBBBBBBBBB",
+    "BFEAAAAAAAAAAFEA",
+    "BEDAAAAAAAAAAEDA",
+    "BAAAAAAAAAAAAAAA",
+    "BAAACCCCBBCCBAAA",
+    "BAAACCCCBBCCBAAA",
+    "BAAAAACCBBBBCAAA",
+    "BAAAAACCBBBBCAAA",
+    "BAAACCCCAAAACAAA",
+    "BAAACCCCAAAACAAA",
+    "BAABBBCCBBCCAAAA",
+    "BAABBBCCBBCCAAAA",
+    "BAACBBCCBBBBCAAA",
+    "BFEAAAAAAAAAAFEA",
+    "BEDAAAAAAAAAAEDA",
+    "AAAAAAAAAAAAAAAA",
+]
+
+
+def tabletop_top():
+    """强化台台面的顶面：打磨石板 + 2px 颗粒 + 四角金钉。"""
     img = new_image()
-    d = ImageDraw.Draw(img)
-    stone, stone_dark, stone_light = (92, 96, 104, 255), (64, 68, 76, 255), (124, 130, 140, 255)
-    metal, metal_dark = (156, 160, 168, 255), (104, 108, 116, 255)
-    rune = (96, 216, 232, 255)
-
-    d.rectangle([0, 0, 15, 15], fill=stone)
-    # 石面噪点（左右上下对称，避免看起来脏）
-    for x, y in [(2, 3), (5, 2), (11, 4), (13, 8), (3, 11), (9, 13), (6, 9), (10, 10)]:
-        d.point([(x, y)], fill=stone_dark)
-        d.point([(15 - x, y)], fill=stone_dark)
-    # 外框金属
-    d.rectangle([0, 0, 15, 15], outline=metal, width=1)
-    d.line([(1, 15), (14, 15)], fill=metal_dark)
-    d.line([(15, 1), (15, 14)], fill=metal_dark)
-    # 中央符文环
-    d.rectangle([4, 4, 11, 11], outline=metal, width=1)
-    d.line([(7, 5), (7, 10)], fill=rune)
-    d.line([(5, 8), (10, 8)], fill=rune)
-    save(img, "block/enhancement_table_top.png")
-
-    # ---------- 台面（薄石台）的顶面：打磨石板，只做轻微颗粒与倒角 ----------
-    img = Image.new("RGBA", (16, 16))
-    d = ImageDraw.Draw(img)
-    base = (172, 172, 184, 255)
-    dark = (140, 140, 152, 255)
-    darker = (112, 112, 124, 255)
-    light = (196, 196, 208, 255)
-    d.rectangle([0, 0, 15, 15], fill=base)
-    # 稀疏单像素颗粒（固定种子），只用来打破纯色，不形成块状图案
-    rng = random.Random(11)
-    for _ in range(14):
-        x, y = rng.randrange(2, 14), rng.randrange(2, 14)
-        d.point([(x, y)], fill=rng.choice([light, dark]))
-    # 倒角：上/左受光，下/右压暗
-    d.line([(0, 0), (15, 0)], fill=light)
-    d.line([(0, 0), (0, 15)], fill=light)
-    d.line([(0, 15), (15, 15)], fill=darker)
-    d.line([(15, 0), (15, 15)], fill=darker)
-    # 外圈 1px 深色描边，让方块边界清楚
-    d.rectangle([0, 0, 15, 15], outline=darker)
+    from_rows(img, TABLETOP_TOP_ROWS, TABLETOP_TOP_PALETTE)
     save(img, "block/tabletop_top.png")
-
-
-def enhancement_table_side():
-    """强化台侧面：石砖 + 中部金属带。"""
-    img = new_image()
-    d = ImageDraw.Draw(img)
-    stone, stone_dark, stone_light = (92, 96, 104, 255), (64, 68, 76, 255), (124, 130, 140, 255)
-    metal, metal_dark = (156, 160, 168, 255), (104, 108, 116, 255)
-
-    d.rectangle([0, 0, 15, 15], fill=stone)
-    # 砖缝
-    d.line([(0, 5), (15, 5)], fill=stone_dark)
-    d.line([(0, 10), (15, 10)], fill=stone_dark)
-    d.line([(7, 0), (7, 5)], fill=stone_dark)
-    d.line([(4, 5), (4, 10)], fill=stone_dark)
-    d.line([(11, 10), (11, 15)], fill=stone_dark)
-    # 顶部受光、底部压暗
-    d.line([(0, 0), (15, 0)], fill=stone_light)
-    d.line([(0, 15), (15, 15)], fill=stone_dark)
-    # 中部金属带
-    d.rectangle([0, 6, 15, 8], fill=metal)
-    d.line([(0, 8), (15, 8)], fill=metal_dark)
-    save(img, "block/enhancement_table_side.png")
-
-
-def enhancement_table_bottom():
-    """强化台底面：纯深色石面。"""
-    img = new_image()
-    d = ImageDraw.Draw(img)
-    stone, stone_dark = (78, 82, 90, 255), (54, 58, 66, 255)
-    d.rectangle([0, 0, 15, 15], fill=stone)
-    for x, y in [(3, 3), (8, 5), (12, 9), (5, 12), (10, 12)]:
-        d.point([(x, y)], fill=stone_dark)
-    d.rectangle([0, 0, 15, 15], outline=stone_dark)
-    save(img, "block/enhancement_table_bottom.png")
-
 
 def enhancement_table_gui():
     """
@@ -399,9 +410,12 @@ def preview_sheet():
         "block/tabletop_top.png",
         "item/forging_hammer.png",
         "item/affix_template.png",
-        "block/enhancement_table_top.png",
-        "block/enhancement_table_side.png",
-        "block/enhancement_table_bottom.png",
+        "item/protection_charm.png",
+        "item/masterwork_everfrost.png",
+        "item/masterwork_emberheart.png",
+        "item/masterwork_earthroot.png",
+        "item/masterwork_windstride.png",
+        "item/masterwork_mountain.png",
     ]
     scale, pad = 8, 8
     cell = 16 * scale + pad * 2
@@ -429,9 +443,7 @@ def main():
     affix_template()
     protection_charm()
     masterwork_items()
-    enhancement_table_top()
-    enhancement_table_side()
-    enhancement_table_bottom()
+    tabletop_top()
     enhancement_table_gui()
     preview_sheet()
     print("完成。")
