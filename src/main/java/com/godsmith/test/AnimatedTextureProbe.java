@@ -21,7 +21,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 @EventBusSubscriber(modid = Godsmith.MODID, value = Dist.CLIENT)
 public final class AnimatedTextureProbe {
     private static final String[] TARGETS = {
-            "starmetal_ingot", "orichalcum_ingot", "primordial_metal",
+            "starmetal_ingot", "orichalcum_ingot", "primordial_metal", "true_fire_shard",
     };
     private static boolean done;
     private static int ticks;

@@ -631,11 +631,82 @@ TRUE_FIRE_PALETTE = {".": (0, 0, 0, 0), "#": (110, 30, 16, 255), "o": (214, 78, 
                      "d": (168, 52, 24, 255)}
 
 
+TRUE_FIRE_FLAME_ROWS = [
+    "................",
+    "................",
+    ".......a........",
+    "......aba.......",
+    ".....abbba......",
+    "....abbcbba.....",
+    "....abbccba.....",
+    "...abbccdcba....",
+    "...abccdddcba...",
+    "..abbccdddcbba..",
+    "..abcccdddccba..",
+    "..abcccdddccba..",
+    ".abbcccdddccbba.",
+    ".abbcccdddccbba.",
+    ".aaabbbccbbbaaa.",
+    "..aaaaaaaaaaaa..",
+]
+
+TRUE_FIRE_FLAME_PALETTE = {
+    ".": (0, 0, 0, 0),
+    "a": (150, 32, 18, 255),      # 外焰暗红
+    "b": (230, 90, 26, 255),      # 中焰橙
+    "c": (255, 150, 40, 255),     # 内焰亮橙
+    "d": (255, 232, 170, 255),    # 焰心近白
+}
+
+
 def true_fire_shard():
-    """真火碎片：橙红水晶，中心亮到发白（天地造物级别的素材，得一眼看出「烫」）。"""
-    img = new_image()
-    from_rows(img, TRUE_FIRE_SHARD_ROWS, TRUE_FIRE_PALETTE)
-    save(img, "item/true_fire_shard.png")
+    """
+    真火碎片：一团正在燃烧的火（16 帧动画）。
+
+    做法：先画一张静止的火焰轮廓，再逐帧做三件事 ——
+    ①整体向上蹿 1 像素（模拟火苗往上舔）；
+    ②整体亮度呼吸（pulse）；
+    ③边缘像素按固定算式熄灭一部分（flicker），并补两粒上升的火星。
+    全部用确定性算式，不用随机数，保证每次重跑脚本结果一致。
+    """
+    frames = []
+    for f in range(16):
+        img = new_image()
+        from_rows(img, TRUE_FIRE_FLAME_ROWS, TRUE_FIRE_FLAME_PALETTE)
+        px = img.load()
+
+        drift = 1 if f % 8 in (0, 1, 2, 3) else 0        # 前 4 帧火苗上蹿
+        pulse = 0.86 + 0.14 * math.sin(2 * math.pi * f / 16)
+
+        shifted = {}
+        for y in range(16):
+            for x in range(16):
+                r, g, b, a = px[x, y]
+                if a == 0:
+                    continue
+                shifted[(x, y - drift)] = (r, g, b, a)
+
+        img = new_image()
+        px = img.load()
+        for (x, y), (r, g, b, a) in shifted.items():
+            if not (0 <= y < 16) or not (0 <= x < 16):
+                continue
+            # 边缘（暗红/橙）像素按算式熄一部分，制造跳动感
+            edge = r < 240
+            if edge and (x * 3 + y * 5 + f * 7) % 13 == 0:
+                continue
+            px[x, y] = (min(255, int(r * pulse)), min(255, int(g * pulse)), min(255, int(b * pulse)), 255)
+
+        # 两粒上升火星：位置由帧号决定，圆圈越往上越暗
+        for spark, offset in ((0, 0), (1, 6)):
+            sx = 4 + (f * 3 + offset) % 9
+            sy = 6 - ((f + offset) % 6)
+            if 0 <= sy < 16 and px[sx, sy][3] == 0:
+                px[sx, sy] = (255, 224, 150, 255) if spark == 0 else (255, 160, 60, 255)
+
+        frames.append(img)
+
+    save_animated(frames, "item/true_fire_shard.png", frametime=2)
 
 
 def truefire_magma_block():

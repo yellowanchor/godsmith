@@ -3,10 +3,12 @@ package com.godsmith.test;
 import com.godsmith.Godsmith;
 import com.godsmith.block.MaterialFurnaceCoreBlockEntity;
 import com.godsmith.registry.ModBlocks;
+import com.godsmith.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.network.chat.TextColor;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -74,6 +76,10 @@ public final class TruefireSelfTest {
         }
         // 关键：单独放下的核心 tier=0（未成型），serverTick 会直接 return —— 自检里手动标成一级炉
         furnace.setTier(1);
+        // 先清空两个槽：上一次跑完残留的 64 锭会把产物槽占满，导致本次「暂停但不消耗」，
+        // 表现为「产出=64、剩余原料=64」——看起来像批量熔炼坏了，其实是产物槽满。
+        furnace.setItem(MaterialFurnaceCoreBlockEntity.SLOT_INPUT, ItemStack.EMPTY);
+        furnace.setItem(MaterialFurnaceCoreBlockEntity.SLOT_OUTPUT, ItemStack.EMPTY);
         furnace.setItem(MaterialFurnaceCoreBlockEntity.SLOT_INPUT, new ItemStack(Items.RAW_IRON, 64));
 
         // 先跑 1 刻让方块实体自己按配方把 totalTicks 填好，再跑满整个周期
@@ -113,7 +119,14 @@ public final class TruefireSelfTest {
             level.getBlockState(pos).getBlock().stepOn(level, pos, level.getBlockState(pos), zombie);
             Godsmith.LOGGER.info("[真火岩浆块] 潜行={} 伤害={}（期望 10）剩余血量={} 着火刻数={}",
                     sneaking, before - zombie.getHealth(), zombie.getHealth(), zombie.getRemainingFireTicks());
+
             zombie.discard();
         }
+
+        // 名字颜色：亮橙 0xFF8C1A 的十进制是 16747546；拿到这个数说明 ColoredNameItem 生效
+        ItemStack shard = new ItemStack(ModItems.TRUE_FIRE_SHARD.get());
+        TextColor color = shard.getHoverName().getStyle().getColor();
+        Godsmith.LOGGER.info("[真火碎片] 名字={} 颜色={}（期望 FF8C1A / 16747546）",
+                shard.getHoverName().getString(), color == null ? "无" : String.format("#%06X", color.getValue()));
     }
 }
