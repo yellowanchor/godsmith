@@ -32,6 +32,7 @@ public final class HammerSwing {
 
     /** 收到服务端通知，开始播放。 */
     public static void start(int entityId) {
+        com.godsmith.Godsmith.LOGGER.info("[swing] 客户端收到播放请求 entityId={}", entityId);
         TICKS.put(entityId, LENGTH);
     }
 

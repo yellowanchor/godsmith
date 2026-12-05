@@ -11,6 +11,9 @@ authors = "DaiJincheng"
 description = '''神匠：装备锻造、强化与词条系统。
 从原版锻造台到自制强化台，让你的每一把武器都独一无二。'''
 
+[[mixins]]
+config = "godsmith.mixins.json"
+
 [[dependencies.godsmith]]
 modId = "neoforge"
 type = "required"

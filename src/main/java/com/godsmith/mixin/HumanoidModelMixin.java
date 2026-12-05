@@ -18,6 +18,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(HumanoidModel.class)
 public abstract class HumanoidModelMixin {
 
+    static {
+        com.godsmith.Godsmith.LOGGER.info("[mixin] HumanoidModelMixin 已应用");
+    }
+
     @Inject(method = "setupAnim", at = @At("TAIL"))
     private void godsmith$hammerSwing(LivingEntity entity, float limbSwing, float limbSwingAmount,
                                       float ageInTicks, float netHeadYaw, float headPitch, CallbackInfo ci) {
@@ -30,12 +34,13 @@ public abstract class HumanoidModelMixin {
         }
 
         HumanoidModel<?> self = (HumanoidModel<?>) (Object) this;
-        // progress: 负值=举锤、正值=砸下；乘以系数得到手臂的俯仰角
-        self.rightArm.xRot = progress * 1.55F;
+        // progress: 负值=举锤、正值=砸下；乘系数得到手臂俯仰角，落锤一侧夹住防止手臂甩到背后
+        float swing = Math.min(progress, 1.0F);
+        self.rightArm.xRot = swing * 1.55F;
         self.rightArm.yRot = -0.18F + progress * 0.25F;
         self.rightArm.zRot = -0.08F;
         // 上半身跟着轻微前倾，砸下去时更用力
-        self.body.xRot = Math.max(0.0F, progress) * 0.22F;
-        self.head.xRot += Math.max(0.0F, progress) * 0.12F;
+        self.body.xRot = Math.max(0.0F, swing) * 0.22F;
+        self.head.xRot += Math.max(0.0F, swing) * 0.12F;
     }
 }

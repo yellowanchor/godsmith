@@ -113,55 +113,66 @@ def protection_charm():
     return img
 
 
+# 原版风格石头：只有 4 阶灰，靠 2x2 的块状深浅做出颗粒感
+V0 = (140, 140, 140, 255)
+V1 = (122, 122, 122, 255)
+V2 = (104, 104, 104, 255)
+V3 = (86, 86, 86, 255)
+
+
+def blotch(d, x0, y0, x1, y1, tones, seed):
+    """按 2x2 的块随机铺色，模仿原版方块「块状颗粒」而不是细腻噪声。"""
+    import random
+    rng = random.Random(seed)
+    for y in range(y0, y1, 2):
+        for x in range(x0, x1, 2):
+            tone = rng.choice(tones)
+            d.rectangle([x, y, min(x + 1, x1), min(y + 1, y1)], fill=tone)
+
+
 def tabletop_top():
-    """台面：外圈打磨石 + 内凹工作区 + 四角铁钉。"""
+    """台面：原版风格的石质台面，外圈金属框 + 四角金铆钉（参照切石机顶部）。"""
     img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    d.rectangle([0, 0, 15, 15], fill=STONE_MID)
-    d.rectangle([1, 1, 14, 14], fill=STONE)
-    # 内凹工作区
-    d.rectangle([3, 3, 12, 12], fill=STONE_DK)
-    d.line([(3, 3), (12, 3)], fill=STONE_DEEP)
-    d.line([(3, 3), (3, 12)], fill=STONE_DEEP)
-    d.line([(3, 12), (12, 12)], fill=STONE_MID)
-    # 凿痕：几道 1px 亮/暗线，暗示这块是被锤过的
-    d.line([(5, 6), (9, 6)], fill=STONE)
-    d.line([(6, 7), (8, 7)], fill=STONE_DEEP)
-    d.line([(5, 9), (8, 9)], fill=STONE)
-    d.point([(10, 8)], fill=STONE_DEEP)
-    # 外圈受光/压暗
-    d.line([(0, 0), (15, 0)], fill=STONE_HI)
-    d.line([(0, 0), (0, 15)], fill=STONE_HI)
-    d.line([(0, 15), (15, 15)], fill=STONE_DEEP)
-    d.line([(15, 0), (15, 15)], fill=STONE_DEEP)
-    # 四角铁钉
-    for (x, y) in [(1, 1), (14, 1), (1, 14), (14, 14)]:
-        d.point([(x, y)], fill=STONE_HI)
+    # 外圈金属框
+    d.rectangle([0, 0, 15, 15], fill=V2)
+    d.line([(0, 0), (15, 0)], fill=V1)
+    d.line([(0, 0), (0, 15)], fill=V1)
+    d.line([(0, 15), (15, 15)], fill=V2)
+    # 台面石芯
+    d.rectangle([2, 2, 13, 13], fill=V1)
+    blotch(d, 2, 2, 14, 14, [V1, V2, V0], seed=3)
+    # 台面边缘压暗，形成凹陷感
+    d.rectangle([2, 2, 13, 13], outline=V2)
+    d.line([(3, 3), (12, 3)], fill=V2)
+    # 四角金铆钉
+    for (x, y) in [(1, 1), (13, 1), (1, 13), (13, 13)]:
+        d.rectangle([x, y, x + 1, y + 1], fill=GOLD)
+        d.point([(x, y)], fill=GOLD_HI)
+        d.point([(x + 1, y + 1)], fill=GOLD_DK)
     return img
 
 
 def tabletop_side():
-    """台面侧边：方块高 8 像素，模型只取贴图上半部分。"""
+    """台面侧边：上沿一道亮边 + 石芯 + 底部压暗，只上半 8 行会被方块用到。"""
     img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    d.rectangle([0, 0, 15, 15], fill=STONE_DK)
-    d.line([(0, 0), (15, 0)], fill=STONE_HI)
-    d.line([(0, 1), (15, 1)], fill=STONE)
-    # 石缝
-    for x in (4, 9, 13):
-        d.line([(x, 2), (x, 5)], fill=STONE_DEEP)
-    d.line([(0, 2), (15, 2)], fill=STONE_MID)
-    d.line([(0, 5), (15, 5)], fill=STONE_DEEP)
-    d.rectangle([0, 6, 15, 7], fill=STONE_DEEP)
+    d.rectangle([0, 0, 15, 15], fill=V2)
+    blotch(d, 0, 0, 16, 8, [V2, V3, V1], seed=9)
+    d.line([(0, 0), (15, 0)], fill=V0)
+    d.line([(0, 1), (15, 1)], fill=V1)
+    # 金属包边
+    d.line([(0, 6), (15, 6)], fill=V3)
+    d.rectangle([0, 7, 15, 7], fill=V3)
+    d.point([(2, 4)], fill=V0)
     return img
 
 
 def tabletop_bottom():
     img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    d.rectangle([0, 0, 15, 15], fill=STONE_DEEP)
-    for (x, y) in [(4, 4), (11, 5), (6, 11), (12, 11), (3, 8)]:
-        d.point([(x, y)], fill=STONE_DK)
+    d.rectangle([0, 0, 15, 15], fill=V2)
+    blotch(d, 0, 0, 16, 16, [V2, V1, V3], seed=17)
     return img
 
 
