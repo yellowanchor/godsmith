@@ -11,6 +11,7 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -46,8 +47,14 @@ public class EnhancementTableBlockEntity extends BlockEntity {
     /** 敲满几下才结算。 */
     public static final int HITS_REQUIRED = 5;
 
+    /** 两次锤击之间的最小间隔（刻）：1 秒。 */
+    public static final int STRIKE_COOLDOWN = 20;
+
     private final NonNullList<ItemStack> items = NonNullList.withSize(SIZE, ItemStack.EMPTY);
     private int hits;
+
+    /** 上一次锤击的游戏刻，用来把锤打速率限制在 1 秒一下。 */
+    private long lastStrikeTick = -100L;
 
     public EnhancementTableBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.ENHANCEMENT_TABLE.get(), pos, state);
@@ -59,7 +66,7 @@ public class EnhancementTableBlockEntity extends BlockEntity {
 
     public void setItem(int slot, ItemStack stack) {
         this.items.set(slot, stack);
-        this.setChanged();
+        this.sync();
     }
 
     public boolean isEmpty() {
@@ -71,19 +78,58 @@ public class EnhancementTableBlockEntity extends BlockEntity {
         return true;
     }
 
+    /**
+     * 保存并把内容推给客户端。
+     * <p>
+     * 强化台没有界面（没有菜单容器在同步），方块实体里的东西必须靠
+     * 「方块更新包 + getUpdateTag」才能出现在客户端渲染器里，
+     * 否则客户端这一侧永远是空的 —— 表现就是「放进去的装备看不见」。
+     */
+    private void sync() {
+        this.setChanged();
+        if (this.level != null && !this.level.isClientSide) {
+            this.level.sendBlockUpdated(this.worldPosition, this.getBlockState(), this.getBlockState(), 3);
+        }
+    }
+
+    /** 客户端加入世界/收到更新包时要读到的内容。 */
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        CompoundTag tag = new CompoundTag();
+        this.saveAdditional(tag, registries);
+        return tag;
+    }
+
+    /** 让服务端在内容变化时主动发一个更新包给周围客户端。 */
+    @Override
+    public ClientboundBlockEntityDataPacket getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
+    }
+
     /** 当前锤击次数（渲染层用来抖一下锤子）。 */
     public int getHits() {
         return this.hits;
     }
 
-    /** 往某一格放一个物品；格子已被占用或类型不对返回 false。 */
+    /** 往某一格放一个物品；强化石可以堆叠，其它格子一格只放一件。 */
     public boolean insert(int slot, ItemStack stack) {
-        if (stack.isEmpty() || !this.items.get(slot).isEmpty()) {
+        if (stack.isEmpty()) {
             return false;
         }
-        this.items.set(slot, stack.copyWithCount(1));
-        this.setChanged();
-        return true;
+        ItemStack current = this.items.get(slot);
+        if (current.isEmpty()) {
+            this.items.set(slot, stack.copyWithCount(1));
+            this.sync();
+            return true;
+        }
+        // 同一格只允许同种强化石继续叠上去（装备/护符只放一件）
+        if (slot == SLOT_STONE && ItemStack.isSameItemSameComponents(current, stack)
+                && current.getCount() < current.getMaxStackSize()) {
+            current.grow(1);
+            this.sync();
+            return true;
+        }
+        return false;
     }
 
     /** 取走一格（给空手右键 / 潜行右键用）。 */
@@ -93,7 +139,7 @@ public class EnhancementTableBlockEntity extends BlockEntity {
             return ItemStack.EMPTY;
         }
         this.items.set(slot, ItemStack.EMPTY);
-        this.setChanged();
+        this.sync();
         return stack;
     }
 
@@ -111,8 +157,15 @@ public class EnhancementTableBlockEntity extends BlockEntity {
             return false;
         }
 
+        // 至少隔 20 刻（1 秒）才能再敲一下，避免疯狂右键刷进度
+        long now = level.getGameTime();
+        if (now - this.lastStrikeTick < STRIKE_COOLDOWN) {
+            return false;
+        }
+        this.lastStrikeTick = now;
+
         this.hits++;
-        this.setChanged();
+        this.sync();
         level.playSound(null, this.worldPosition, SoundEvents.ANVIL_PLACE, SoundSource.BLOCKS, 0.9F, 1.0F);
         level.sendParticles(ParticleTypes.CRIT,
                 this.worldPosition.getX() + 0.5, this.worldPosition.getY() + 1.1, this.worldPosition.getZ() + 0.5,
@@ -139,7 +192,7 @@ public class EnhancementTableBlockEntity extends BlockEntity {
         if (level.getRandom().nextFloat() < chance) {
             AffixManager.setRefinement(equipment, currentLevel + 1);
             AffixManager.refreshAttributes(equipment, level.registryAccess());
-            this.setChanged();
+            this.sync();
             player.displayClientMessage(
                     Component.translatable("message.godsmith.refine_success", currentLevel + 1), true);
             // 「等级升级满五」= 原版经验升级音效
@@ -155,12 +208,12 @@ public class EnhancementTableBlockEntity extends BlockEntity {
         if (level.getRandom().nextFloat() < RefineMath.breakChance(currentLevel)) {
             if (this.items.get(SLOT_CHARM).is(ModItems.PROTECTION_CHARM.get())) {
                 this.items.get(SLOT_CHARM).shrink(1);
-                this.setChanged();
+                this.sync();
                 player.displayClientMessage(Component.translatable("message.godsmith.charm_used"), true);
                 return;
             }
             this.items.set(SLOT_EQUIPMENT, ItemStack.EMPTY);
-            this.setChanged();
+            this.sync();
             player.displayClientMessage(Component.translatable("message.godsmith.refine_broken"), true);
             level.sendParticles(ParticleTypes.LARGE_SMOKE,
                     this.worldPosition.getX() + 0.5, this.worldPosition.getY() + 1.1, this.worldPosition.getZ() + 0.5,
