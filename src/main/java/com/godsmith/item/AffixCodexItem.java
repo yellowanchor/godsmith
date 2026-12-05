@@ -99,9 +99,23 @@ public class AffixCodexItem extends Item {
         return InteractionResultHolder.consume(codex);
     }
 
-    /** 书灵的 tooltip 第二行：说明「右键打进副手装备」。 */
+    /**
+     * 书灵的 tooltip：①这条词条做什么（与装备上那行深灰解释同一套文案）；②怎么用。
+     * <p>
+     * 【为什么直接拼翻译键、不查词条注册表】
+     * 词条是数据包注册表，客户端在「注册表还没同步」的时刻（比如刚进世界的物品栏渲染）查不到，
+     * 而翻译键 {@code affix.godsmith.<id>.desc} 与 {@code .name} 在 lang 里总是存在的，
+     * 拼键永远不会因为注册表为空而显示成一串 key。数据包删掉某条词条时最多显示成键名，不会崩。
+     */
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+        // ① 词条名（按档位染色，和装备上看到的颜色一致）
+        tooltip.add(Component.translatable("affix.godsmith." + this.affixId.getPath())
+                .withStyle(style -> style.withColor(this.tintColor)));
+        // ② 这条词条能干什么（深灰，与装备 tooltip 的解释行同色 #555555）
+        tooltip.add(Component.translatable("affix.godsmith." + this.affixId.getPath() + ".desc")
+                .withStyle(style -> style.withColor(AffixManager.COLOR_DESCRIPTION)));
+        // ③ 用法提示
         tooltip.add(Component.translatable("tooltip.godsmith.codex.hint").withStyle(ChatFormatting.DARK_GRAY));
     }
 }

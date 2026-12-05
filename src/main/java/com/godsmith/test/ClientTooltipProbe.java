@@ -62,5 +62,16 @@ public final class ClientTooltipProbe {
             Godsmith.LOGGER.info("[客户端 tooltip] {} color={}", line.getString(),
                     color == null ? "默认" : String.format("#%06X", color));
         }
+
+        // 书灵自身的 tooltip：应有三行（词条名 / 说明 / 用法），说明行必须是深灰 #555555
+        ItemStack codex = new ItemStack(com.godsmith.registry.ModItems.affixCodex("lifesteal").get());
+        List<Component> codexLines = new ArrayList<>();
+        codex.getItem().appendHoverText(codex, net.minecraft.world.item.Item.TooltipContext.EMPTY,
+                codexLines, net.minecraft.world.item.TooltipFlag.NORMAL);
+        for (Component line : codexLines) {
+            Integer color = line.getStyle().getColor() == null ? null : line.getStyle().getColor().getValue();
+            Godsmith.LOGGER.info("[客户端 书灵] {} color={}", line.getString(),
+                    color == null ? "默认" : String.format("#%06X", color));
+        }
     }
 }
