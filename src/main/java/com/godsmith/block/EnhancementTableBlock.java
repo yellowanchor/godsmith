@@ -87,20 +87,22 @@ public class EnhancementTableBlock extends BaseEntityBlock {
         if (stack.is(ModItems.FORGING_HAMMER.get())) {
             if (level instanceof ServerLevel serverLevel) {
                 EnhancementTableBlockEntity.StrikeResult result = table.strike(serverLevel, player);
-                // 只要在台子上挥锤就播动画：空台 / 冷却时也要有动作反馈，否则玩家只看到原版挥手
-                net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingEntityAndSelf(
-                        player, new com.godsmith.network.HammerSwingPayload(player.getId()));
-                Component note = switch (result) {
-                    case NO_EQUIPMENT -> Component.translatable("message.godsmith.refine_need_equipment");
-                    case COOLDOWN -> Component.translatable("message.godsmith.refine_cooldown");
-                    case MAX_LEVEL -> Component.translatable("message.godsmith.refine_max_level");
-                    case SUCCESS -> null;
-                };
-                if (note != null) {
-                    player.displayClientMessage(note, true);
+                // 冷却中什么都不做：既不发动画也不发提示，否则连续点击会刷屏、动画也会被不断重启
+                if (result != EnhancementTableBlockEntity.StrikeResult.COOLDOWN) {
+                    net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingEntityAndSelf(
+                            player, new com.godsmith.network.HammerSwingPayload(player.getId()));
+                    Component note = switch (result) {
+                        case NO_EQUIPMENT -> Component.translatable("message.godsmith.refine_need_equipment");
+                        case MAX_LEVEL -> Component.translatable("message.godsmith.refine_max_level");
+                        default -> null;
+                    };
+                    if (note != null) {
+                        player.displayClientMessage(note, true);
+                    }
                 }
             }
-            return ItemInteractionResult.sidedSuccess(level.isClientSide);
+            // CONSUME 表示「这次点击已被处理」，客户端不会再去播原版挥手动画
+            return ItemInteractionResult.CONSUME;
         }
 
         // 其它物品：按类型放进对应格子
