@@ -214,6 +214,8 @@ ARMOR = [f"{m}_{slot}" for m in MATERIALS
          for slot in ("helmet", "chestplate", "leggings", "boots")]
 AFFIXABLE = ["minecraft:" + n for n in SWORDS + TOOLS + ARMOR] + [
     "minecraft:bow", "minecraft:crossbow", "minecraft:trident", "minecraft:shield", "minecraft:elytra",
+    "minecraft:mace",              # 原版重锤
+    "godsmith:forging_hammer",     # 神匠锻造锤（手写在本模组命名空间里）
 ]
 dump(DATA / "godsmith/tags/item/affixable.json", {"values": AFFIXABLE})
 

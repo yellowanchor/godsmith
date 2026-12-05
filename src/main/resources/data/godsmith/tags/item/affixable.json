@@ -58,6 +58,8 @@
     "minecraft:crossbow",
     "minecraft:trident",
     "minecraft:shield",
-    "minecraft:elytra"
+    "minecraft:elytra",
+    "minecraft:mace",
+    "godsmith:forging_hammer"
   ]
 }
