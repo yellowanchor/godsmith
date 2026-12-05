@@ -2,6 +2,7 @@ package com.godsmith.registry;
 
 import com.godsmith.Godsmith;
 import com.godsmith.block.EnhancementTableBlockEntity;
+import com.godsmith.block.ForgeAnvilBlockEntity;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -25,5 +26,11 @@ public final class ModBlockEntities {
     public static final Supplier<BlockEntityType<EnhancementTableBlockEntity>> ENHANCEMENT_TABLE =
             BLOCK_ENTITIES.register("enhancement_table", () -> BlockEntityType.Builder
                     .of(EnhancementTableBlockEntity::new, ModBlocks.ENHANCEMENT_TABLE.get())
+                    .build(null));
+
+    /** 装备锻造台（铁砧）的方块实体。 */
+    public static final Supplier<BlockEntityType<ForgeAnvilBlockEntity>> FORGE_ANVIL =
+            BLOCK_ENTITIES.register("forge_anvil", () -> BlockEntityType.Builder
+                    .of(ForgeAnvilBlockEntity::new, ModBlocks.FORGE_ANVIL.get())
                     .build(null));
 }

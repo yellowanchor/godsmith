@@ -790,6 +790,150 @@
         "custom_model_data": 20
       },
       "model": "godsmith:item/forging_hammer_s2_t6"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 21
+      },
+      "model": "godsmith:item/forging_hammer_s0_th0"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 22
+      },
+      "model": "godsmith:item/forging_hammer_s0_th1"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 23
+      },
+      "model": "godsmith:item/forging_hammer_s0_th2"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 24
+      },
+      "model": "godsmith:item/forging_hammer_s0_th3"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 25
+      },
+      "model": "godsmith:item/forging_hammer_s0_th4"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 26
+      },
+      "model": "godsmith:item/forging_hammer_s0_th5"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 27
+      },
+      "model": "godsmith:item/forging_hammer_s0_th6"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 28
+      },
+      "model": "godsmith:item/forging_hammer_s0_th7"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 29
+      },
+      "model": "godsmith:item/forging_hammer_s1_th0"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 30
+      },
+      "model": "godsmith:item/forging_hammer_s1_th1"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 31
+      },
+      "model": "godsmith:item/forging_hammer_s1_th2"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 32
+      },
+      "model": "godsmith:item/forging_hammer_s1_th3"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 33
+      },
+      "model": "godsmith:item/forging_hammer_s1_th4"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 34
+      },
+      "model": "godsmith:item/forging_hammer_s1_th5"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 35
+      },
+      "model": "godsmith:item/forging_hammer_s1_th6"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 36
+      },
+      "model": "godsmith:item/forging_hammer_s1_th7"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 37
+      },
+      "model": "godsmith:item/forging_hammer_s2_th0"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 38
+      },
+      "model": "godsmith:item/forging_hammer_s2_th1"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 39
+      },
+      "model": "godsmith:item/forging_hammer_s2_th2"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 40
+      },
+      "model": "godsmith:item/forging_hammer_s2_th3"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 41
+      },
+      "model": "godsmith:item/forging_hammer_s2_th4"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 42
+      },
+      "model": "godsmith:item/forging_hammer_s2_th5"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 43
+      },
+      "model": "godsmith:item/forging_hammer_s2_th6"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 44
+      },
+      "model": "godsmith:item/forging_hammer_s2_th7"
     }
   ]
 }

@@ -56,10 +56,15 @@ public final class RefineMath {
         return 0.2D;
     }
 
-    /** 成功率下限：再怎么差也留 5%，避免高段位彻底无解。 */
-    public static final int MIN_PERCENT = 5;
-    /** 成功率上限：95%（终极石例外，必成）。 */
-    public static final int MAX_PERCENT = 95;
+    /* 上下限改成读配置（config/godsmith-common.toml 的 enhance.successCap / successFloor）；
+       保留常量名是为了让调用方代码不用改。 */
+    public static int minPercent() {
+        return com.godsmith.config.GodsmithConfig.SUCCESS_FLOOR.get();
+    }
+
+    public static int maxPercent() {
+        return com.godsmith.config.GodsmithConfig.SUCCESS_CAP.get();
+    }
 
     /**
      * 最终成功率（0.0 ~ 1.0）。
@@ -76,7 +81,7 @@ public final class RefineMath {
             percent += (int) Math.round(tier.value() * stoneMultiplier(level));
         }
         percent += rankBonus;
-        percent = Math.max(MIN_PERCENT, Math.min(MAX_PERCENT, percent));
+        percent = Math.max(minPercent(), Math.min(maxPercent(), percent));
         return percent / 100.0F;
     }
 

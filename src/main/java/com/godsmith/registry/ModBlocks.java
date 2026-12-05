@@ -32,6 +32,19 @@ public final class ModBlocks {
                             .requiresCorrectToolForDrops()
                             .sound(SoundType.STONE));
 
+    /** 装备锻造台：单方块铁砧造型。 */
+    public static final DeferredBlock<com.godsmith.block.ForgeAnvilBlock> FORGE_ANVIL =
+            BLOCKS.registerBlock("forge_anvil", com.godsmith.block.ForgeAnvilBlock::new,
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.METAL)
+                            .strength(4.0F, 6.0F)
+                            .requiresCorrectToolForDrops()
+                            .sound(SoundType.METAL)
+                            .noOcclusion());
+
+    public static final DeferredItem<BlockItem> FORGE_ANVIL_ITEM =
+            ModItems.ITEMS.registerSimpleBlockItem("forge_anvil", FORGE_ANVIL);
+
     /** 强化台的方块物品，放进创造模式物品栏。 */
     /** 方块物品。没有这一行，强化台只能靠 /setblock 放，物品栏和合成表都拿不到它。 */
 

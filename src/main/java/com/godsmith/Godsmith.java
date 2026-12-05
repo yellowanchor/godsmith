@@ -9,6 +9,7 @@ import com.godsmith.registry.ModRecipes;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.common.Mod;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -37,6 +38,8 @@ public class Godsmith {
     /** 模组构造：每个 DeferredRegister 都要在这里 register 一次，否则整个模块的物品/方块都不会出现。 */
 
     public Godsmith(IEventBus modBus, ModContainer container) {
+        // 配置文件：config/godsmith-common.toml，玩家改完重启生效
+        container.registerConfig(ModConfig.Type.COMMON, com.godsmith.config.GodsmithConfig.SPEC);
         ModBlocks.BLOCKS.register(modBus);
         ModItems.ITEMS.register(modBus);
         com.godsmith.registry.ModAttachments.ATTACHMENT_TYPES.register(modBus);

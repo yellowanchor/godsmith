@@ -62,7 +62,15 @@ public final class GodsmithCommands {
                                 .requires(source -> source.hasPermission(0))
                                 .then(Commands.argument("style", IntegerArgumentType.integer(0, 2))
                                         .executes(context -> setHammerStyle(context.getSource(),
-                                                IntegerArgumentType.getInteger(context, "style"))))));
+                                                IntegerArgumentType.getInteger(context, "style")))))
+                        // 外观主题（A 方案预设库）：0-7 选配色，auto 回到跟随档位
+                        .then(Commands.literal("theme")
+                                .requires(source -> source.hasPermission(0))
+                                .then(Commands.literal("auto")
+                                        .executes(context -> setHammerTheme(context.getSource(), -1)))
+                                .then(Commands.argument("theme", IntegerArgumentType.integer(0, 7))
+                                        .executes(context -> setHammerTheme(context.getSource(),
+                                                IntegerArgumentType.getInteger(context, "theme"))))));
 
         // 测试模式才注册 /gs（热重载等开发期命令）；正式环境里这条命令不存在。
         if (com.godsmith.test.TestMode.isEnabled()) {
@@ -85,6 +93,32 @@ public final class GodsmithCommands {
     private static int setHammerStyle(CommandSourceStack source, int style) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         ServerPlayer player = source.getPlayerOrException();
         return applyStyleToOwnedHammer(player, style) ? Command.SINGLE_SUCCESS : 0;
+    }
+
+    /** 换外观主题：-1 = 跟随档位。 */
+    private static int setHammerTheme(CommandSourceStack source, int theme) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        int changed = 0;
+        for (net.minecraft.world.item.ItemStack stack : player.getInventory().items) {
+            if (stack.getItem() instanceof com.godsmith.item.ForgingHammerItem) {
+                com.godsmith.item.ForgingHammerItem.setTheme(stack, theme);
+                changed++;
+            }
+        }
+        if (changed == 0) {
+            player.displayClientMessage(
+                    Component.translatable("message.godsmith.no_hammer").withStyle(net.minecraft.ChatFormatting.RED), true);
+            return 0;
+        }
+        player.getInventory().setChanged();
+        player.containerMenu.broadcastChanges();
+        player.displayClientMessage(
+                Component.translatable("message.godsmith.theme_changed",
+                        Component.translatable(theme < 0
+                                ? "hammer_theme.godsmith.auto"
+                                : "hammer_theme.godsmith." + theme))
+                        .withStyle(net.minecraft.ChatFormatting.GOLD), false);
+        return Command.SINGLE_SUCCESS;
     }
 
     private static boolean applyStyleToOwnedHammer(ServerPlayer player, int style) {

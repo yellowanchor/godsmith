@@ -72,9 +72,32 @@ public class ForgingHammerItem extends SwordItem {
      * 而 custom_model_data 只是渲染层的一个数字，换档位是纯外观变化。
      */
     public static void refreshModel(ItemStack stack) {
-        int index = styleOf(stack) * 7 + tierOf(stack).ordinal();
+        // 编号规则与 tools/gen_hammer_model.py 的 overrides 一一对应：
+        //   0..20  = 造型 * 7 + 档位（跟随档位配色）
+        //   21..44 = 21 + 造型 * 8 + 主题（玩家自选配色）
+        int theme = themeOf(stack);
+        int index = theme < 0
+                ? styleOf(stack) * 7 + tierOf(stack).ordinal()
+                : 21 + styleOf(stack) * 8 + Math.min(theme, 7);
         stack.set(net.minecraft.core.component.DataComponents.CUSTOM_MODEL_DATA,
                 new net.minecraft.world.item.component.CustomModelData(index));
+    }
+
+    /* ---------------- 外观主题（A 方案：预设外观库） ---------------- */
+
+    /** 玩家自选的外观主题；-1 表示跟随档位配色。 */
+    public static int themeOf(ItemStack stack) {
+        return stack.getOrDefault(ModDataComponents.HAMMER_THEME.get(), -1);
+    }
+
+    /** 设置外观主题；传 -1 清除，回到跟随档位。 */
+    public static void setTheme(ItemStack stack, int theme) {
+        if (theme < 0) {
+            stack.remove(ModDataComponents.HAMMER_THEME.get());
+        } else {
+            stack.set(ModDataComponents.HAMMER_THEME.get(), Math.min(theme, 7));
+        }
+        refreshModel(stack);
     }
 
     /* ---------------- 灵魂绑定 ---------------- */

@@ -61,6 +61,19 @@ public final class ModDataComponents {
                             .networkSynchronized(ByteBufCodecs.STRING_UTF8)
                             .build());
 
+    /**
+     * 锻造锤外观主题（0..7 = 铁/钢/青铜/苍绿/湛蓝/紫电/神金/赤炎）。
+     * <p>
+     * 没有这个组件 = 跟随档位配色（默认）；
+     * 有 = 玩家在「外观库」里自己选的主题，优先于档位。
+     */
+    public static final Supplier<DataComponentType<Integer>> HAMMER_THEME =
+            DATA_COMPONENTS.register("hammer_theme",
+                    () -> DataComponentType.<Integer>builder()
+                            .persistent(Codec.INT)
+                            .networkSynchronized(ByteBufCodecs.VAR_INT)
+                            .build());
+
     /** 强化等级，0 表示未强化。 */
     public static final Supplier<DataComponentType<Integer>> REFINEMENT =
             DATA_COMPONENTS.registerComponentType("refinement",

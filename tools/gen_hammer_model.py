@@ -407,6 +407,20 @@ TIER_RECOLOR = {
 }
 
 
+# 外观主题：玩家可以不管档位，直接选一套配色（0=铁、1=钢、2=青铜、3=苍绿、4=湛蓝、5=紫电、6=神金、7=赤炎）
+THEME_RECOLOR = [
+    {},
+    TIER_RECOLOR[1],
+    TIER_RECOLOR[2],
+    TIER_RECOLOR[3],
+    TIER_RECOLOR[4],
+    TIER_RECOLOR[5],
+    TIER_RECOLOR[6],
+    {"iron_hi": (0xF0, 0xC8, 0xC0), "iron": (0xC0, 0x6A, 0x5A), "iron_mid": (0x9C, 0x4A, 0x3E),
+     "iron_dark": (0x74, 0x32, 0x28), "shadow": (0x54, 0x22, 0x1C), "rune": (0xFF, 0xB0, 0x70)},
+]
+
+
 def recolored_atlas(tier):
     """把基础图集按档位换色：逐像素查表，命中基础色就替换。"""
     base = build_atlas()
@@ -417,6 +431,22 @@ def recolored_atlas(tier):
     for key, new in mapping.items():
         if key in C:
             table[C[key]] = new
+    px = base.load()
+    for y in range(base.height):
+        for x in range(base.width):
+            r, g, b, a = px[x, y]
+            new = table.get((r, g, b))
+            if new is not None:
+                px[x, y] = (new[0], new[1], new[2], a)
+    return base
+
+
+def recolored_by(mapping):
+    """按给定色表重映射整张图集。"""
+    base = build_atlas()
+    table = {C[k]: v for k, v in mapping.items() if k in C}
+    if not table:
+        return base
     px = base.load()
     for y in range(base.height):
         for x in range(base.width):
@@ -441,7 +471,18 @@ def main():
             out.write_text(json.dumps(model, ensure_ascii=False, indent=2), encoding="utf-8")
             written.append(out.name)
 
-    # 物品总模型：默认样子 + 按 custom_model_data = 造型*7+档位 切换
+    # 外观主题（A 方案）：8 套配色 × 3 造型，玩家可任选，与档位脱钩
+    for theme in range(len(THEME_RECOLOR)):
+        atlas_name = f"forging_hammer_th{theme}"
+        recolored_by(THEME_RECOLOR[theme]).save(ASSETS / f"textures/item/{atlas_name}.png")
+        for shape, parts in SHAPES.items():
+            model = build_model(parts, atlas_name)
+            out = ASSETS / f"models/item/forging_hammer_s{shape}_th{theme}.json"
+            out.write_text(json.dumps(model, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    # 物品总模型：默认样子 + 按 custom_model_data 切换
+    #   0..20  = 造型*7 + 档位（跟随档位配色）
+    #   21..44 = 21 + 造型*8 + 主题（玩家自选配色）
     base_model = build_model(SHAPES[0], "forging_hammer_t0")
     overrides = []
     for shape in SHAPES:
@@ -453,12 +494,18 @@ def main():
                 "predicate": {"custom_model_data": index},
                 "model": f"godsmith:item/forging_hammer_s{shape}_t{tier}",
             })
+    for shape in SHAPES:
+        for theme in range(len(THEME_RECOLOR)):
+            overrides.append({
+                "predicate": {"custom_model_data": 21 + shape * 8 + theme},
+                "model": f"godsmith:item/forging_hammer_s{shape}_th{theme}",
+            })
     base_model["overrides"] = overrides
     (ASSETS / "models/item/forging_hammer.json").write_text(
         json.dumps(base_model, ensure_ascii=False, indent=2), encoding="utf-8")
 
     render_preview(PREVIEW / "forging_hammer_3d.png")
-    print(f"图集 7 张 / 模型 {len(written)} 个 / overrides {len(overrides)} 条")
+    print(f"档位图集 7 张 + 主题图集 {len(THEME_RECOLOR)} 张 / 模型 {len(written) + 24} 个 / overrides {len(overrides)} 条")
 
 
 if __name__ == "__main__":
