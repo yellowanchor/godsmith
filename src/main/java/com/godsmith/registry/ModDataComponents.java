@@ -11,7 +11,9 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Supplier;
 
 /**
@@ -86,6 +88,21 @@ public final class ModDataComponents {
             DATA_COMPONENTS.registerComponentType("affixes",
                     builder -> builder.persistent(ResourceLocation.CODEC.listOf())
                             .networkSynchronized(ResourceLocation.STREAM_CODEC.apply(ByteBufCodecs.list()))
+                            .cacheEncoding());
+
+    /**
+     * 词条等级：{@code 词条 id → 1~3}，只有「特殊」档词条能升。
+     * <p>
+     * 【为什么不塞进 AFFIXES 的列表里】
+     * 词条列表是「有哪些词条」，等级是「这条词条几级」，两者的生命周期不同
+     * （卸词条、重铸都只动列表）。拆成两个组件后，重铸逻辑完全不用改。
+     * 没出现的 id 默认 1 级，所以老物品不需要迁移。
+     */
+    public static final Supplier<DataComponentType<Map<ResourceLocation, Integer>>> AFFIX_LEVELS =
+            DATA_COMPONENTS.registerComponentType("affix_levels",
+                    builder -> builder.persistent(Codec.unboundedMap(ResourceLocation.CODEC, Codec.intRange(1, 3)))
+                            .networkSynchronized(ByteBufCodecs.map(HashMap::new,
+                                    ResourceLocation.STREAM_CODEC, ByteBufCodecs.VAR_INT))
                             .cacheEncoding());
 
     /**

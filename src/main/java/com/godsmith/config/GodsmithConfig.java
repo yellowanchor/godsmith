@@ -31,6 +31,9 @@ public final class GodsmithConfig {
     public static final ModConfigSpec.IntValue SMITHING_AFFIX_CHANCE;
     public static final ModConfigSpec.IntValue AFFIX_SUCCESS_CAP;
     public static final ModConfigSpec.BooleanValue AFFIX_SPECIAL_FROM_ROLL;
+    public static final ModConfigSpec.IntValue AFFIX_UPGRADE_CHANCE_1;
+    public static final ModConfigSpec.IntValue AFFIX_UPGRADE_CHANCE_2;
+    public static final ModConfigSpec.IntValue AFFIX_MAX_SPECIAL_LEVEL;
 
     /* ---------------- 锻造锤 ---------------- */
     public static final ModConfigSpec.BooleanValue HAMMER_SOULBOUND;
@@ -83,6 +86,15 @@ public final class GodsmithConfig {
                         "默认 false：特殊词条只能从 boss 掉落 / 匠心灵铸这类固定途径拿到，",
                         "否则「吸血 / 处决」会因为掷骰次数多而泛滥")
                 .define("specialFromRoll", false);
+    AFFIX_UPGRADE_CHANCE_1 = b
+            .comment("特殊词条 1 级 → 2 级的成功率（%）")
+            .defineInRange("upgradeChance1", 90, 1, 100);
+    AFFIX_UPGRADE_CHANCE_2 = b
+            .comment("特殊词条 2 级 → 3 级的成功率（%）")
+            .defineInRange("upgradeChance2", 75, 1, 100);
+    AFFIX_MAX_SPECIAL_LEVEL = b
+            .comment("特殊词条的最高等级（1~3）")
+            .defineInRange("maxSpecialLevel", 3, 1, 3);
         b.pop();
 
         b.comment("锻造锤").push("hammer");

@@ -1,6 +1,7 @@
 package com.godsmith.affix;
 
 import com.godsmith.Godsmith;
+import com.godsmith.config.GodsmithConfig;
 import com.godsmith.registry.ModDataComponents;
 import com.godsmith.smith.SmithQuality;
 import net.minecraft.ChatFormatting;
@@ -25,7 +26,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 强化等级与词条的读写、属性重算、随机掷骰。
@@ -205,7 +208,136 @@ public final class AffixManager {
         }
     }
 
-/** 追加一条词条（去重、最多 MAX_AFFIXES 条），满员或重复返回 false。 */
+// ---------------------------------------------------------------- 词条等级（特殊词条强化）
+
+    public enum UpgradeResult {
+        /** 装备上没有可强化的特殊词条 */
+        NO_TARGET,
+        /** 已经在最高级 */
+        MAXED,
+        /** 掷骰成功，等级 +1 */
+        SUCCESS,
+        /** 掷骰失败：等级不变，但言灵照样消耗 */
+        FAILED
+    }
+
+    /** 特殊词条的最高等级（config 可改，但组件 codec 只接受 1~3）。 */
+    public static final int MAX_SPECIAL_LEVEL = 3;
+
+    /** 这条词条当前等级（没记录过就是 1 级，所以老物品不需要迁移）。 */
+    public static int getAffixLevel(ItemStack stack, ResourceLocation affix) {
+        Map<ResourceLocation, Integer> levels = stack.get(ModDataComponents.AFFIX_LEVELS.get());
+        if (levels == null) {
+            return 1;
+        }
+        return levels.getOrDefault(affix, 1);
+    }
+
+    /** 写等级；等级 ≤1 就把记录删掉，避免组件里堆一堆「1 级」的空条目。 */
+    public static void setAffixLevel(ItemStack stack, ResourceLocation affix, int level) {
+        Map<ResourceLocation, Integer> levels = new HashMap<>(
+                stack.getOrDefault(ModDataComponents.AFFIX_LEVELS.get(), Map.of()));
+        if (level <= 1) {
+            levels.remove(affix);
+        } else {
+            levels.put(affix, level);
+        }
+        if (levels.isEmpty()) {
+            stack.remove(ModDataComponents.AFFIX_LEVELS.get());
+        } else {
+            stack.set(ModDataComponents.AFFIX_LEVELS.get(), Map.copyOf(levels));
+        }
+    }
+
+    /**
+     * 挑出「下一本要强化的词条」：所有特殊词条里等级最低的那条。
+     * <p>
+     * 【为什么按等级最低挑，而不是让玩家选】
+     * 强化台是「交互式、无 GUI」的方块（格子 + 右键），没有地方放一个按钮列表。
+     * 按最低等级轮转的好处是「连点几下就把所有特殊词条都推到 3 级」，
+     * 玩家不需要额外的选择界面；想先练某一条，就先把带其他特殊词条的装备取下来。
+     */
+    public static ResourceLocation nextUpgradable(ItemStack stack, HolderLookup.Provider registries) {
+        ResourceLocation best = null;
+        int bestLevel = Integer.MAX_VALUE;
+        for (ResourceLocation id : getAffixes(stack)) {
+            Affix affix = lookup(registries, id);
+            if (affix == null || affix.rarity() != AffixRarity.SPECIAL) {
+                continue;
+            }
+            int level = getAffixLevel(stack, id);
+            if (level >= MAX_SPECIAL_LEVEL) {
+                continue;
+            }
+            if (level < bestLevel) {
+                best = id;
+                bestLevel = level;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * 强化一次：掷骰决定成败。
+     * <p>
+     * 成功概率按「当前等级 → 下一级」取 config 的两个档位（默认 90% / 75%）。
+     * 失败**不掉级**，只损失言灵——失败惩罚太重就没人敢冲 3 级。
+     */
+    public static UpgradeResult upgradeSpecial(ItemStack stack, HolderLookup.Provider registries, RandomSource random) {
+        ResourceLocation target = nextUpgradable(stack, registries);
+        if (target == null) {
+            // 「没有特殊词条」与「特殊词条全满级」要分开报：
+            // 前者提示「这件装备没有可强化的词条」，后者提示「已到最高级」。
+            return hasSpecialAffix(stack, registries) ? UpgradeResult.MAXED : UpgradeResult.NO_TARGET;
+        }
+        int level = getAffixLevel(stack, target);
+        int chance = level <= 1
+                ? GodsmithConfig.AFFIX_UPGRADE_CHANCE_1.get()
+                : GodsmithConfig.AFFIX_UPGRADE_CHANCE_2.get();
+        if (random.nextInt(100) >= chance) {
+            return UpgradeResult.FAILED;
+        }
+        setAffixLevel(stack, target, level + 1);
+        refreshAttributes(stack, registries);
+        return UpgradeResult.SUCCESS;
+    }
+
+    /** 装备上是否至少有一条特殊档词条（用来区分 NO_TARGET 与 MAXED）。 */
+    private static boolean hasSpecialAffix(ItemStack stack, HolderLookup.Provider registries) {
+        for (ResourceLocation id : getAffixes(stack)) {
+            Affix affix = lookup(registries, id);
+            if (affix != null && affix.rarity() == AffixRarity.SPECIAL) {
+                return true;
+            }
+        }
+        return false;
+    }
+    /** 按 id 取词条定义，取不到返回 null（数据包被删/拼错时不要炸）。 */
+    private static Affix lookup(HolderLookup.Provider registries, ResourceLocation id) {
+        return registries.lookupOrThrow(REGISTRY_KEY)
+                .get(ResourceKey.create(REGISTRY_KEY, id))
+                .map(Holder.Reference::value)
+                .orElse(null);
+    }
+
+    /** 等级对效果的放大倍率（与 AffixCombatEvents 里的算法保持一致：1 → 1.0、2 → 1.5、3 → 2.0）。 */
+    public static String levelFactor(int level) {
+        return switch (level) {
+            case 2 -> "1.5";
+            case 3 -> "2.0";
+            default -> "1.0";
+        };
+    }
+    /** 罗马数字，用于 tooltip 上的等级（1 级不显示）。 */
+    public static String roman(int level) {
+        return switch (level) {
+            case 2 -> "II";
+            case 3 -> "III";
+            default -> "";
+        };
+    }
+
+    /** 追加一条词条（去重、最多 MAX_AFFIXES 条），满员或重复返回 false。 */
     public static void addAffix(ItemStack stack, ResourceLocation affix) {
         if (getAffixes(stack).contains(affix)) {
             return;
@@ -345,12 +477,25 @@ public final class AffixManager {
                 }
                 // 词条行只显示名字（数值已经在下面属性明细里），颜色按词条稀有度走：
                 // common 白 / rare 青 / precious 翠绿 / epic 紫 / legendary 金 / special 红
-                affixLines.add(affix.displayName().copy()
+                // 等级 >1 时在名字后缀罗马数字（吸血 II）——强化过的词条要一眼看得出来
+                int affixLevel = getAffixLevel(stack, id);
+                Component affixName = affix.displayName().copy();
+                if (affixLevel > 1) {
+                    affixName = affixName.copy().append(Component.literal(" " + roman(affixLevel)));
+                }
+                affixLines.add(affixName.copy()
                         .withStyle(style -> style.withColor(affix.rarity().color())));
                 // 名字下面跟一行深灰解释：告诉玩家「这条词条到底做什么」。
                 // 用深灰（0x555555）而不是稀有度色，是为了让文字退到背景里——
                 // 名字要醒目，解释只要读得清，两者抢视觉焦点会让 tooltip 很花。
-                affixLines.add(Component.translatable(affix.descriptionKey())
+                // 等级 >1 时补一句放大倍率：解释文案是「1 级数值」，
+                // 不补的话玩家会看到「说明写 5%、实际回 10%」，以为数值写错了。
+                Component descriptionLine = Component.translatable(affix.descriptionKey()).copy();
+                if (affixLevel > 1) {
+                    descriptionLine = descriptionLine.copy().append(Component.literal(
+                            "（" + roman(affixLevel) + " 级 · 数值 ×" + levelFactor(affixLevel) + "）"));
+                }
+                affixLines.add(descriptionLine.copy()
                         .withStyle(style -> style.withColor(COLOR_DESCRIPTION)));
             }
         }

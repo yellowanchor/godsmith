@@ -47,4 +47,21 @@ public record AffixEffect(String type, Map<String, Double> params) {
     public double param(String key, double fallback) {
         return this.params.getOrDefault(key, fallback);
     }
+
+    /** 这些键是「时长」（秒 / 刻），等级强化时不该被放大。 */
+    private static final java.util.Set<String> DURATION_KEYS =
+            java.util.Set.of("seconds", "ticks", "duration", "amplifier", "maxTargets");
+
+    /**
+     * 按词条等级放大数值型参数（3 级吸血 = 初始值的 2 倍）。
+     * <p>
+     * 只放大「比例 / 阈值 / 概率」这类无单位数值；时长与目标数保持原样，
+     * 否则升一级就变成「着火 8 秒、连锁 6 个目标」，手感会失控。
+     */
+    public AffixEffect scaled(double factor) {
+        java.util.Map<String, Double> scaledParams = new java.util.HashMap<>();
+        this.params.forEach((key, value) ->
+                scaledParams.put(key, DURATION_KEYS.contains(key) ? value : value * factor));
+        return new AffixEffect(this.type, java.util.Map.copyOf(scaledParams));
+    }
 }

@@ -5,6 +5,7 @@ import com.godsmith.item.ReinforcementStoneItem;
 import com.godsmith.registry.ModBlockEntities;
 import com.godsmith.registry.ModItems;
 import com.mojang.serialization.MapCodec;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -120,6 +121,13 @@ public class EnhancementTableBlock extends BaseEntityBlock {
             return ItemInteractionResult.CONSUME;
         }
 
+        // 言灵 + 潜行右键：强化装备上的特殊词条（任务 1：词条强化）
+        // 【为什么不占用普通右键】普通右键要留给「把材料放上桌」，
+        // 潜行是原版里表达「对这个方块做另一件事」的既有手势，玩家不用学新操作。
+        if (stack.is(ModItems.WORD_SPIRIT.get())) {
+            return useWordSpirit(stack, table, level, pos, player);
+        }
+
         // 其它物品：按类型放进对应格子
         int slot = slotFor(stack);
         if (slot < 0) {
@@ -136,6 +144,66 @@ public class EnhancementTableBlock extends BaseEntityBlock {
             }
         }
         return ItemInteractionResult.sidedSuccess(level.isClientSide);
+    }
+
+    /**
+     * 言灵强化：把台上装备的「特殊」词条升一级。
+     * <p>
+     * 规则（用户 2026-12-05 定稿）：
+     * <ul>
+     *   <li>只有特殊档（红色，吸血/暴击/斩杀…）能升，属性型词条不可升；</li>
+     *   <li>1→2 级成功率 90%、2→3 级 75%（config）；</li>
+     *   <li>失败不掉级，但**言灵照样消耗**（已投入的成本不退）。</li>
+     * </ul>
+     * 全部判定在服务端：概率与等级都是服务端权威数据。
+     */
+    private ItemInteractionResult useWordSpirit(ItemStack spirit, EnhancementTableBlockEntity table,
+                                                Level level, BlockPos pos, Player player) {
+        if (!(level instanceof ServerLevel serverLevel)) {
+            return ItemInteractionResult.CONSUME;
+        }
+        // 没潜行：告诉玩家「要潜行」而不是静默失败（静默会让玩家以为物品坏了）
+        if (!player.isShiftKeyDown()) {
+            player.displayClientMessage(Component.translatable("message.godsmith.affix_upgrade_hint")
+                    .withStyle(ChatFormatting.GRAY), true);
+            return ItemInteractionResult.CONSUME;
+        }
+
+        ItemStack equipment = table.getItem(EnhancementTableBlockEntity.SLOT_EQUIPMENT);
+        if (equipment.isEmpty()) {
+            player.displayClientMessage(Component.translatable("message.godsmith.affix_upgrade_no_equipment")
+                    .withStyle(ChatFormatting.RED), true);
+            return ItemInteractionResult.CONSUME;
+        }
+
+        AffixManager.UpgradeResult result = AffixManager.upgradeSpecial(
+                equipment, serverLevel.registryAccess(), serverLevel.random);
+
+        Component message = switch (result) {
+            case SUCCESS -> Component.translatable("message.godsmith.affix_upgrade_success")
+                    .withStyle(ChatFormatting.GREEN);
+            case FAILED -> Component.translatable("message.godsmith.affix_upgrade_failed")
+                    .withStyle(ChatFormatting.RED);
+            case MAXED -> Component.translatable("message.godsmith.affix_upgrade_maxed")
+                    .withStyle(ChatFormatting.YELLOW);
+            case NO_TARGET -> Component.translatable("message.godsmith.affix_upgrade_no_target")
+                    .withStyle(ChatFormatting.YELLOW);
+        };
+        player.displayClientMessage(message, true);
+
+        // 只有真的掷过骰（成功/失败）才消耗言灵
+        if ((result == AffixManager.UpgradeResult.SUCCESS || result == AffixManager.UpgradeResult.FAILED)
+                && !player.getAbilities().instabuild) {
+            spirit.shrink(1);
+        }
+        if (result == AffixManager.UpgradeResult.SUCCESS) {
+            serverLevel.playSound(null, pos, SoundEvents.PLAYER_LEVELUP, SoundSource.BLOCKS, 0.5F, 1.6F);
+            // 装备属性变了，通知台上格子的方块实体与客户端同步
+            table.setChanged();
+        } else if (result == AffixManager.UpgradeResult.FAILED) {
+            serverLevel.playSound(null, pos, SoundEvents.ANVIL_PLACE, SoundSource.BLOCKS, 0.4F, 0.8F);
+        }
+        return ItemInteractionResult.CONSUME;
     }
 
     /** 空手右键：取回装备；潜行则全部取回。 */

@@ -250,5 +250,11 @@
   "message.godsmith.codex.not_affixable": "This item cannot carry affixes",
   "message.godsmith.codex.duplicate": "This equipment already has that affix",
   "message.godsmith.codex.full": "Affix slots are full (max 3)",
+  "message.godsmith.affix_upgrade_hint": "Sneak + right-click to upgrade the special affix with a Word Spirit",
+  "message.godsmith.affix_upgrade_no_equipment": "No equipment on the table",
+  "message.godsmith.affix_upgrade_success": "Affix upgraded!",
+  "message.godsmith.affix_upgrade_failed": "Upgrade failed, level unchanged (Word Spirit consumed)",
+  "message.godsmith.affix_upgrade_maxed": "Special affix already at max level (III)",
+  "message.godsmith.affix_upgrade_no_target": "No upgradable special affix on this item",
   "message.godsmith.codex.applied": "The codex speaks, granting {}"
 }

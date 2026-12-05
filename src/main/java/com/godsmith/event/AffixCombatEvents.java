@@ -220,8 +220,17 @@ public final class AffixCombatEvents {
             Affix affix = lookup.get(ResourceKey.create(AffixManager.REGISTRY_KEY, id))
                     .map(Holder.Reference::value)
                     .orElse(null);
-            if (affix != null && !affix.effects().isEmpty()) {
-                out.addAll(affix.effects());
+            if (affix == null || affix.effects().isEmpty()) {
+                continue;
+            }
+            // 词条等级：1 级 ×1.0、2 级 ×1.5、3 级 ×2.0。
+            // 只放大「数值型」参数（ratio / threshold / chance 之类），
+            // 时长类参数（秒、刻）不放大 —— 3 级吸血应该是「回得更多」，
+            // 而不是「着火 12 秒」，否则等级一高就把战场点燃成一片火海。
+            int level = AffixManager.getAffixLevel(stack, id);
+            double scale = 1.0D + 0.5D * (level - 1);
+            for (AffixEffect effect : affix.effects()) {
+                out.add(scale > 1.0D ? effect.scaled(scale) : effect);
             }
         }
     }
