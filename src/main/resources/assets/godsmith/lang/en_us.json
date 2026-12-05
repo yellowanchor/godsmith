@@ -117,6 +117,7 @@
   "material.godsmith.superior": "High-grade",
   "material.godsmith.exquisite": "Exquisite",
   "material.godsmith.epic": "Epic",
+  "material.godsmith.legendary": "Legendary",
   "material.godsmith.world": "World-forged",
   "message.godsmith.rank_up": "Blacksmith rank up: %s",
   "itemGroup.godsmith.equipment": "Godsmith · Equipment",

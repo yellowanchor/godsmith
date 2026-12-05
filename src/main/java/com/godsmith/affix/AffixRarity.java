@@ -7,19 +7,25 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.util.StringRepresentable;
 
 /**
- * 词条稀有度。
+ * 词条稀有度（六档，2026-12-05 定稿）。
+ * <p>
+ * 顺序 = 档位高低，**只能往后追加**：{@link #STREAM_CODEC} 用 {@code ordinal()} 走网络与存档，
+ * 在中间插值会让老存档里的词条档位整体错乱。
  * <p>
  * weight 决定随机掷骰时的权重：数值越大越常见。想调平衡直接改这里的常量。
  */
 public enum AffixRarity implements StringRepresentable {
     COMMON("common", 0xFFFFFF, 100),
     RARE("rare", 0x55FFFF, 35),
-    EPIC("epic", 0xCC66FF, 10);
+    EPIC("epic", 0xCC66FF, 6),
+    PRECIOUS("precious", 0x00E0A0, 15),
+    LEGENDARY("legendary", 0xFFAA00, 2),
+    SPECIAL("special", 0xFF5555, 1);
 
     /*
-     * 【类说明】词条稀有度。
-     * 三个枚举值自带上限权重（COMMON 100 / RARE 35 / EPIC 10），
-     * 掷词条时按权重加权抽取，改数值就能调平衡，不用改代码逻辑。
+     * 【类说明】词条稀有度六档。
+     * COMMON 100 / RARE 35 / PRECIOUS 15 / EPIC 6 / LEGENDARY_ 2 / SPECIAL 1（SPECIAL 不进常规掷骰池）。
+     * 注意 EPIC 权重从 10 下调到 6（六档后史诗不该比珍稀更常见），JSON 里的 id 仍是 "epic"。
      */
 
     public static final Codec<AffixRarity> CODEC = StringRepresentable.fromEnum(AffixRarity::values);
