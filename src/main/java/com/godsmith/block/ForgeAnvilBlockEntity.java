@@ -30,8 +30,15 @@ import net.minecraft.world.phys.Vec3;
  * 提前把容器与锤打入口搭好，后面填配方时不用再改方块层。
  */
 public class ForgeAnvilBlockEntity extends BlockEntity implements Container {
-    /** 砧面最多摆 3 样：主料 + 辅料 + 模具（顺序与后续配方参数一致）。 */
-    public static final int SIZE = 3;
+    /**
+     * 砧面 4 格：0 = 主料，1 = 添加剂 A，2 = 添加剂 B，3 = 模具（匠心之作才用）。
+     * 顺序就是结算顺序，见 docs/内容清单.md §二·C。
+     */
+    public static final int SIZE = 4;
+    public static final int SLOT_MAIN = 0;
+    public static final int SLOT_ADDITIVE_A = 1;
+    public static final int SLOT_ADDITIVE_B = 2;
+    public static final int SLOT_MOLD = 3;
     /** 需要敲几下才结算（与强化台一致，形成统一的节奏感）。 */
     public static final int HITS_REQUIRED = 5;
 
@@ -114,10 +121,64 @@ public class ForgeAnvilBlockEntity extends BlockEntity implements Container {
         if (this.hits >= HITS_REQUIRED) {
             this.hits = 0;
             level.playSound(null, this.worldPosition, SoundEvents.ANVIL_LAND, SoundSource.BLOCKS, 0.7F, 1.0F);
-            player.displayClientMessage(Component.translatable("message.godsmith.anvil_not_ready"), false);
+            this.resolve(player);
         }
         this.sync();
         return InteractionResult.SUCCESS;
+    }
+
+    /**
+     * 敲满 5 下的结算：掷品质 → 写组件 → 掷词条 → 刷新属性 → 消耗材料。
+     * <p>
+     * 随机必须在这里（服务端）一次掷完：客户端没有权威，自己再算一次必然与服务器不一致，
+     * 表现就是「看着成功、拿起来是另一档」。
+     */
+    private void resolve(Player player) {
+        Level level = this.level;
+        if (level == null || level.isClientSide()) {
+            return;
+        }
+        ItemStack main = this.items.get(SLOT_MAIN);
+        if (main.isEmpty()) {
+            return;
+        }
+        // 成品是主料的副本：原主料留在槽里当「模板」，结算成功才替换掉，
+        // 这样玩家能看见自己放的是什么，也能在失败时原样拿回。
+        ItemStack result = main.copy();
+        var additives = com.godsmith.smith.ForgeAnvilService.collectAdditives(
+                this.items.get(SLOT_ADDITIVE_A), this.items.get(SLOT_ADDITIVE_B));
+        var outcome = com.godsmith.smith.ForgeAnvilService.forge(result, additives,
+                level.getRandom(), level.registryAccess());
+
+        if (!outcome.success()) {
+            player.displayClientMessage(Component.translatable("message.godsmith.anvil_failed",
+                    outcome.floorText(), outcome.chance()), false);
+            // 失败默认只损失添加剂（config forge.consumeOnFail = true 时连主料一起没），
+            // 主料消失是最劝退的惩罚，默认不给。
+            this.consumeAdditives(com.godsmith.config.GodsmithConfig.FORGE_CONSUME_ON_FAIL.get());
+            this.sync();
+            return;
+        }
+
+        this.items.set(SLOT_MAIN, result);
+        this.consumeAdditives(true);
+        this.sync();
+        player.displayClientMessage(Component.translatable("message.godsmith.anvil_forged",
+                result.getHoverName(), outcome.quality().cnName(), outcome.floorText()), false);
+        if (level instanceof ServerLevel serverLevel) {
+            serverLevel.sendParticles(net.minecraft.core.particles.ParticleTypes.ENCHANT,
+                    this.worldPosition.getX() + 0.5, this.worldPosition.getY() + 1.0, this.worldPosition.getZ() + 0.5,
+                    18, 0.3, 0.4, 0.3, 0.5);
+        }
+    }
+
+    /** 清掉两格添加剂；模具（第 4 格）永远不消耗——它是「一次性图纸」的替代品。 */
+    private void consumeAdditives(boolean alsoMain) {
+        this.items.set(SLOT_ADDITIVE_A, ItemStack.EMPTY);
+        this.items.set(SLOT_ADDITIVE_B, ItemStack.EMPTY);
+        if (alsoMain) {
+            this.items.set(SLOT_MAIN, ItemStack.EMPTY);
+        }
     }
 
     public void dropContents() {

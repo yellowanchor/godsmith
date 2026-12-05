@@ -43,6 +43,15 @@ public final class GodsmithConfig {
     public static final ModConfigSpec.BooleanValue SET_BONUS_CREATIVE_FLIGHT;
     public static final ModConfigSpec.IntValue SET_BONUS_REGEN_TICKS;
 
+    /* 装备锻造台（铁砧） */
+    public static final ModConfigSpec.IntValue FORGE_ANVIL_CHANCE;
+    public static final ModConfigSpec.IntValue FORGE_FLOOR_UP_1;
+    public static final ModConfigSpec.IntValue FORGE_FLOOR_UP_2;
+    public static final ModConfigSpec.IntValue FORGE_DOUBLE_MATCH_BONUS;
+    public static final ModConfigSpec.IntValue FORGE_MISMATCH_PENALTY;
+    public static final ModConfigSpec.IntValue FORGE_MAX_ADDITIVES;
+    public static final ModConfigSpec.BooleanValue FORGE_CONSUME_ON_FAIL;
+
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
 
@@ -114,6 +123,30 @@ public final class GodsmithConfig {
         SET_BONUS_REGEN_TICKS = b
                 .comment("第一档「匠心·躯」生命恢复 I 的回血间隔（tick），50 = 每 2.5 秒回 1 点")
                 .defineInRange("regenTicks", 50, 10, 400);
+        b.pop();
+
+        b.comment("装备锻造台（铁砧）：敲 5 下结算品质（docs/内容清单.md §二·C）").push("forge");
+        FORGE_ANVIL_CHANCE = b
+                .comment("基础成功率（%），2 份匹配添加剂再 + doubleMatchBonus，错配 − mismatchPenalty")
+                .defineInRange("anvilChance", 90, 5, 100);
+        FORGE_FLOOR_UP_1 = b
+                .comment("保底之上浮 1 档的概率（%）")
+                .defineInRange("floorUpChance", 25, 0, 100);
+        FORGE_FLOOR_UP_2 = b
+                .comment("保底之上浮 2 档的概率（%），与 floorUpChance 是互斥区间：0~5 → +2，5~30 → +1")
+                .defineInRange("floorUp2Chance", 5, 0, 100);
+        FORGE_DOUBLE_MATCH_BONUS = b
+                .comment("添加剂与主料共享 2 个以上特性家族时的额外成功率（%）")
+                .defineInRange("doubleMatchBonus", 5, 0, 50);
+        FORGE_MISMATCH_PENALTY = b
+                .comment("添加剂与主料一个特性家族都不共享时扣的成功率（%），且不加保底")
+                .defineInRange("mismatchPenalty", 10, 0, 100);
+        FORGE_MAX_ADDITIVES = b
+                .comment("最多算几份添加剂（铁砧上那两格之外多放的不算）")
+                .defineInRange("maxAdditives", 2, 0, 2);
+        FORGE_CONSUME_ON_FAIL = b
+                .comment("锻造失败时是否连主料一起消失（false = 只损失添加剂，主料留下）")
+                .define("consumeOnFail", false);
         b.pop();
 
         SPEC = b.build();

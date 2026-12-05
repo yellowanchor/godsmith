@@ -12,6 +12,7 @@ import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
 import java.util.HashMap;
+import com.godsmith.smith.SmithQuality;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
@@ -144,6 +145,12 @@ public final class ModDataComponents {
      * <p>
      * 没有这个标记的话，抽到 0 条词条的物品下次扫描还会再试，等于每 tick 重掷，词条会越滚越多。
      */
+    /** 通用装备的品质（劣质~传说）。没有这个组件的物品＝没锻造过，按材料猜。 */
+    public static final Supplier<DataComponentType<SmithQuality>> QUALITY =
+            DATA_COMPONENTS.registerComponentType("quality",
+                    builder -> builder
+                            .persistent(SmithQuality.CODEC)
+                            .networkSynchronized(SmithQuality.STREAM_CODEC));
     public static final Supplier<DataComponentType<Boolean>> AFFIX_SCANNED =
             DATA_COMPONENTS.registerComponentType("affix_scanned",
                     builder -> builder.persistent(Codec.BOOL)

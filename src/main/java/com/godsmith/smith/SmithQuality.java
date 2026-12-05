@@ -25,6 +25,23 @@ public enum SmithQuality {
     LEGENDARY("legendary", "传说", 1_000, ChatFormatting.GOLD),
     MASTERWORK("masterwork", "匠心之作", 5_000, ChatFormatting.RED);
 
+    /** 存盘用（写 id 字符串而不是 ordinal，重排枚举也不会让老存档错位）。 */
+    public static final com.mojang.serialization.Codec<SmithQuality> CODEC =
+            com.mojang.serialization.Codec.STRING.xmap(
+                    s -> {
+                        for (SmithQuality q : values()) {
+                            if (q.id.equals(s)) {
+                                return q;
+                            }
+                        }
+                        return COMMON;
+                    },
+                    SmithQuality::id);
+    /** 网络同步用（VAR_INT 走 ordinal；枚举只会往后追加，不会再重排）。 */
+    public static final net.minecraft.network.codec.StreamCodec<io.netty.buffer.ByteBuf, SmithQuality> STREAM_CODEC =
+            net.minecraft.network.codec.ByteBufCodecs.VAR_INT.map(
+                    i -> values()[Math.floorMod(i, values().length)],
+                    SmithQuality::ordinal);
     private final String id;
     private final String cnName;
     private final int exp;
@@ -37,6 +54,9 @@ public enum SmithQuality {
         this.color = color;
     }
 
+    public String id() {
+        return this.id;
+    }
     public String cnName() {
         return this.cnName;
     }
