@@ -161,6 +161,12 @@ public class EnhancementMenu extends AbstractContainerMenu {
             }
         };
         this.addDataSlots(this.data);
+
+        // 服务端：打开界面就把上一次的强化结果清掉，避免客户端重开时重播旧提示
+        EnhancementTableBlockEntity table = this.be();
+        if (table != null && !player.level().isClientSide) {
+            table.clearStatus();
+        }
     }
 
     /** 只有真正的方块实体才有强化状态；测试容器返回 null。 */

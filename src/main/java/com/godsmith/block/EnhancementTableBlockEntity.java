@@ -129,6 +129,21 @@ public class EnhancementTableBlockEntity extends BlockEntity implements Containe
         this.items.set(SLOT_RESULT, result);
     }
 
+    /**
+     * 玩家打开界面时调用：把「上一次强化结果」清掉。
+     * <p>
+     * 不清的话，重开界面时客户端会把那条旧状态当成新结果再播一遍提示。
+     * 只重置状态，不动进度/成品/强化中标记。
+     */
+    public void clearStatus() {
+        if (this.status == STATUS_NONE && this.statusLevel == 0) {
+            return;
+        }
+        this.status = STATUS_NONE;
+        this.statusLevel = 0;
+        this.setChanged();
+    }
+
     /** 点「开始强化」：清空上一次的结果并开始读条。 */
     public boolean startRefining() {
         if (this.refining || !this.canUpgrade() || !this.items.get(SLOT_RESULT).isEmpty()) {
