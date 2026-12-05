@@ -5,7 +5,13 @@ import com.godsmith.registry.ModBlockEntities;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import com.mojang.math.Axis;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.InteractionHand;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.RenderHandEvent;
+import net.neoforged.neoforge.client.event.RenderPlayerEvent;
 
 /** 客户端专用注册：方块实体渲染器。 */
 @EventBusSubscriber(modid = Godsmith.MODID, value = Dist.CLIENT)
@@ -19,6 +25,59 @@ public final class ClientSetup {
      * 只把「方块实体 → 渲染器」接上，让放进去的装备、强化石和护符能悬浮显示出来。
      * 注意 value = Dist.CLIENT：这个类在专用服务端根本不会被加载。
      */
+
+    /**
+     * 第三人称锤打：在「即将渲染玩家模型」时改写右臂角度。
+     * <p>
+     * 比 Mixin 注入 {@code HumanoidModel#setupAnim} 更可靠：渲染器在 setupAnim 之后还会按装备/姿势
+     * 再调一次手臂，事件发生在这些之后，改完立刻渲染，不会被覆盖。
+     */
+    @SubscribeEvent
+    public static void onRenderPlayer(RenderPlayerEvent.Pre event) {
+        if (!(event.getEntity() instanceof net.minecraft.world.entity.player.Player player)) {
+            return;
+        }
+        float progress = HammerSwing.strikeProgress(player);
+        if (progress < -0.5F) {
+            return;
+        }
+        var model = event.getRenderer().getModel();
+        float swing = Math.min(progress, 1.0F);
+        model.rightArm.xRot = swing * 1.55F;
+        model.rightArm.yRot = -0.18F + swing * 0.25F;
+        model.rightArm.zRot = -0.08F;
+        model.body.xRot = Math.max(0.0F, swing) * 0.22F;
+        model.head.xRot += Math.max(0.0F, swing) * 0.12F;
+    }
+
+    /** 每个客户端刻推进一次锤打动画状态机。 */
+    @SubscribeEvent
+    public static void onClientTick(ClientTickEvent.Post event) {
+        HammerSwing.tick();
+    }
+
+    /**
+     * 第一人称锤打：在 RenderHandEvent 里改手中物品的姿势。
+     * 负进度=举锤（手往上抬）、正进度=砸下（手往下压），和第三人称的手臂角度用同一条曲线。
+     */
+    @SubscribeEvent
+    public static void onRenderHand(RenderHandEvent event) {
+        if (event.getHand() != InteractionHand.MAIN_HAND) {
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null) {
+            return;
+        }
+        float progress = HammerSwing.strikeProgress(mc.player);
+        if (progress < -0.5F) {
+            return; // 当前没有在锤打
+        }
+        var pose = event.getPoseStack();
+        pose.translate(0.0F, progress * 0.18F, progress * 0.10F);
+        pose.mulPose(Axis.XP.rotation(progress * 1.25F));
+        pose.mulPose(Axis.ZP.rotation(-progress * 0.18F));
+    }
 
     @SubscribeEvent
     public static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
