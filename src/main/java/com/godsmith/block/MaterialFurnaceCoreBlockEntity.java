@@ -47,6 +47,8 @@ public class MaterialFurnaceCoreBlockEntity extends BlockEntity implements Conta
     public static final int SLOT_INPUT = 0;
     public static final int SLOT_OUTPUT = 1;
     public static final int SLOT_COUNT = 2;
+    /** 一炉最多处理多少原料：一组。 */
+    public static final int MAX_BATCH = 64;
 
     /** 数据槽下标（菜单用 ContainerData 同步）。 */
     public static final int DATA_PROGRESS = 0;
@@ -153,9 +155,12 @@ public class MaterialFurnaceCoreBlockEntity extends BlockEntity implements Conta
         }
         this.totalTicks = Math.max(1, recipe.ticks());
 
+        // 一次炼一整组：投进去多少（最多 64）这一炉就处理多少，
+        // 周期仍按配方 ticks 算 —— 材料熔炉的定位是「后期量产」，逐件 200 刻没人受得了
+        int batch = Math.min(input.getCount(), MAX_BATCH);
         ItemStack output = this.items.get(SLOT_OUTPUT);
-        if (!canAccept(output, recipe.result())) {
-            return; // 满了就停下来，进度不清零
+        if (!canAcceptBatch(output, recipe.result(), batch)) {
+            return; // 产物装不下就停下来，进度不清零
         }
 
         this.progress++;
@@ -163,11 +168,13 @@ public class MaterialFurnaceCoreBlockEntity extends BlockEntity implements Conta
             return;
         }
         this.progress = 0;
-        input.shrink(1);
+        input.shrink(batch);
+        ItemStack made = recipe.result().copy();
+        made.setCount(made.getCount() * batch);
         if (output.isEmpty()) {
-            this.items.set(SLOT_OUTPUT, recipe.result().copy());
+            this.items.set(SLOT_OUTPUT, made);
         } else {
-            output.grow(recipe.result().getCount());
+            output.grow(made.getCount());
         }
         this.setChanged();
         if (level instanceof ServerLevel serverLevel) {
@@ -185,6 +192,18 @@ public class MaterialFurnaceCoreBlockEntity extends BlockEntity implements Conta
         }
         return this.level.getRecipeManager().getRecipeFor(
                 com.godsmith.registry.ModRecipeTypes.MATERIAL_FURNACE.get(), new SingleRecipeInput(stack), this.level);
+    }
+
+    /** 批量产出时产物槽放不放得下（一次炼一组）。 */
+    private static boolean canAcceptBatch(ItemStack current, ItemStack result, int batch) {
+        int amount = result.getCount() * batch;
+        if (current.isEmpty()) {
+            return result.getMaxStackSize() >= 1 && amount <= result.getMaxStackSize();
+        }
+        if (!ItemStack.isSameItemSameComponents(current, result)) {
+            return false;
+        }
+        return current.getCount() + amount <= current.getMaxStackSize();
     }
 
     private static boolean canAccept(ItemStack current, ItemStack result) {

@@ -608,6 +608,51 @@ def material_furnace_core_side():
     img = vanilla_texture("block/blast_furnace_side.png")
     save(img, "block/material_furnace_core_side.png")
 
+TRUE_FIRE_SHARD_ROWS = [
+    "................",
+    ".......##.......",
+    "......#ww#......",
+    ".....#wwww#.....",
+    ".....#wWWw#.....",
+    "....#wwWWww#....",
+    "....#wwWWww#....",
+    "...#wwwWWwww#...",
+    "...#wwwWWwww#...",
+    "....#wwWWww#....",
+    ".....#wwww#.....",
+    ".....#dwwd#.....",
+    "......#dd#......",
+    ".......##.......",
+    "................",
+    "................",
+]
+TRUE_FIRE_PALETTE = {".": (0, 0, 0, 0), "#": (110, 30, 16, 255), "o": (214, 78, 30, 255),
+                     "w": (238, 120, 44, 255), "W": (255, 220, 150, 255),
+                     "d": (168, 52, 24, 255)}
+
+
+def true_fire_shard():
+    """真火碎片：橙红水晶，中心亮到发白（天地造物级别的素材，得一眼看出「烫」）。"""
+    img = new_image()
+    from_rows(img, TRUE_FIRE_SHARD_ROWS, TRUE_FIRE_PALETTE)
+    save(img, "item/true_fire_shard.png")
+
+
+def truefire_magma_block():
+    """真火岩浆块：原版岩浆块换色 —— 底色压深成暗红，缝隙烧成亮橙。"""
+    img = vanilla_texture("block/magma.png")
+    px = img.load()
+    for y in range(16):
+        for x in range(16):
+            r, g, b, a = px[x, y]
+            heat = max(r, g, b) / 255.0        # 原图越亮 = 缝隙越热
+            if heat > 0.55:
+                px[x, y] = (255, int(150 + 80 * heat), int(60 + 60 * heat), a)
+            else:
+                px[x, y] = (int(70 + 40 * heat), int(26 + 18 * heat), int(20 + 12 * heat), a)
+    save(img, "block/truefire_magma_block.png")
+
+
 def material_furnace_gui():
     """
     材料熔炉界面底图（原料槽 / 产物槽 / 进度箭头）。
@@ -650,6 +695,20 @@ def material_furnace_gui():
 
     arrow(0, slot_fill, slot_fill)                    # 底图：未接燃料源的空箭头
     arrow(129, (240, 150, 40, 255), (255, 202, 96, 255))   # 燃料源已接入：岩浆色箭头
+
+    # 箭头遮罩：箭头内部全透明、外部填面板底色 —— 界面上先在箭头矩形里铺原版熔岩动画，
+    # 再把这张遮罩盖上去，就能得到「箭头形状里的动态熔岩」（存于底图 (79,190)）
+    mask = Image.new("RGBA", (24, 16), bg)
+    hole = Image.new("L", (24, 16), 0)
+    hd = ImageDraw.Draw(hole)
+    hd.rectangle([0, 5, 13, 10], fill=255)
+    for i in range(7):
+        hd.line([(14 + i, 2 + i), (14 + i, 13 - i)], fill=255)
+    for y in range(16):
+        for x in range(24):
+            if hole.getpixel((x, y)) > 0:
+                mask.putpixel((x, y), (0, 0, 0, 0))
+    img.paste(mask, (79, 190))
 
     # 进度条：槽（深灰）与填充（岩浆橙），画在 (79,182) / (79,186)
     d.rectangle([79, 182, 102, 184], fill=slot_shadow)
@@ -993,6 +1052,8 @@ def main():
     slag()
     tabletop_top()
     enhancement_table_gui()
+    true_fire_shard()
+    truefire_magma_block()
     material_furnace_core_front()
     material_furnace_core_side()
     material_furnace_core_back()

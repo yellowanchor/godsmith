@@ -64,6 +64,22 @@ public final class ModBlocks {
                             .sound(SoundType.STONE)
                             .lightLevel(state -> state.getValue(com.godsmith.block.MaterialFurnaceCoreBlock.TIER) > 0 ? 8 : 0));
 
+    /**
+     * 真火岩浆块：真火碎片 + 岩浆块的产物。继承岩浆块特性，但潜行也会被烫（每次 10 点）。
+     */
+    public static final DeferredBlock<com.godsmith.block.TruefireMagmaBlock> TRUEFIRE_MAGMA_BLOCK =
+            BLOCKS.registerBlock("truefire_magma_block", com.godsmith.block.TruefireMagmaBlock::new,
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.COLOR_ORANGE)
+                            // 亮度 15：真火地砖在黑暗中自己发亮，是四级炉/竞技场的照明来源
+                            .lightLevel(state -> 15)
+                            .strength(2.0F, 6.0F)
+                            .requiresCorrectToolForDrops()
+                            .randomTicks());
+
+    public static final DeferredItem<BlockItem> TRUEFIRE_MAGMA_BLOCK_ITEM =
+            ModItems.ITEMS.registerSimpleBlockItem("truefire_magma_block", TRUEFIRE_MAGMA_BLOCK);
+
     public static final DeferredItem<BlockItem> MATERIAL_FURNACE_CORE_ITEM =
             ModItems.ITEMS.registerSimpleBlockItem("material_furnace_core", MATERIAL_FURNACE_CORE);
 }

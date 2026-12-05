@@ -1,0 +1,119 @@
+package com.godsmith.test;
+
+import com.godsmith.Godsmith;
+import com.godsmith.block.MaterialFurnaceCoreBlockEntity;
+import com.godsmith.registry.ModBlocks;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+
+/**
+ * 模块：开发自检 —— 一次熔炼一组 + 真火岩浆块伤害。
+ * <p>
+ * 这两个特性都属于「看着对、实际没生效」的类型，必须用真实方块实体与真实实体跑一遍：
+ * <ol>
+ *   <li>批量熔炼：投 64 个粗铁，一个周期后产物槽应当是 <b>64 个铁锭</b>（不是 1 个）；</li>
+ *   <li>真火岩浆块：僵尸站在上面每次受 <b>10 点</b>伤害，并且<b>潜行不能免疫</b>
+ *       （原版岩浆块潜行是 0 伤害，这里是 10）。</li>
+ * </ol>
+ * 只在 {@link TestMode} 打开自检时执行（默认关闭，用 {@code /gs selftest on} 打开）。
+ */
+@EventBusSubscriber(modid = Godsmith.MODID)
+public final class TruefireSelfTest {
+
+    /** 批量熔炼自检的世界刻。 */
+    private static final long TICK_BATCH = 260L;
+    /** 真火岩浆块自检的世界刻。 */
+    private static final long TICK_MAGMA = 340L;
+
+    private static boolean batchDone;
+    private static boolean magmaDone;
+
+    private TruefireSelfTest() {
+    }
+
+    @SubscribeEvent
+    public static void onTick(ServerTickEvent.Post event) {
+        if (!TestMode.isAutoSelfTest() || (batchDone && magmaDone)) {
+            return;
+        }
+        ServerLevel level = event.getServer().overworld();
+        long now = level.getGameTime();
+        if (now < TICK_BATCH) {
+            return;
+        }
+        ServerPlayer player = level.getServer().getPlayerList().getPlayers().stream().findFirst().orElse(null);
+        if (player == null) {
+            return;
+        }
+
+        if (!batchDone && now >= TICK_BATCH) {
+            batchDone = true;
+            testBatch(level, player);
+        }
+        if (!magmaDone && now >= TICK_MAGMA) {
+            magmaDone = true;
+            testMagma(level, player);
+        }
+    }
+
+    /** 一次炼一组的验证：直接驱动方块实体跑一个完整周期，避免自检还去搭一座炉子。 */
+    private static void testBatch(ServerLevel level, ServerPlayer player) {
+        BlockPos pos = player.blockPosition().offset(6, 0, 0);
+        level.setBlockAndUpdate(pos, ModBlocks.MATERIAL_FURNACE_CORE.get().defaultBlockState());
+        if (!(level.getBlockEntity(pos) instanceof MaterialFurnaceCoreBlockEntity furnace)) {
+            Godsmith.LOGGER.warn("[批量熔炼] 方块实体没建出来，跳过");
+            return;
+        }
+        // 关键：单独放下的核心 tier=0（未成型），serverTick 会直接 return —— 自检里手动标成一级炉
+        furnace.setTier(1);
+        furnace.setItem(MaterialFurnaceCoreBlockEntity.SLOT_INPUT, new ItemStack(Items.RAW_IRON, 64));
+
+        // 先跑 1 刻让方块实体自己按配方把 totalTicks 填好，再跑满整个周期
+        furnace.serverTick();
+        int total = furnace.getTotalTicks();
+        for (int i = 0; i < total + 2; i++) {
+            furnace.serverTick();
+        }
+
+        ItemStack out = furnace.getItem(MaterialFurnaceCoreBlockEntity.SLOT_OUTPUT);
+        int left = furnace.getItem(MaterialFurnaceCoreBlockEntity.SLOT_INPUT).getCount();
+        Godsmith.LOGGER.info("[批量熔炼] 投入=64 粗铁 周期={} 刻｜产出={}×{}｜剩余原料={}",
+                total, out.getCount(), out.isEmpty() ? "空" : out.getHoverName().getString(), left);
+        if (out.getCount() != 64 || left != 0) {
+            Godsmith.LOGGER.warn("[批量熔炼] 与期望不符（期望 64×铁锭、剩余 0）");
+        }
+    }
+
+    /** 真火岩浆块：僵尸站在上面，潜行与否都应受 10 点伤害。 */
+    private static void testMagma(ServerLevel level, ServerPlayer player) {
+        BlockPos pos = player.blockPosition().offset(10, 0, 0);
+        level.setBlockAndUpdate(pos, ModBlocks.TRUEFIRE_MAGMA_BLOCK.get().defaultBlockState());
+
+        for (boolean sneaking : new boolean[]{false, true}) {
+            Mob zombie = EntityType.ZOMBIE.create(level);
+            if (zombie == null) {
+                return;
+            }
+            zombie.moveTo(pos.getX() + 0.5, pos.getY() + 1, pos.getZ() + 0.5, 0.0F, 0.0F);
+            zombie.setNoAi(true);
+            zombie.setPersistenceRequired();
+            zombie.setShiftKeyDown(sneaking);
+            level.addFreshEntity(zombie);
+
+            float before = zombie.getHealth();
+            // 直接调用方块自己的 stepOn：测的就是我们的实现，而不是别处补的伤害
+            level.getBlockState(pos).getBlock().stepOn(level, pos, level.getBlockState(pos), zombie);
+            Godsmith.LOGGER.info("[真火岩浆块] 潜行={} 伤害={}（期望 10）剩余血量={} 着火刻数={}",
+                    sneaking, before - zombie.getHealth(), zombie.getHealth(), zombie.getRemainingFireTicks());
+            zombie.discard();
+        }
+    }
+}

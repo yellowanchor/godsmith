@@ -147,6 +147,13 @@ public final class ModItems {
                     new Item.Properties().rarity(Rarity.RARE));
 
     /**
+     * 真火碎片（True Fire Shard）：天地造物之一，只在下界顶部基岩层下的「真火团」挖到，
+     * 不吃时运、固定掉 1 个；用来合成真火岩浆块、四级炉的燃料「真火熔岩」。
+     */
+    public static final DeferredItem<Item> TRUE_FIRE_SHARD =
+            ITEMS.registerItem("true_fire_shard", Item::new, new Item.Properties().rarity(Rarity.EPIC));
+
+    /**
      * 炉渣：回炉失败的产物。能吃（10 饱食 + 中毒/头晕/失明），也能当骨粉直接催熟作物。
      * <p>
      * 饱食度 10、饱和度系数 0.6 由 {@code slag.foodNutrition} 决定的设计值写死在这里——

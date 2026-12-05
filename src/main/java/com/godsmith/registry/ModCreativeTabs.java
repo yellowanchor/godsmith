@@ -62,6 +62,7 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.AFFIX_TEMPLATE.get());
                         output.accept(ModItems.WORD_SPIRIT.get());
                         output.accept(ModItems.SLAG.get());
+            output.accept(ModItems.TRUE_FIRE_SHARD.get());
             // 12 种可炼材料（炼制链产物，按档位从低到高）
             output.accept(ModItems.IRON_BILLET.get());
             output.accept(ModItems.COPPER_BILLET.get());
@@ -87,6 +88,7 @@ public final class ModCreativeTabs {
                         output.accept(ModBlocks.ENHANCEMENT_TABLE_ITEM.get());
                         output.accept(ModBlocks.FORGE_ANVIL_ITEM.get());
                         output.accept(ModBlocks.MATERIAL_FURNACE_CORE_ITEM.get());
+            output.accept(ModBlocks.TRUEFIRE_MAGMA_BLOCK_ITEM.get());
                     })
                     .build());
 }

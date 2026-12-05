@@ -1,6 +1,8 @@
 package com.godsmith.client;
 
 import com.godsmith.menu.MaterialFurnaceMenu;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
@@ -33,9 +35,12 @@ public class MaterialFurnaceScreen extends AbstractContainerScreen<MaterialFurna
         this.inventoryLabelY = this.imageHeight - 94;
     }
 
-    /** 岩浆箭头 sprite 在底图里的位置（整支箭头 = 已接入燃料源）。 */
-    private static final int LAVA_ARROW_U = 79;
-    private static final int LAVA_ARROW_V = 166;
+    /** 箭头遮罩 sprite：箭头内部透明、外部是面板底色，盖在熔岩动画上就得到「箭头里的熔岩」。 */
+    private static final int LAVA_MASK_U = 79;
+    private static final int LAVA_MASK_V = 190;
+    /** 原版熔岩的静态帧（它本身是动画图集 sprite，会自己动）。 */
+    private static final ResourceLocation LAVA_SPRITE =
+            ResourceLocation.withDefaultNamespace("block/lava_still");
     /** 进度条：槽画在底图 (79,182)、填充画在底图 (79,186)，界面上落在箭头正下方。 */
     private static final int BAR_X = 79;
     private static final int BAR_Y = 56;
@@ -51,8 +56,12 @@ public class MaterialFurnaceScreen extends AbstractContainerScreen<MaterialFurna
         // 箭头只表达「有没有燃料源」这一件事：接上了就整支画岩浆，没接上留底图里的空箭头。
         // （旧版按进度裁剪橙色箭头，会在箭头前端留出一截反向小箭头，已经被去掉）
         if (this.menu.getFueled()) {
+            // 直接借原版熔岩图集 sprite：它带 16 帧动画，玩家看到的是「真的在流动的岩浆」
+            TextureAtlasSprite lava = this.minecraft.getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(LAVA_SPRITE);
+            graphics.blit(this.leftPos + ARROW_X, this.topPos + ARROW_Y, 0, ARROW_W, ARROW_H, lava);
+            // 再把箭头形状的遮罩盖上去，把箭头外的熔岩遮掉
             graphics.blit(TEXTURE, this.leftPos + ARROW_X, this.topPos + ARROW_Y,
-                    LAVA_ARROW_U, LAVA_ARROW_V, ARROW_W, ARROW_H);
+                    LAVA_MASK_U, LAVA_MASK_V, ARROW_W, ARROW_H);
         }
 
         // 进度改用箭头下方的细条，避免和「燃料源已就位」抢同一个视觉位置

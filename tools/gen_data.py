@@ -92,6 +92,8 @@ ZH = {
     "message.godsmith.theme_changed": "锻造锤外观已换成：%s",
     "block.godsmith.forge_anvil": "装备锻造台",
     "block.godsmith.material_furnace_core": "材料熔炉核心",
+    "item.godsmith.true_fire_shard": "真火碎片",
+    "block.godsmith.truefire_magma_block": "真火岩浆块",
     "message.godsmith.anvil_placed": "已放上砧面（空手右键可取回）",
     "message.godsmith.anvil_full": "砧面已经摆满了",
     "message.godsmith.anvil_empty": "砧面上没有东西",
@@ -245,6 +247,8 @@ EN = {
     "message.godsmith.theme_changed": "Hammer theme changed to: %s",
     "block.godsmith.forge_anvil": "Forge Anvil",
     "block.godsmith.material_furnace_core": "Material Furnace Core",
+    "item.godsmith.true_fire_shard": "True Fire Shard",
+    "block.godsmith.truefire_magma_block": "Truefire Magma Block",
     "message.godsmith.anvil_placed": "Placed on the anvil (empty hand to take back)",
     "message.godsmith.anvil_full": "The anvil is full",
     "message.godsmith.anvil_empty": "Nothing on the anvil",
@@ -355,7 +359,8 @@ dump(ASSETS / "lang/en_us.json", EN)
 MASTERWORK_ITEMS = ("masterwork_everfrost", "masterwork_emberheart", "masterwork_earthroot",
                     "masterwork_windstride", "masterwork_mountain")
 for item in ("stone_inferior", "stone_common", "stone_superior", "stone_exquisite", "stone_ultimate",
-             "affix_template", "protection_charm", "word_spirit", "slag") + MASTERWORK_ITEMS:
+             "affix_template", "protection_charm", "word_spirit", "slag",
+             "true_fire_shard") + MASTERWORK_ITEMS:
     dump(ASSETS / f"models/item/{item}.json", {
         "parent": "minecraft:item/generated",
         "textures": {"layer0": f"godsmith:item/{item}"},
@@ -754,6 +759,32 @@ dump(ASSETS / "models/block/material_furnace_core.json",
                    "up": "godsmith:block/material_furnace_core_top",
                    "down": "godsmith:block/material_furnace_core_top"}})
 # blockstate：tier 0~4 × facing 4，facing 决定北面（炉口）转到哪一侧
+# ---- 真火岩浆块：六面同图（用户要求「继承岩浆块特性」，视觉上就是烫红的岩浆块） ----
+dump(ASSETS / "models/block/truefire_magma_block.json",
+     {"parent": "minecraft:block/cube_all",
+      "textures": {"all": "godsmith:block/truefire_magma_block"}})
+dump(ASSETS / "models/item/truefire_magma_block.json",
+     {"parent": "godsmith:block/truefire_magma_block"})
+dump(ASSETS / "blockstates/truefire_magma_block.json",
+     {"variants": {"": {"model": "godsmith:block/truefire_magma_block"}}})
+dump(DATA / "godsmith/loot_table/blocks/truefire_magma_block.json", {
+    "type": "minecraft:block",
+    "pools": [{
+        "rolls": 1,
+        "entries": [{"type": "minecraft:item", "name": "godsmith:truefire_magma_block"}],
+        "conditions": [{"condition": "minecraft:survives_explosion"}],
+    }],
+})
+
+# ---- 真火碎片 / 真火岩浆块配方：真火碎片 + 岩浆块 无序合成 ----
+# 注：用户希望「三级熔炉炼制」，但现有 material_furnace 配方只有单输入 input;
+# 要两个材料进炉必须先给配方加 catalyst 字段 + 菜单第三个槽，留到下一步。
+dump(DATA / "godsmith/recipe/truefire_magma_block.json", {
+    "type": "minecraft:crafting_shapeless",
+    "ingredients": [{"item": "godsmith:true_fire_shard"}, {"item": "minecraft:magma_block"}],
+    "result": {"id": "godsmith:truefire_magma_block", "count": 1},
+})
+
 dump(ASSETS / "blockstates/material_furnace_core.json", {
     "variants": {
         f"facing={facing},tier={tier}": {"model": "godsmith:block/material_furnace_core", "y": yaw}
@@ -793,7 +824,8 @@ for _id, (_in, _out, _ticks, _tier) in _MATERIAL_FURNACE_RECIPES.items():
     })
 
 dump(DATA / "minecraft/tags/block/mineable/pickaxe.json", {
-    "values": ["godsmith:enhancement_table", "godsmith:material_furnace_core"],
+    "values": ["godsmith:enhancement_table", "godsmith:material_furnace_core",
+               "godsmith:truefire_magma_block"],
 })
 
 print("数据文件生成完毕")

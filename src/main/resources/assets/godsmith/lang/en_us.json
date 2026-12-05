@@ -80,6 +80,8 @@
   "message.godsmith.theme_changed": "Hammer theme changed to: %s",
   "block.godsmith.forge_anvil": "Forge Anvil",
   "block.godsmith.material_furnace_core": "Material Furnace Core",
+  "item.godsmith.true_fire_shard": "True Fire Shard",
+  "block.godsmith.truefire_magma_block": "Truefire Magma Block",
   "message.godsmith.anvil_placed": "Placed on the anvil (empty hand to take back)",
   "message.godsmith.anvil_full": "The anvil is full",
   "message.godsmith.anvil_empty": "Nothing on the anvil",
