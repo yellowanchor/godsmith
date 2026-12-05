@@ -21,9 +21,13 @@ import random
 import colorsys
 import math
 
+import io
+import zipfile
+
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
+BUILD = ROOT / "build"
 ASSETS = ROOT / "src" / "main" / "resources" / "assets" / "godsmith" / "textures"
 
 
@@ -528,6 +532,82 @@ def enhancement_table_gui():
     save(img, "gui/container/enhancement_table.png")
 
 
+
+# ---------------------------------------------------------------- 原版贴图借用
+def vanilla_texture(relative):
+    """
+    从 NeoForge 的 client-extra jar（原版资源包）里读一张 16x16 贴图。
+    只用于「在原版贴图上改造」的方块（高炉正面等），避免手抄像素。
+    """
+    for jar in (BUILD / "moddev/artifacts").glob("*client-extra*.jar"):
+        with zipfile.ZipFile(jar) as archive:
+            name = f"assets/minecraft/textures/{relative}"
+            if name in archive.namelist():
+                with archive.open(name) as handle:
+                    return Image.open(io.BytesIO(handle.read())).convert("RGBA")
+    raise FileNotFoundError(f"原版贴图找不到：{relative}")
+
+
+def material_furnace_core_front():
+    """
+    熔炉核心正面：以原版高炉正面为底（2026-12-05 用户要求「用高炉正面修改一些元素」），
+    把中部格栅改成「透出炉火」的橙色发光栅格，下沿加一条岩浆缝。
+    """
+    img = vanilla_texture("block/blast_furnace_front.png")
+    px = img.load()
+    glow_dark = (196, 96, 30, 255)
+    glow, glow_hot = (236, 146, 44, 255), (255, 206, 120, 255)
+    # 高炉正面中部是 10x7 的格栅（x 3..12, y 5..11），逐格替换成炉火
+    for y in range(5, 12):
+        for x in range(3, 13):
+            current = px[x, y]
+            if current[3] == 0:
+                continue
+            # 只在原本偏暗的格栅像素上发光，保持边框高光不动
+            if sum(current[:3]) < 420:
+                if (x + y) % 4 == 0:
+                    px[x, y] = glow_hot
+                elif (x + y) % 3 == 0:
+                    px[x, y] = glow
+                else:
+                    px[x, y] = glow_dark
+    # 下沿岩浆缝
+    for x in range(4, 12):
+        px[x, 12] = glow_hot if 6 <= x <= 9 else glow
+    save(img, "block/material_furnace_core_front.png")
+
+
+def material_furnace_core_back():
+    """
+    熔炉核心背面：燃料运输口 —— 深色投料斗 + 橙色内壁，玩家从背后看就知道「这里进燃料」。
+    """
+    img = vanilla_texture("block/blast_furnace_side.png")
+    d = ImageDraw.Draw(img)
+    rim, mouth, inner = (58, 58, 62, 255), (24, 24, 26, 255), (206, 112, 40, 255)
+    d.rectangle([4, 6, 11, 6], fill=rim)          # 上沿
+    d.rectangle([4, 6, 4, 11], fill=rim)          # 左沿
+    d.rectangle([11, 6, 11, 11], fill=rim)        # 右沿
+    d.rectangle([5, 7, 10, 10], fill=mouth)       # 投料口
+    d.rectangle([5, 10, 10, 10], fill=inner)      # 口内的一点余温
+    d.rectangle([6, 12, 9, 12], fill=rim)         # 下方导轨
+    save(img, "block/material_furnace_core_back.png")
+
+
+def material_furnace_core_top():
+    """炉顶：一圈铁箍 + 中心排气口，跟正面/背面同一套配色。"""
+    img = vanilla_texture("block/blast_furnace_top.png")
+    d = ImageDraw.Draw(img)
+    d.rectangle([6, 6, 9, 9], fill=(28, 28, 30, 255))
+    d.rectangle([7, 7, 8, 8], fill=(96, 96, 102, 255))
+    save(img, "block/material_furnace_core_top.png")
+
+
+
+def material_furnace_core_side():
+    """炉体侧面：与原版高炉侧面同款砖纹（正面/背面都是在它或它的变体上改的）。"""
+    img = vanilla_texture("block/blast_furnace_side.png")
+    save(img, "block/material_furnace_core_side.png")
+
 def material_furnace_gui():
     """
     材料熔炉界面底图（原料槽 / 产物槽 / 进度箭头）。
@@ -558,15 +638,24 @@ def material_furnace_gui():
     slot(56, 35)
     slot(116, 35)
 
-    def arrow(oy, color):
-        """画一支朝右的箭头；oy 是纵向偏移（空槽 0 / 填充版 129）。"""
+    def arrow(oy, bar_color, head_color):
+        """
+        画一支朝右的箭头（**只朝右，不带任何反向小箭头**）。
+        oy=0 是面板里的空箭头；oy=129 是 (79,166) 处的岩浆箭头。
+        """
         x0, y0 = 79, 37 + oy
-        d.rectangle([x0, y0 + 6, x0 + 13, y0 + 9], fill=color)          # 箭杆
-        for i in range(7):                                               # 箭头（三角）
-            d.line([(x0 + 14 + i, y0 + 3 + i), (x0 + 14 + i, y0 + 12 - i)], fill=color)
+        d.rectangle([x0, y0 + 5, x0 + 13, y0 + 10], fill=bar_color)     # 箭杆（5 行厚）
+        for i in range(7):                                               # 箭头三角
+            d.line([(x0 + 14 + i, y0 + 2 + i), (x0 + 14 + i, y0 + 13 - i)], fill=head_color)
 
-    arrow(0, slot_fill)                       # 底图：空槽灰箭头
-    arrow(129, (255, 170, 60, 255))           # 填充：橙色（y=166 起）
+    arrow(0, slot_fill, slot_fill)                    # 底图：未接燃料源的空箭头
+    arrow(129, (240, 150, 40, 255), (255, 202, 96, 255))   # 燃料源已接入：岩浆色箭头
+
+    # 进度条：槽（深灰）与填充（岩浆橙），画在 (79,182) / (79,186)
+    d.rectangle([79, 182, 102, 184], fill=slot_shadow)
+    d.rectangle([80, 183, 101, 183], fill=(40, 40, 40, 255))
+    d.rectangle([79, 186, 102, 188], fill=(244, 160, 48, 255))
+    d.rectangle([79, 188, 102, 188], fill=(255, 214, 130, 255))
 
     for row in range(3):
         for col in range(9):
@@ -904,6 +993,10 @@ def main():
     slag()
     tabletop_top()
     enhancement_table_gui()
+    material_furnace_core_front()
+    material_furnace_core_side()
+    material_furnace_core_back()
+    material_furnace_core_top()
     material_furnace_gui()
     preview_sheet()
     print("完成。")

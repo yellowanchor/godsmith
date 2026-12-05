@@ -33,16 +33,35 @@ public class MaterialFurnaceScreen extends AbstractContainerScreen<MaterialFurna
         this.inventoryLabelY = this.imageHeight - 94;
     }
 
+    /** 岩浆箭头 sprite 在底图里的位置（整支箭头 = 已接入燃料源）。 */
+    private static final int LAVA_ARROW_U = 79;
+    private static final int LAVA_ARROW_V = 166;
+    /** 进度条：槽画在底图 (79,182)、填充画在底图 (79,186)，界面上落在箭头正下方。 */
+    private static final int BAR_X = 79;
+    private static final int BAR_Y = 56;
+    private static final int BAR_W = 24;
+    private static final int BAR_H = 3;
+    private static final int BAR_TRACK_V = 182;
+    private static final int BAR_FILL_V = 186;
+
     @Override
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
         graphics.blit(TEXTURE, this.leftPos, this.topPos, 0, 0, IMAGE_WIDTH, IMAGE_HEIGHT);
 
-        // 进度箭头：底图是空槽，按进度从左往右盖一层橙色
+        // 箭头只表达「有没有燃料源」这一件事：接上了就整支画岩浆，没接上留底图里的空箭头。
+        // （旧版按进度裁剪橙色箭头，会在箭头前端留出一截反向小箭头，已经被去掉）
+        if (this.menu.getFueled()) {
+            graphics.blit(TEXTURE, this.leftPos + ARROW_X, this.topPos + ARROW_Y,
+                    LAVA_ARROW_U, LAVA_ARROW_V, ARROW_W, ARROW_H);
+        }
+
+        // 进度改用箭头下方的细条，避免和「燃料源已就位」抢同一个视觉位置
         int total = this.menu.getTotalTicks();
         int progress = Math.min(total, this.menu.getProgress());
-        int filled = total <= 0 ? 0 : (int) ((float) progress / total * ARROW_W);
+        int filled = total <= 0 ? 0 : Math.round((float) progress / total * BAR_W);
+        graphics.blit(TEXTURE, this.leftPos + BAR_X, this.topPos + BAR_Y, BAR_X, BAR_TRACK_V, BAR_W, BAR_H);
         if (filled > 0) {
-            graphics.blit(TEXTURE, this.leftPos + ARROW_X, this.topPos + ARROW_Y, ARROW_X, 166, filled, ARROW_H);
+            graphics.blit(TEXTURE, this.leftPos + BAR_X, this.topPos + BAR_Y, BAR_X, BAR_FILL_V, filled, 2);
         }
 
         // 成型等级标在标题右边（0 表示没成型，界面本来也打不开）

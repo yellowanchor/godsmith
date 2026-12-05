@@ -52,11 +52,15 @@ public class MaterialFurnaceCoreBlockEntity extends BlockEntity implements Conta
     public static final int DATA_PROGRESS = 0;
     public static final int DATA_TOTAL = 1;
     public static final int DATA_TIER = 2;
+    /** 是否已接入燃料源（岩浆 / 真火熔岩）。界面靠它决定箭头画岩浆还是空箭头。 */
+    public static final int DATA_FUELED = 3;
 
     private final NonNullList<ItemStack> items = NonNullList.withSize(SLOT_COUNT, ItemStack.EMPTY);
     private int progress;
     private int totalTicks = MaterialFurnaceRecipe.DEFAULT_TICKS;
     private int tier;
+    /** 缓存「燃料源是否就位」，每 20 刻重算一次，避免每 tick 扫多方块。 */
+    private boolean fueled;
 
     /** 菜单同步用的只读数据槽。 */
     private final ContainerData data = new ContainerData() {
@@ -66,6 +70,7 @@ public class MaterialFurnaceCoreBlockEntity extends BlockEntity implements Conta
                 case DATA_PROGRESS -> MaterialFurnaceCoreBlockEntity.this.progress;
                 case DATA_TOTAL -> MaterialFurnaceCoreBlockEntity.this.totalTicks;
                 case DATA_TIER -> MaterialFurnaceCoreBlockEntity.this.tier;
+                case DATA_FUELED -> MaterialFurnaceCoreBlockEntity.this.fueled ? 1 : 0;
                 default -> 0;
             };
         }
@@ -77,7 +82,7 @@ public class MaterialFurnaceCoreBlockEntity extends BlockEntity implements Conta
 
         @Override
         public int getCount() {
-            return 3;
+            return 4;
         }
     };
 
@@ -100,6 +105,11 @@ public class MaterialFurnaceCoreBlockEntity extends BlockEntity implements Conta
         return this.tier;
     }
 
+    /** 燃料源（岩浆 / 真火熔岩）是否就位。 */
+    public boolean isFueled() {
+        return this.fueled;
+    }
+
     public int getProgress() {
         return this.progress;
     }
@@ -113,6 +123,14 @@ public class MaterialFurnaceCoreBlockEntity extends BlockEntity implements Conta
         Level level = this.level;
         if (level == null || level.isClientSide() || this.tier <= 0) {
             return;
+        }
+        // 每 20 刻重算一次燃料源状态：结构可能被拆、岩浆可能被抽走
+        if (level.getGameTime() % 20L == 0L) {
+            boolean nowFueled = FurnaceStructure.hasFuel(level, this.worldPosition, this.tier);
+            if (nowFueled != this.fueled) {
+                this.fueled = nowFueled;
+                this.setChanged();
+            }
         }
         ItemStack input = this.items.get(SLOT_INPUT);
         if (input.isEmpty()) {

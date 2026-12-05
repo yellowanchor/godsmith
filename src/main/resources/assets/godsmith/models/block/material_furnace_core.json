@@ -1,6 +1,12 @@
 {
-  "parent": "minecraft:block/cube_all",
+  "parent": "minecraft:block/cube",
   "textures": {
-    "all": "godsmith:block/material_furnace_core"
+    "particle": "godsmith:block/material_furnace_core",
+    "north": "godsmith:block/material_furnace_core_front",
+    "south": "godsmith:block/material_furnace_core_back",
+    "east": "godsmith:block/material_furnace_core_side",
+    "west": "godsmith:block/material_furnace_core_side",
+    "up": "godsmith:block/material_furnace_core_top",
+    "down": "godsmith:block/material_furnace_core_top"
   }
 }

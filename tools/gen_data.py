@@ -743,11 +743,23 @@ dump(DATA / "godsmith/tags/item/affix_catalysts.json", {
 # 后续要按等级换材质时，只要在这里指向不同模型即可，Java 侧不用改。
 dump(ASSETS / "models/item/material_furnace_core.json",
      {"parent": "godsmith:block/material_furnace_core"})
+# 六面各自贴图：北面 = 炉口正面（高炉格栅改造 + 炉火），南面 = 燃料运输口
 dump(ASSETS / "models/block/material_furnace_core.json",
-     {"parent": "minecraft:block/cube_all",
-      "textures": {"all": "godsmith:block/material_furnace_core"}})
+     {"parent": "minecraft:block/cube",
+      "textures": {"particle": "godsmith:block/material_furnace_core",
+                   "north": "godsmith:block/material_furnace_core_front",
+                   "south": "godsmith:block/material_furnace_core_back",
+                   "east": "godsmith:block/material_furnace_core_side",
+                   "west": "godsmith:block/material_furnace_core_side",
+                   "up": "godsmith:block/material_furnace_core_top",
+                   "down": "godsmith:block/material_furnace_core_top"}})
+# blockstate：tier 0~4 × facing 4，facing 决定北面（炉口）转到哪一侧
 dump(ASSETS / "blockstates/material_furnace_core.json", {
-    "variants": {f"tier={tier}": {"model": "godsmith:block/material_furnace_core"} for tier in range(5)}
+    "variants": {
+        f"facing={facing},tier={tier}": {"model": "godsmith:block/material_furnace_core", "y": yaw}
+        for tier in range(5)
+        for facing, yaw in (("north", 0), ("east", 90), ("south", 180), ("west", 270))
+    },
 })
 
 # 外壳标签：多方块结构只认这个标签，玩家可以用任意石砖系方块围炉子

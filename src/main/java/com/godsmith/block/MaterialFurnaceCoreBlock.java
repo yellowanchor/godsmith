@@ -22,11 +22,15 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.HorizontalDirectionalBlock;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.phys.BlockHitResult;
 
@@ -44,25 +48,35 @@ import net.minecraft.world.phys.BlockHitResult;
  * <p>为什么不做「一次性搭好」：玩家常在地形不平的地方放核心（比如山坡、矿洞），
  * 一次性把 26 格全填下去会大面积覆盖地形；逐格补更接近原版手感，也能让玩家随时停手。
  */
-public class MaterialFurnaceCoreBlock extends Block implements EntityBlock {
+public class MaterialFurnaceCoreBlock extends HorizontalDirectionalBlock implements EntityBlock {
     /** 炉级：0 = 未成型，1~4 = 一级到四级。 */
     public static final IntegerProperty TIER = IntegerProperty.create("tier", 0, 4);
+    /**
+     * 朝向：NORTH 面是**炉口正面**（高炉格栅 + 炉火），SOUTH 面是燃料运输口。
+     * <p>
+     * 玩家放下核心时朝向自己（{@code getOpposite()}），所以站在哪边放，
+     * 正面就朝谁 —— 与观察窗（正面中层那格铁栏杆）的方向天然一致。
+     */
+    public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
 
-    public static final MapCodec<MaterialFurnaceCoreBlock> CODEC = simpleCodec(MaterialFurnaceCoreBlock::new);
+    public static final MapCodec<MaterialFurnaceCoreBlock> CODEC =
+            simpleCodec(MaterialFurnaceCoreBlock::new);
 
     public MaterialFurnaceCoreBlock(Properties properties) {
         super(properties);
-        this.registerDefaultState(this.stateDefinition.any().setValue(TIER, 0));
+        this.registerDefaultState(this.stateDefinition.any()
+                .setValue(FACING, net.minecraft.core.Direction.NORTH)
+                .setValue(TIER, 0));
     }
 
     @Override
-    public MapCodec<? extends Block> codec() {
+    public MapCodec<MaterialFurnaceCoreBlock> codec() {
         return CODEC;
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(TIER);
+        builder.add(FACING, TIER);
     }
 
     @Override
@@ -314,10 +328,20 @@ public class MaterialFurnaceCoreBlock extends Block implements EntityBlock {
     }
 
     /**
-     * 放置时给个初始朝向之外的便利：把 tier 归零（防止把成型的核心挖下来再放变成「幽灵成型」）。
+     * 放置时：朝向玩家（正面朝自己），tier 归零（防止把成型的核心挖下来再放变成「幽灵成型」）。
      */
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
-        return this.defaultBlockState();
+        return this.defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
+    }
+
+    @Override
+    protected BlockState rotate(BlockState state, Rotation rotation) {
+        return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
+    }
+
+    @Override
+    protected BlockState mirror(BlockState state, Mirror mirror) {
+        return state.rotate(mirror.getRotation(state.getValue(FACING)));
     }
 }

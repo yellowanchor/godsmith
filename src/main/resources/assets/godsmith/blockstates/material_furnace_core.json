@@ -1,19 +1,84 @@
 {
   "variants": {
-    "tier=0": {
-      "model": "godsmith:block/material_furnace_core"
+    "facing=north,tier=0": {
+      "model": "godsmith:block/material_furnace_core",
+      "y": 0
     },
-    "tier=1": {
-      "model": "godsmith:block/material_furnace_core"
+    "facing=east,tier=0": {
+      "model": "godsmith:block/material_furnace_core",
+      "y": 90
     },
-    "tier=2": {
-      "model": "godsmith:block/material_furnace_core"
+    "facing=south,tier=0": {
+      "model": "godsmith:block/material_furnace_core",
+      "y": 180
     },
-    "tier=3": {
-      "model": "godsmith:block/material_furnace_core"
+    "facing=west,tier=0": {
+      "model": "godsmith:block/material_furnace_core",
+      "y": 270
     },
-    "tier=4": {
-      "model": "godsmith:block/material_furnace_core"
+    "facing=north,tier=1": {
+      "model": "godsmith:block/material_furnace_core",
+      "y": 0
+    },
+    "facing=east,tier=1": {
+      "model": "godsmith:block/material_furnace_core",
+      "y": 90
+    },
+    "facing=south,tier=1": {
+      "model": "godsmith:block/material_furnace_core",
+      "y": 180
+    },
+    "facing=west,tier=1": {
+      "model": "godsmith:block/material_furnace_core",
+      "y": 270
+    },
+    "facing=north,tier=2": {
+      "model": "godsmith:block/material_furnace_core",
+      "y": 0
+    },
+    "facing=east,tier=2": {
+      "model": "godsmith:block/material_furnace_core",
+      "y": 90
+    },
+    "facing=south,tier=2": {
+      "model": "godsmith:block/material_furnace_core",
+      "y": 180
+    },
+    "facing=west,tier=2": {
+      "model": "godsmith:block/material_furnace_core",
+      "y": 270
+    },
+    "facing=north,tier=3": {
+      "model": "godsmith:block/material_furnace_core",
+      "y": 0
+    },
+    "facing=east,tier=3": {
+      "model": "godsmith:block/material_furnace_core",
+      "y": 90
+    },
+    "facing=south,tier=3": {
+      "model": "godsmith:block/material_furnace_core",
+      "y": 180
+    },
+    "facing=west,tier=3": {
+      "model": "godsmith:block/material_furnace_core",
+      "y": 270
+    },
+    "facing=north,tier=4": {
+      "model": "godsmith:block/material_furnace_core",
+      "y": 0
+    },
+    "facing=east,tier=4": {
+      "model": "godsmith:block/material_furnace_core",
+      "y": 90
+    },
+    "facing=south,tier=4": {
+      "model": "godsmith:block/material_furnace_core",
+      "y": 180
+    },
+    "facing=west,tier=4": {
+      "model": "godsmith:block/material_furnace_core",
+      "y": 270
     }
   }
 }

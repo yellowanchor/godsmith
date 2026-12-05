@@ -87,6 +87,11 @@ public class MaterialFurnaceMenu extends AbstractContainerMenu {
         return Math.max(1, this.data.get(MaterialFurnaceCoreBlockEntity.DATA_TOTAL));
     }
 
+    /** 燃料源是否就位（岩浆 / 真火熔岩），界面用它决定箭头画不画岩浆。 */
+    public boolean getFueled() {
+        return this.data.get(MaterialFurnaceCoreBlockEntity.DATA_FUELED) != 0;
+    }
+
     public int getTier() {
         return this.data.get(MaterialFurnaceCoreBlockEntity.DATA_TIER);
     }

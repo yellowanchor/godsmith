@@ -116,6 +116,19 @@ public final class FurnaceStructure {
     }
 
     /** 逐格检查外壳与岩浆。 */
+
+    /**
+     * 燃料源是否就位：一级~三级看炉心那格是不是岩浆（四级以后换成真火熔岩，另行判定）。
+     * <p>
+     * 只查一格、不扫整个多方块 —— 每 20 刻被方块实体调用一次，必须便宜。
+     */
+    public static boolean hasFuel(Level level, BlockPos core, int tier) {
+        if (tier <= 0 || tier > maxTier()) {
+            return false;
+        }
+        return level.getBlockState(core.offset(lavaOffset(tier))).is(Blocks.LAVA);
+    }
+
     public static boolean matches(Level level, BlockPos core, int tier) {
         if (tier < 1 || tier > SIZES.length) {
             return false;
