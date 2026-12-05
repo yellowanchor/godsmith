@@ -152,19 +152,25 @@ public class MaterialFurnaceCoreBlock extends HorizontalDirectionalBlock impleme
             return false;
         }
         // 缺的是岩浆槽：这时候放方块会把炉心糊死，提示玩家去倒岩浆
-        if (target.equals(core.offset(FurnaceStructure.lavaOffset(tier)))) {
+        if (target.equals(FurnaceStructure.at(core, state.getValue(FACING), 0, 0,
+                FurnaceStructure.radiusOf(tier)))) {
             player.displayClientMessage(Component.translatable("message.godsmith.furnace_need_lava")
                     .withStyle(ChatFormatting.GOLD), true);
             return false;
         }
         // 缺的是观察窗：只接受铁栏杆（用户布局里正面中层那格）
-        if (target.equals(core.offset(FurnaceStructure.windowOffset(tier)))) {
+        if (target.equals(FurnaceStructure.at(core, state.getValue(FACING), 0,
+                FurnaceStructure.windowOffset(tier).getY(), 0))) {
             if (!held.is(Items.IRON_BARS)) {
                 player.displayClientMessage(Component.translatable("message.godsmith.furnace_need_bars")
                         .withStyle(ChatFormatting.YELLOW), true);
                 return false;
             }
-            level.setBlock(target, Blocks.IRON_BARS.defaultBlockState(), Block.UPDATE_ALL);
+            // 铁栏杆必须按邻居算出连接状态：直接放 defaultBlockState() 会是一根「不与任何方块相连」的竖条，
+            // 视觉上像悬在窗口里的一根柱子（用户 2026-12-05 反馈的问题）
+            level.setBlock(target,
+                    Block.updateFromNeighbourShapes(Blocks.IRON_BARS.defaultBlockState(), level, target),
+                    Block.UPDATE_ALL);
             level.playSound(null, target, SoundEvents.METAL_PLACE, SoundSource.BLOCKS, 0.8F, 1.2F);
             if (!player.isCreative()) {
                 held.shrink(1);
@@ -197,7 +203,8 @@ public class MaterialFurnaceCoreBlock extends HorizontalDirectionalBlock impleme
     /** 灌岩浆：外壳必须已经补齐，否则岩浆会烧到玩家。 */
     private boolean fillLava(Level level, BlockPos core, Player player, ItemStack held, BlockState state) {
         int tier = Math.max(1, state.getValue(TIER));
-        BlockPos target = core.offset(FurnaceStructure.lavaOffset(tier));
+        BlockPos target = FurnaceStructure.at(core, state.getValue(FACING), 0, 0,
+                FurnaceStructure.radiusOf(tier));
         String missing = FurnaceStructure.firstMissing(level, core, tier);
         if (missing != null && !missing.startsWith("岩浆")) {
             // 外壳或铁栏杆还没齐：岩浆会顺着缺口流出去，先拦住

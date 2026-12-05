@@ -59,21 +59,25 @@ public final class FurnaceSelfTest {
 
     private static void run(ServerLevel level, ServerPlayer player) {
         BlockPos core = player.blockPosition().offset(4, 0, 4);
-        // 清出一块 5×4×5 的空地，避免地形干扰
+        // 清场与垫地板都按「核心朝向 EAST」的局部坐标算，和后续搭建用同一套换算，
+        // 否则清出来的空地和炉子实际占的格子会错位（表现为「放下 N 块 < 应放块数」）
+        net.minecraft.core.Direction testFacing = net.minecraft.core.Direction.EAST;
         for (int dy = 0; dy < 4; dy++) {
             for (int dz = 0; dz <= 2; dz++) {
                 for (int dx = -1; dx <= 1; dx++) {
-                    level.setBlockAndUpdate(core.offset(dx, dy, dz), Blocks.AIR.defaultBlockState());
+                    level.setBlockAndUpdate(FurnaceStructure.at(core, testFacing, dx, dy, dz), Blocks.AIR.defaultBlockState());
                 }
             }
         }
         // 地面垫一层石头（炉子要有地板，否则底下是草方块，看着像悬空）
         for (int dz = 0; dz <= 2; dz++) {
             for (int dx = -1; dx <= 1; dx++) {
-                level.setBlockAndUpdate(core.offset(dx, -1, dz), Blocks.STONE.defaultBlockState());
+                level.setBlockAndUpdate(FurnaceStructure.at(core, testFacing, dx, -1, dz), Blocks.STONE.defaultBlockState());
             }
         }
-        level.setBlockAndUpdate(core, ModBlocks.MATERIAL_FURNACE_CORE.get().defaultBlockState());
+        // 故意朝东放核心：验证「岩浆槽/观察窗按核心正反面换算」，而不是按世界 +z 硬算
+        level.setBlockAndUpdate(core, ModBlocks.MATERIAL_FURNACE_CORE.get().defaultBlockState()
+                .setValue(MaterialFurnaceCoreBlock.FACING, testFacing));
 
         int beforeShell = FurnaceStructure.detectTier(level, core);
 
@@ -140,6 +144,16 @@ public final class FurnaceSelfTest {
 
         // 收尾：炉子留在原地，方便肉眼确认外观与发光
         var formed = level.getBlockState(core);
+        var barsState = level.getBlockState(FurnaceStructure.at(core, formed.getValue(MaterialFurnaceCoreBlock.FACING),
+                0, FurnaceStructure.windowOffset(1).getY(), 0));
+        var lavaPos = FurnaceStructure.at(core, formed.getValue(MaterialFurnaceCoreBlock.FACING), 0, 0, 1);
+        Godsmith.LOGGER.info("[熔炉自检] 朝向=EAST 时：观察窗 {} 连接[n={} s={} e={} w={}]｜岩浆槽 {} 是岩浆={}",
+                barsState.getBlock().getName().getString(),
+                barsState.getValue(net.minecraft.world.level.block.IronBarsBlock.NORTH),
+                barsState.getValue(net.minecraft.world.level.block.IronBarsBlock.SOUTH),
+                barsState.getValue(net.minecraft.world.level.block.IronBarsBlock.EAST),
+                barsState.getValue(net.minecraft.world.level.block.IronBarsBlock.WEST),
+                lavaPos, level.getBlockState(lavaPos).is(net.minecraft.world.level.block.Blocks.LAVA));
         var formedFurnace = level.getBlockEntity(core) instanceof MaterialFurnaceCoreBlockEntity be ? be : null;
         Godsmith.LOGGER.info("[熔炉自检] 核心朝向 facing={} tier={}｜界面数据 燃料源={} 进度={}/{}",
                 formed.getValue(MaterialFurnaceCoreBlock.FACING),

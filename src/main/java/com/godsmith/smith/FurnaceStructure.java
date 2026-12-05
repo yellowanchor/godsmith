@@ -5,6 +5,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.Level;
+import com.godsmith.block.MaterialFurnaceCoreBlock;
+import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -52,6 +54,31 @@ public final class FurnaceStructure {
         }
         int[] size = SIZES[tier - 1];
         return size[0] + "×" + size[1] + "×" + size[0];
+    }
+
+
+    /**
+     * 把「以核心为原点、+z 指向炉子背面」的局部坐标换算成世界坐标。
+     * <p>
+     * 为什么不直接用 {@code core.offset(dx, dy, dz)}：核心是有朝向的方块（正面朝玩家），
+     * 玩家从东边放核心时，炉子的背面是西边 —— 局部 +z 必须跟着 {@code facing} 旋转，
+     * 否则岩浆槽会跑到玩家这一侧（看上去就是「炉子反了」）。
+     */
+    public static BlockPos at(BlockPos core, Direction facing, int dx, int dy, int dz) {
+        Direction back = facing.getOpposite();
+        Direction right = back.getCounterClockWise();
+        return core.offset(
+                right.getStepX() * dx + back.getStepX() * dz,
+                dy,
+                right.getStepZ() * dx + back.getStepZ() * dz);
+    }
+
+    /** 读核心当前朝向；方块不是熔炉核心时退回 NORTH（只可能是测试代码或坏存档）。 */
+    public static Direction facingOf(Level level, BlockPos core) {
+        BlockState state = level.getBlockState(core);
+        return state.hasProperty(MaterialFurnaceCoreBlock.FACING)
+                ? state.getValue(MaterialFurnaceCoreBlock.FACING)
+                : Direction.NORTH;
     }
 
     /** 水平半径：3 宽 → 1，5 宽 → 2，7 宽 → 3，9 宽 → 4。 */
@@ -126,7 +153,7 @@ public final class FurnaceStructure {
         if (tier <= 0 || tier > maxTier()) {
             return false;
         }
-        return level.getBlockState(core.offset(lavaOffset(tier))).is(Blocks.LAVA);
+        return level.getBlockState(at(core, facingOf(level, core), 0, 0, radiusOf(tier))).is(Blocks.LAVA);
     }
 
     public static boolean matches(Level level, BlockPos core, int tier) {
@@ -135,6 +162,7 @@ public final class FurnaceStructure {
         }
         int radius = radiusOf(tier);
         int height = heightOf(tier);
+        Direction facing = facingOf(level, core);
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         for (int dy = 0; dy < height; dy++) {
             for (int dz = 0; dz <= 2 * radius; dz++) {
@@ -142,7 +170,7 @@ public final class FurnaceStructure {
                     if (!isShell(dx, dy, dz, tier)) {
                         continue;
                     }
-                    cursor.set(core.getX() + dx, core.getY() + dy, core.getZ() + dz);
+                    cursor.set(at(core, facing, dx, dy, dz));
                     if (cursor.equals(core)) {
                         continue;
                     }
@@ -153,11 +181,11 @@ public final class FurnaceStructure {
             }
         }
         // 观察窗（正面中层）必须是铁栏杆
-        if (!level.getBlockState(core.offset(windowOffset(tier))).is(Blocks.IRON_BARS)) {
+        if (!level.getBlockState(at(core, facing, 0, windowOffset(tier).getY(), 0)).is(Blocks.IRON_BARS)) {
             return false;
         }
         // 岩浆槽（底层中心）要有岩浆：不烧燃料，靠它供热
-        return level.getBlockState(core.offset(lavaOffset(tier))).is(Blocks.LAVA);
+        return level.getBlockState(at(core, facingOf(level, core), 0, 0, radiusOf(tier))).is(Blocks.LAVA);
     }
 
     /**
@@ -169,6 +197,7 @@ public final class FurnaceStructure {
     public static BlockPos nextToBuild(Level level, BlockPos core, int tier) {
         int radius = radiusOf(tier);
         int height = heightOf(tier);
+        Direction facing = facingOf(level, core);
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         for (int dy = 0; dy < height; dy++) {
             for (int dz = 0; dz <= 2 * radius; dz++) {
@@ -176,7 +205,7 @@ public final class FurnaceStructure {
                     if (!isShell(dx, dy, dz, tier)) {
                         continue;
                     }
-                    cursor.set(core.getX() + dx, core.getY() + dy, core.getZ() + dz);
+                    cursor.set(at(core, facing, dx, dy, dz));
                     if (cursor.equals(core)) {
                         continue;
                     }
@@ -186,11 +215,11 @@ public final class FurnaceStructure {
                 }
             }
         }
-        BlockPos window = core.offset(windowOffset(tier));
+        BlockPos window = at(core, facing, 0, windowOffset(tier).getY(), 0);
         if (!level.getBlockState(window).is(Blocks.IRON_BARS)) {
             return window;
         }
-        BlockPos lava = core.offset(lavaOffset(tier));
+        BlockPos lava = at(core, facing, 0, 0, radiusOf(tier));
         if (!level.getBlockState(lava).is(Blocks.LAVA)) {
             return lava;
         }
@@ -220,8 +249,9 @@ public final class FurnaceStructure {
         if (next == null) {
             return null;
         }
-        String what = next.equals(core.offset(lavaOffset(tier))) ? "岩浆"
-                : (next.equals(core.offset(windowOffset(tier))) ? "铁栏杆" : "外壳");
+        Direction facing = facingOf(level, core);
+        String what = next.equals(at(core, facing, 0, 0, radiusOf(tier))) ? "岩浆"
+                : (next.equals(at(core, facing, 0, windowOffset(tier).getY(), 0)) ? "铁栏杆" : "外壳");
         return what + "（" + next.getX() + ", " + next.getY() + ", " + next.getZ() + "）";
     }
 }
