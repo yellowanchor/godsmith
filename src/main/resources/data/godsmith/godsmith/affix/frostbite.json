@@ -1,0 +1,15 @@
+{
+  "name": "affix.godsmith.frostbite",
+  "rarity": "special",
+  "target": "weapon",
+  "modifiers": [],
+  "effects": [
+    {
+      "type": "frostbite",
+      "params": {
+        "chance": 100.0,
+        "ticks": 40.0
+      }
+    }
+  ]
+}

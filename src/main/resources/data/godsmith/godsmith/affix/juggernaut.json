@@ -1,0 +1,11 @@
+{
+  "name": "affix.godsmith.juggernaut",
+  "rarity": "epic",
+  "target": "armor",
+  "modifiers": [
+    {
+      "attribute": "minecraft:generic.max_health",
+      "amount": 6.0
+    }
+  ]
+}

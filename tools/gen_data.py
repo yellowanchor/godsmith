@@ -363,24 +363,126 @@ dump(DATA / "godsmith/recipe/affix_smithing.json", {
 })
 
 # ---------------------------------------------------------------- 词条数据
+# 六档：common / rare / precious / epic / legendary / special
+# 属性型只需要 modifiers；行为型（special）额外写 effects，由 AffixCombatEvents 结算。
+# 注意：这个 dict 是「第二份定义」，Java 那边 Affix 是数据包注册表 —— 改词条两边要一起改。
+_AD = "minecraft:generic.attack_damage"
+_AS = "minecraft:generic.attack_speed"
+_AR = "minecraft:generic.armor"
+_AT = "minecraft:generic.armor_toughness"
+_HP = "minecraft:generic.max_health"
+_MS = "minecraft:generic.movement_speed"
+_KB = "minecraft:generic.knockback_resistance"
+_LK = "minecraft:generic.luck"
+_RG = "minecraft:player.entity_interaction_range"
+
 AFFIXES = {
+    # ---------------- 普通 common（权重 100）----------------
     "sharp": {"name": "affix.godsmith.sharp", "rarity": "common", "target": "weapon",
-              "modifiers": [{"attribute": "minecraft:generic.attack_damage", "amount": 2.0}]},
-    "warding": {"name": "affix.godsmith.warding", "rarity": "rare", "target": "armor",
-                "modifiers": [{"attribute": "minecraft:generic.armor", "amount": 3.0}]},
-    "swift": {"name": "affix.godsmith.swift", "rarity": "epic", "target": "any",
-              "modifiers": [{"attribute": "minecraft:generic.movement_speed", "amount": 0.04}]},
-    "vitality": {"name": "affix.godsmith.vitality", "rarity": "rare", "target": "armor",
-                 "modifiers": [{"attribute": "minecraft:generic.max_health", "amount": 4.0}]},
+              "modifiers": [{"attribute": _AD, "amount": 2.0}]},
     "toughness": {"name": "affix.godsmith.toughness", "rarity": "common", "target": "armor",
-                  "modifiers": [{"attribute": "minecraft:generic.armor_toughness", "amount": 2.0}]},
-    "luck": {"name": "affix.godsmith.luck", "rarity": "epic", "target": "any",
-             "modifiers": [{"attribute": "minecraft:generic.luck", "amount": 2.0}]},
+                  "modifiers": [{"attribute": _AT, "amount": 2.0}]},
+    "swiftstrike": {"name": "affix.godsmith.swiftstrike", "rarity": "common", "target": "weapon",
+                    "modifiers": [{"attribute": _AS, "amount": 0.08}]},
+    "sturdy": {"name": "affix.godsmith.sturdy", "rarity": "common", "target": "armor",
+               "modifiers": [{"attribute": _AR, "amount": 1.0}]},
+    "keen": {"name": "affix.godsmith.keen", "rarity": "common", "target": "weapon",
+             "modifiers": [{"attribute": _AD, "amount": 1.0}]},
+    "lightfoot": {"name": "affix.godsmith.lightfoot", "rarity": "common", "target": "armor",
+                  "modifiers": [{"attribute": _MS, "amount": 0.02}]},
+    # ---------------- 稀有 rare（权重 35）----------------
+    "warding": {"name": "affix.godsmith.warding", "rarity": "rare", "target": "armor",
+                "modifiers": [{"attribute": _AR, "amount": 3.0}]},
+    "vitality": {"name": "affix.godsmith.vitality", "rarity": "rare", "target": "armor",
+                 "modifiers": [{"attribute": _HP, "amount": 4.0}]},
     "reach": {"name": "affix.godsmith.reach", "rarity": "rare", "target": "any",
-              "modifiers": [{"attribute": "minecraft:player.entity_interaction_range", "amount": 0.5}]},
+              "modifiers": [{"attribute": _RG, "amount": 0.5}]},
+    "steadfast": {"name": "affix.godsmith.steadfast", "rarity": "rare", "target": "armor",
+                  "modifiers": [{"attribute": _KB, "amount": 0.1}]},
+    "sure_grip": {"name": "affix.godsmith.sure_grip", "rarity": "rare", "target": "weapon",
+                  "modifiers": [{"attribute": _AS, "amount": 0.12}]},
+    # ---------------- 珍稀 precious（权重 15）----------------
+    "accurate": {"name": "affix.godsmith.accurate", "rarity": "precious", "target": "weapon",
+                 "modifiers": [{"attribute": _AD, "amount": 3.0}]},
+    "bulwark": {"name": "affix.godsmith.bulwark", "rarity": "precious", "target": "armor",
+                "modifiers": [{"attribute": _AR, "amount": 4.0}]},
+    "fleet": {"name": "affix.godsmith.fleet", "rarity": "precious", "target": "armor",
+              "modifiers": [{"attribute": _MS, "amount": 0.03}]},
+    "scavenger": {"name": "affix.godsmith.scavenger", "rarity": "precious", "target": "any",
+                  "modifiers": [{"attribute": _LK, "amount": 1.0}]},
+    "tenacious": {"name": "affix.godsmith.tenacious", "rarity": "precious", "target": "armor",
+                  "modifiers": [{"attribute": _KB, "amount": 0.15}]},
+    # ---------------- 史诗 epic（权重 6）----------------
+    "swift": {"name": "affix.godsmith.swift", "rarity": "epic", "target": "any",
+              "modifiers": [{"attribute": _MS, "amount": 0.04}]},
+    "luck": {"name": "affix.godsmith.luck", "rarity": "epic", "target": "any",
+             "modifiers": [{"attribute": _LK, "amount": 2.0}]},
+    "juggernaut": {"name": "affix.godsmith.juggernaut", "rarity": "epic", "target": "armor",
+                   "modifiers": [{"attribute": _HP, "amount": 6.0}]},
+    "executioner": {"name": "affix.godsmith.executioner", "rarity": "epic", "target": "weapon",
+                    "modifiers": [{"attribute": _AD, "amount": 4.0}]},
+    "tempered": {"name": "affix.godsmith.tempered", "rarity": "epic", "target": "armor",
+                 "modifiers": [{"attribute": _AT, "amount": 3.0}]},
+    # ---------------- 传说 legendary（权重 2）----------------
+    "titan": {"name": "affix.godsmith.titan", "rarity": "legendary", "target": "armor",
+              "modifiers": [{"attribute": _HP, "amount": 10.0}]},
+    "colossus": {"name": "affix.godsmith.colossus", "rarity": "legendary", "target": "weapon",
+                 "modifiers": [{"attribute": _AD, "amount": 6.0}]},
+    "tempest": {"name": "affix.godsmith.tempest", "rarity": "legendary", "target": "any",
+                "modifiers": [{"attribute": _MS, "amount": 0.08}]},
+    "ward_of_gods": {"name": "affix.godsmith.ward_of_gods", "rarity": "legendary", "target": "armor",
+                     "modifiers": [{"attribute": _AR, "amount": 6.0}]},
+    # ---------------- 特殊 special（权重 1，默认不进掷骰池）----------------
+    "lifesteal": {"name": "affix.godsmith.lifesteal", "rarity": "special", "target": "weapon",
+                  "modifiers": [], "effects": [{"type": "lifesteal", "params": {"ratio": 0.05}}]},
+    "crit": {"name": "affix.godsmith.crit", "rarity": "special", "target": "weapon",
+             "modifiers": [], "effects": [{"type": "crit", "params": {"chance": 15.0, "multiplier": 2.0}}]},
+    "armor_pierce": {"name": "affix.godsmith.armor_pierce", "rarity": "special", "target": "weapon",
+                     "modifiers": [], "effects": [{"type": "armor_pierce", "params": {"pierce": 0.3}}]},
+    "chain_lightning": {"name": "affix.godsmith.chain_lightning", "rarity": "special", "target": "weapon",
+                        "modifiers": [], "effects": [{"type": "chain_lightning",
+                                                      "params": {"chance": 30.0, "maxTargets": 2.0,
+                                                                 "radius": 4.0, "ratio": 0.3}}]},
+    "frostbite": {"name": "affix.godsmith.frostbite", "rarity": "special", "target": "weapon",
+                  "modifiers": [], "effects": [{"type": "frostbite", "params": {"chance": 100.0, "ticks": 40.0}}]},
+    "ignite": {"name": "affix.godsmith.ignite", "rarity": "special", "target": "weapon",
+               "modifiers": [], "effects": [{"type": "ignite", "params": {"chance": 100.0, "seconds": 4.0}}]},
+    "execute": {"name": "affix.godsmith.execute", "rarity": "special", "target": "weapon",
+                "modifiers": [], "effects": [{"type": "execute", "params": {"threshold": 0.04}}]},
 }
 for affix_id, body in AFFIXES.items():
     dump(DATA / f"godsmith/godsmith/affix/{affix_id}.json", body)
+
+# 词条名（中英）：键和上面 AFFIXES 的 name 一一对应
+AFFIX_NAMES = {
+    "sharp": ("锋利", "Sharp"), "toughness": ("坚韧", "Toughness"),
+    "swiftstrike": ("疾击", "Swift Strike"), "sturdy": ("坚固", "Sturdy"),
+    "keen": ("锐利", "Keen"), "lightfoot": ("轻足", "Lightfoot"),
+    "warding": ("守护", "Warding"), "vitality": ("生机", "Vitality"),
+    "reach": ("长臂", "Reach"), "steadfast": ("抗退", "Steadfast"),
+    "sure_grip": ("稳握", "Sure Grip"),
+    "accurate": ("精准", "Accurate"), "bulwark": ("壁垒", "Bulwark"),
+    "fleet": ("迅捷步", "Fleet"), "scavenger": ("拾荒", "Scavenger"),
+    "tenacious": ("顽强", "Tenacious"),
+    "swift": ("迅捷", "Swift"), "luck": ("幸运", "Luck"),
+    "juggernaut": ("巨力", "Juggernaut"), "executioner": ("处刑", "Executioner"),
+    "tempered": ("淬火", "Tempered"),
+    "titan": ("泰坦", "Titan"), "colossus": ("巨像", "Colossus"),
+    "tempest": ("风暴", "Tempest"), "ward_of_gods": ("神佑", "Ward of Gods"),
+    "lifesteal": ("吸血", "Lifesteal"), "crit": ("致命", "Critical"),
+    "armor_pierce": ("破甲", "Armor Pierce"),
+    "chain_lightning": ("连锁闪电", "Chain Lightning"),
+    "frostbite": ("霜噬", "Frostbite"), "ignite": ("引燃", "Ignite"),
+    "execute": ("处决", "Execute"),
+}
+
+# 词条名并入语言文件：ZH/EN 上面已经 dump 过一次，这里覆盖写一份带词条名的完整版。
+# （旧 7 条的译名以本表为准：vitality 生机、reach 长臂）
+for affix_id, (zh_name, en_name) in AFFIX_NAMES.items():
+    ZH[f"affix.godsmith.{affix_id}"] = zh_name
+    EN[f"affix.godsmith.{affix_id}"] = en_name
+dump(ASSETS / "lang/zh_cn.json", ZH)
+dump(ASSETS / "lang/en_us.json", EN)
 
 # ---------------------------------------------------------------- 标签
 SWORDS = [

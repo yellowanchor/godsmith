@@ -1,0 +1,17 @@
+{
+  "name": "affix.godsmith.chain_lightning",
+  "rarity": "special",
+  "target": "weapon",
+  "modifiers": [],
+  "effects": [
+    {
+      "type": "chain_lightning",
+      "params": {
+        "chance": 30.0,
+        "maxTargets": 2.0,
+        "radius": 4.0,
+        "ratio": 0.3
+      }
+    }
+  ]
+}

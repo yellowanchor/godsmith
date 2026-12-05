@@ -1,0 +1,14 @@
+{
+  "name": "affix.godsmith.armor_pierce",
+  "rarity": "special",
+  "target": "weapon",
+  "modifiers": [],
+  "effects": [
+    {
+      "type": "armor_pierce",
+      "params": {
+        "pierce": 0.3
+      }
+    }
+  ]
+}

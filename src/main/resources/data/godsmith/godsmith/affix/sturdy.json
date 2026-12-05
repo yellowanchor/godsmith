@@ -1,0 +1,11 @@
+{
+  "name": "affix.godsmith.sturdy",
+  "rarity": "common",
+  "target": "armor",
+  "modifiers": [
+    {
+      "attribute": "minecraft:generic.armor",
+      "amount": 1.0
+    }
+  ]
+}

@@ -2,6 +2,7 @@ package com.godsmith.affix;
 
 import com.godsmith.Godsmith;
 import com.godsmith.registry.ModDataComponents;
+import com.godsmith.smith.SmithQuality;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
@@ -66,6 +67,33 @@ public final class AffixManager {
 
     /** 可附词条的物品标签，数据包 data/godsmith/tags/item/affixable.json。 */
     public static final TagKey<Item> AFFIXABLE = ItemTags.create(Godsmith.id("affixable"));
+
+    /**
+     * 按装备品质决定「该掷几条词条」（docs/内容清单.md §4.2）。
+     * <p>
+     * 为什么用区间而不是定值：同一档装备也要有运气差别——劣质可能一条都没有，
+     * 史诗可能是 2 条也可能是 3 条，玩家才会反复锻造同一件装备。
+     *
+     * @param quality 装备品质
+     * @param random  随机源（服务端）
+     * @return 本次应该掷几条
+     */
+    public static int affixCountFor(SmithQuality quality, RandomSource random) {
+        return switch (quality) {
+            // 劣质：0~1 条（有概率空手，体现「便宜货」）
+            case POOR -> random.nextInt(2);
+            // 普通：稳定 1 条
+            case COMMON -> 1;
+            // 耐用：1~2 条
+            case DURABLE -> 1 + random.nextInt(2);
+            // 优品、精良：稳定 2 条
+            case GOOD, FINE -> 2;
+            // 史诗：2~3 条
+            case EPIC -> 2 + random.nextInt(2);
+            // 传说、匠心之作：满 3 条
+            case LEGENDARY, MASTERWORK -> MAX_AFFIXES;
+        };
+    }
 
     /**
      * 强化等级对应的名字颜色（RGB）。0 级不染色。
@@ -236,7 +264,8 @@ public final class AffixManager {
             return false;
         }
         stack.set(ModDataComponents.AFFIX_SCANNED.get(), true);
-        int count = 1 + random.nextInt(MAX_AFFIXES);
+        // 条数按装备品质走（劣质 0~1 … 传说/匠心 3），取代原来「固定 1~3 随机」
+        int count = affixCountFor(SmithQuality.of(stack), random);
         rollAffixesInto(stack, registries, random, count);
         return true;
     }
@@ -275,7 +304,9 @@ public final class AffixManager {
             refreshAttributes(stack, level.registryAccess());
             return true;
         }
-        rollAffixesInto(stack, level.registryAccess(), level.getRandom(), 1 + level.getRandom().nextInt(MAX_AFFIXES));
+        // 重铸同样按品质给条数（同一件装备的「上限」由品质决定，重铸只是重抽）
+        int count = affixCountFor(SmithQuality.of(stack), level.getRandom());
+        rollAffixesInto(stack, level.registryAccess(), level.getRandom(), count);
         return true;
     }
 
@@ -349,10 +380,17 @@ public final class AffixManager {
     public static List<ResourceLocation> rollAffixes(ItemStack stack, HolderLookup.Provider registries,
                                                      RandomSource random, int count) {
         List<Holder.Reference<Affix>> pool = new ArrayList<>();
+        // 特殊档（special）默认不进掷骰池：吸血/处决这类词条只能从 boss 掉落等固定途径拿到，
+        // 否则掷骰次数一多就会泛滥（开关见 config affix.specialFromRoll）
+        boolean allowSpecial = com.godsmith.config.GodsmithConfig.AFFIX_SPECIAL_FROM_ROLL.get();
         for (Holder.Reference<Affix> holder : registries.lookupOrThrow(REGISTRY_KEY).listElements().toList()) {
-            if (holder.value().target().matches(stack)) {
-                pool.add(holder);
+            if (!holder.value().target().matches(stack)) {
+                continue;
             }
+            if (!allowSpecial && holder.value().rarity() == AffixRarity.SPECIAL) {
+                continue;
+            }
+            pool.add(holder);
         }
         List<ResourceLocation> result = new ArrayList<>();
         for (int i = 0; i < count && !pool.isEmpty(); i++) {

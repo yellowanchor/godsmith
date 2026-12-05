@@ -1,0 +1,11 @@
+{
+  "name": "affix.godsmith.tempest",
+  "rarity": "legendary",
+  "target": "any",
+  "modifiers": [
+    {
+      "attribute": "minecraft:generic.movement_speed",
+      "amount": 0.08
+    }
+  ]
+}

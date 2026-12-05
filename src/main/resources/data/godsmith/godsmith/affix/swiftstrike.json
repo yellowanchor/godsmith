@@ -1,0 +1,11 @@
+{
+  "name": "affix.godsmith.swiftstrike",
+  "rarity": "common",
+  "target": "weapon",
+  "modifiers": [
+    {
+      "attribute": "minecraft:generic.attack_speed",
+      "amount": 0.08
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "name": "affix.godsmith.bulwark",
+  "rarity": "precious",
+  "target": "armor",
+  "modifiers": [
+    {
+      "attribute": "minecraft:generic.armor",
+      "amount": 4.0
+    }
+  ]
+}

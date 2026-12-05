@@ -1,0 +1,11 @@
+{
+  "name": "affix.godsmith.scavenger",
+  "rarity": "precious",
+  "target": "any",
+  "modifiers": [
+    {
+      "attribute": "minecraft:generic.luck",
+      "amount": 1.0
+    }
+  ]
+}

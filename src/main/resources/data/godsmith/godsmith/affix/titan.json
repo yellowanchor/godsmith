@@ -1,0 +1,11 @@
+{
+  "name": "affix.godsmith.titan",
+  "rarity": "legendary",
+  "target": "armor",
+  "modifiers": [
+    {
+      "attribute": "minecraft:generic.max_health",
+      "amount": 10.0
+    }
+  ]
+}

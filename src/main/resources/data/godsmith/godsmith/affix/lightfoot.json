@@ -1,0 +1,11 @@
+{
+  "name": "affix.godsmith.lightfoot",
+  "rarity": "common",
+  "target": "armor",
+  "modifiers": [
+    {
+      "attribute": "minecraft:generic.movement_speed",
+      "amount": 0.02
+    }
+  ]
+}

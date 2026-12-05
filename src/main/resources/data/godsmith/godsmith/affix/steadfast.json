@@ -1,0 +1,11 @@
+{
+  "name": "affix.godsmith.steadfast",
+  "rarity": "rare",
+  "target": "armor",
+  "modifiers": [
+    {
+      "attribute": "minecraft:generic.knockback_resistance",
+      "amount": 0.1
+    }
+  ]
+}

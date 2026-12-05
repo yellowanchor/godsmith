@@ -1,0 +1,11 @@
+{
+  "name": "affix.godsmith.executioner",
+  "rarity": "epic",
+  "target": "weapon",
+  "modifiers": [
+    {
+      "attribute": "minecraft:generic.attack_damage",
+      "amount": 4.0
+    }
+  ]
+}

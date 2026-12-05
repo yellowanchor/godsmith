@@ -1,0 +1,11 @@
+{
+  "name": "affix.godsmith.ward_of_gods",
+  "rarity": "legendary",
+  "target": "armor",
+  "modifiers": [
+    {
+      "attribute": "minecraft:generic.armor",
+      "amount": 6.0
+    }
+  ]
+}

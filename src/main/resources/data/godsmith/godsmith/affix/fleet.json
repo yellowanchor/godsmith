@@ -1,0 +1,11 @@
+{
+  "name": "affix.godsmith.fleet",
+  "rarity": "precious",
+  "target": "armor",
+  "modifiers": [
+    {
+      "attribute": "minecraft:generic.movement_speed",
+      "amount": 0.03
+    }
+  ]
+}

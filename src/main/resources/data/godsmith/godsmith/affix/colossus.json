@@ -1,0 +1,11 @@
+{
+  "name": "affix.godsmith.colossus",
+  "rarity": "legendary",
+  "target": "weapon",
+  "modifiers": [
+    {
+      "attribute": "minecraft:generic.attack_damage",
+      "amount": 6.0
+    }
+  ]
+}

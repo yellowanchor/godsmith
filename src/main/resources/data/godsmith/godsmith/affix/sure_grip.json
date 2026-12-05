@@ -1,0 +1,11 @@
+{
+  "name": "affix.godsmith.sure_grip",
+  "rarity": "rare",
+  "target": "weapon",
+  "modifiers": [
+    {
+      "attribute": "minecraft:generic.attack_speed",
+      "amount": 0.12
+    }
+  ]
+}

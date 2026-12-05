@@ -1,0 +1,14 @@
+{
+  "name": "affix.godsmith.lifesteal",
+  "rarity": "special",
+  "target": "weapon",
+  "modifiers": [],
+  "effects": [
+    {
+      "type": "lifesteal",
+      "params": {
+        "ratio": 0.05
+      }
+    }
+  ]
+}

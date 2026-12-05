@@ -1,0 +1,15 @@
+{
+  "name": "affix.godsmith.crit",
+  "rarity": "special",
+  "target": "weapon",
+  "modifiers": [],
+  "effects": [
+    {
+      "type": "crit",
+      "params": {
+        "chance": 15.0,
+        "multiplier": 2.0
+      }
+    }
+  ]
+}

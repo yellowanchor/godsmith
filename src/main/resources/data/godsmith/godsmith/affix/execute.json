@@ -1,0 +1,14 @@
+{
+  "name": "affix.godsmith.execute",
+  "rarity": "special",
+  "target": "weapon",
+  "modifiers": [],
+  "effects": [
+    {
+      "type": "execute",
+      "params": {
+        "threshold": 0.04
+      }
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "name": "affix.godsmith.ignite",
+  "rarity": "special",
+  "target": "weapon",
+  "modifiers": [],
+  "effects": [
+    {
+      "type": "ignite",
+      "params": {
+        "chance": 100.0,
+        "seconds": 4.0
+      }
+    }
+  ]
+}

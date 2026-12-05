@@ -1,0 +1,11 @@
+{
+  "name": "affix.godsmith.tenacious",
+  "rarity": "precious",
+  "target": "armor",
+  "modifiers": [
+    {
+      "attribute": "minecraft:generic.knockback_resistance",
+      "amount": 0.15
+    }
+  ]
+}
