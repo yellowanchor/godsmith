@@ -154,17 +154,46 @@ def tabletop_top():
 
 
 def tabletop_side():
-    """台面侧边：上沿一道亮边 + 石芯 + 底部压暗，只上半 8 行会被方块用到。"""
+    """侧面：方块只有 8px 高，模型只取这张图上半 8 行，所以细节全挤在顶部。
+
+    结构（自上而下）：亮边 → 石体（块状颗粒 + 竖石缝）→ 铁腰线（亮/暗）→ 底座深石
+    """
     img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    d.rectangle([0, 0, 15, 15], fill=V2)
-    blotch(d, 0, 0, 16, 8, [V2, V3, V1], seed=9)
+
+    # 底座先整块铺深石，保证 8px 以下不会出现透明
+    blotch(d, 0, 0, 16, 16, [V2, V3, V1], seed=23)
+
+    # 1) 台面亮边（顶部 1px）
     d.line([(0, 0), (15, 0)], fill=V0)
     d.line([(0, 1), (15, 1)], fill=V1)
-    # 金属包边
-    d.line([(0, 6), (15, 6)], fill=V3)
-    d.rectangle([0, 7, 15, 7], fill=V3)
-    d.point([(2, 4)], fill=V0)
+
+    # 2) 台面下方石体：2 行块状颗粒（2x2 块，固定模式避免随机成噪点）
+    for y in (2, 3):
+        for x in range(0, 16, 2):
+            tone = [V1, V2, V1, V3][((x // 2) + y) % 4]
+            d.rectangle([x, y, x + 1, y], fill=tone)
+
+    # 3) 竖石缝：三道固定位置，读起来像石砌
+    for x in (4, 9, 14):
+        d.line([(x, 2), (x, 3)], fill=V3)
+
+    # 4) 铁腰线：亮线 + 暗线，把台面与底座分开
+    d.line([(0, 4), (15, 4)], fill=V1)
+    d.line([(0, 5), (15, 5)], fill=V3)
+    for x in (2, 7, 12):
+        d.point([(x, 4)], fill=GOLD_DK)
+
+    # 5) 底座两行深石 + 底部再压暗
+    for y in (6, 7):
+        for x in range(0, 16, 2):
+            tone = [V2, V3, V3, V2][((x // 2) + y) % 4]
+            d.rectangle([x, y, x + 1, y], fill=tone)
+    d.line([(0, 8), (15, 8)], fill=V3)
+
+    # 6) 左右收边，避免与相邻方块糊在一起
+    d.line([(0, 0), (0, 7)], fill=V2)
+    d.line([(15, 0), (15, 7)], fill=V3)
     return img
 
 
