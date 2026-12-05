@@ -85,11 +85,17 @@ public class EnhancementTableBlock extends BaseEntityBlock {
 
         // 锻造锤：锤打一次
         if (stack.is(ModItems.FORGING_HAMMER.get())) {
+            // 客户端：点击当帧就起动画（等网络包会丢掉抬锤的前几帧，看起来「没抬手」）
+            if (level.isClientSide) {
+                com.godsmith.client.HammerSwing.start(player.getId());
+                return ItemInteractionResult.CONSUME;
+            }
             if (level instanceof ServerLevel serverLevel) {
                 EnhancementTableBlockEntity.StrikeResult result = table.strike(serverLevel, player);
                 // 冷却中什么都不做：既不发动画也不发提示，否则连续点击会刷屏、动画也会被不断重启
                 if (result != EnhancementTableBlockEntity.StrikeResult.COOLDOWN) {
-                    net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingEntityAndSelf(
+                    // 自己那份动画由上面的客户端分支负责，这里只广播给旁边的玩家
+                    net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingEntity(
                             player, new com.godsmith.network.HammerSwingPayload(player.getId()));
                     Component note = switch (result) {
                         case NO_EQUIPMENT -> Component.translatable("message.godsmith.refine_need_equipment");

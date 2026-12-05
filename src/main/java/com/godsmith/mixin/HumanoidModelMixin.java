@@ -18,8 +18,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(HumanoidModel.class)
 public abstract class HumanoidModelMixin {
 
-    /** 诊断计数器：确认注入真的在改手臂角度。 */
-    private static int DIAG_COUNTER;
+    /** 诊断日志节流（临时，动画确认后删）。 */
+    private static long DIAG_LAST_MS;
 
     static {
         com.godsmith.Godsmith.LOGGER.info("[mixin] HumanoidModelMixin 已应用");
@@ -31,10 +31,10 @@ public abstract class HumanoidModelMixin {
         if (!(entity instanceof Player)) {
             return;
         }
-        float progress = HammerSwing.strikeProgress(entity);
-        if (progress < -0.5F) {
-            return; // -1 表示当前没有在锤打
+        if (!HammerSwing.isSwinging(entity)) {
+            return;
         }
+        float progress = HammerSwing.strikeProgress(entity);
 
         HumanoidModel<?> self = (HumanoidModel<?>) (Object) this;
         // 只改右臂：负 progress=抬锤（手臂向后上方翻起），正 progress=落锤（砸向台面）。
@@ -47,7 +47,9 @@ public abstract class HumanoidModelMixin {
         self.rightArm.zRot = -0.05F;
 
         // 临时诊断：每 4 帧打一条，确认注入真的改到了手臂角度
-        if (true) {
+        long now = System.currentTimeMillis();
+        if (now - DIAG_LAST_MS > 400L) {
+            DIAG_LAST_MS = now;
             com.godsmith.Godsmith.LOGGER.info("[mixin-pose] progress={} xRot={}",
                     String.format("%.2f", progress), String.format("%.2f", self.rightArm.xRot));
         }

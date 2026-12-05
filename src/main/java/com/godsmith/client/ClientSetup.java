@@ -37,10 +37,10 @@ public final class ClientSetup {
         if (!(event.getEntity() instanceof net.minecraft.world.entity.player.Player player)) {
             return;
         }
-        float progress = HammerSwing.strikeProgress(player);
-        if (progress < -0.5F) {
+        if (!HammerSwing.isSwinging(player)) {
             return;
         }
+        float progress = HammerSwing.strikeProgress(player);
         var model = event.getRenderer().getModel();
         float swing = Math.min(progress, 1.0F);
         model.rightArm.xRot = swing * 1.55F;
@@ -69,10 +69,10 @@ public final class ClientSetup {
         if (mc.player == null) {
             return;
         }
-        float progress = HammerSwing.strikeProgress(mc.player);
-        if (progress < -0.5F) {
-            return; // 当前没有在锤打
+        if (!HammerSwing.isSwinging(mc.player)) {
+            return;
         }
+        float progress = HammerSwing.strikeProgress(mc.player);
         var pose = event.getPoseStack();
         pose.translate(0.0F, progress * 0.18F, progress * 0.10F);
         pose.mulPose(Axis.XP.rotation(progress * 1.25F));
