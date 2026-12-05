@@ -50,7 +50,16 @@ public final class TableHintOverlay {
             }
             return;
         }
-        mc.gui.setOverlayMessage(hintFor(table), false);
+        Component hint = hintFor(table);
+        if (hint == null) {
+            // 蓄力期（第 5 锤已落下、等结算）不显示任何提示，并把自己写过的那条清掉
+            if (thisHintVisible) {
+                mc.gui.setOverlayMessage(Component.empty(), false);
+                thisHintVisible = false;
+            }
+            return;
+        }
+        mc.gui.setOverlayMessage(hint, false);
         thisHintVisible = true;
     }
 
@@ -71,6 +80,10 @@ public final class TableHintOverlay {
 
     /** 根据台面上现有的东西，给出下一步提示。 */
     private static Component hintFor(EnhancementTableBlockEntity table) {
+        if (table.isBusy()) {
+            // 第 5 锤已落下、正在等结算：这一段不显示任何提示，避免「正在强化中」刷屏
+            return null;
+        }
         boolean hasEquipment = !table.getItem(EnhancementTableBlockEntity.SLOT_EQUIPMENT).isEmpty();
         boolean hasStone = !table.getItem(EnhancementTableBlockEntity.SLOT_STONE).isEmpty();
 

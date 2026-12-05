@@ -76,6 +76,18 @@ public class EnhancementTableBlock extends BaseEntityBlock {
     private static final VoxelShape SHAPE = Block.box(0.0D, 0.0D, 0.0D, 16.0D, 8.0D, 16.0D);
 
     @Override
+    public <T extends BlockEntity> net.minecraft.world.level.block.entity.BlockEntityTicker<T> getTicker(
+            Level level, BlockState state, net.minecraft.world.level.block.entity.BlockEntityType<T> type) {
+        // 只有服务端需要 tick：用来把「第 5 锤」的结算延后到落锤动画落地那一刻
+        if (level.isClientSide) {
+            return null;
+        }
+        return (tickLevel, tickPos, tickState, blockEntity) ->
+                EnhancementTableBlockEntity.serverTick(tickLevel, tickPos, tickState,
+                        (EnhancementTableBlockEntity) blockEntity);
+    }
+
+    @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                              Player player, InteractionHand hand, BlockHitResult hit) {
         BlockEntity blockEntity = level.getBlockEntity(pos);
@@ -85,26 +97,23 @@ public class EnhancementTableBlock extends BaseEntityBlock {
 
         // 锻造锤：锤打一次
         if (stack.is(ModItems.FORGING_HAMMER.get())) {
-            // 客户端：点击当帧就起动画（等网络包会丢掉抬锤的前几帧，看起来「没抬手」）
+            // 客户端：点击当帧就起动画（等网络包会丢掉抬锤的前几帧，看起来「没抬手」）。
+            // 空台 / 蓄力期一律不播动画——用户要求「空敲不做任何动作」。
             if (level.isClientSide) {
-                com.godsmith.client.HammerSwing.start(player.getId());
+                boolean canStrike = table.isBusy() == false
+                        && !table.getItem(EnhancementTableBlockEntity.SLOT_EQUIPMENT).isEmpty();
+                if (canStrike) {
+                    com.godsmith.client.HammerSwing.start(player.getId());
+                }
                 return ItemInteractionResult.CONSUME;
             }
             if (level instanceof ServerLevel serverLevel) {
                 EnhancementTableBlockEntity.StrikeResult result = table.strike(serverLevel, player);
                 // 冷却中什么都不做：既不发动画也不发提示，否则连续点击会刷屏、动画也会被不断重启
-                if (result != EnhancementTableBlockEntity.StrikeResult.COOLDOWN) {
-                    // 自己那份动画由上面的客户端分支负责，这里只广播给旁边的玩家
+                // 空敲 / 冷却 / 蓄力期都保持静默：不广播动画、不弹提示（准星提示已经说明下一步做什么）
+                if (result == EnhancementTableBlockEntity.StrikeResult.SUCCESS) {
                     net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingEntity(
                             player, new com.godsmith.network.HammerSwingPayload(player.getId()));
-                    Component note = switch (result) {
-                        case NO_EQUIPMENT -> Component.translatable("message.godsmith.refine_need_equipment");
-                        case MAX_LEVEL -> Component.translatable("message.godsmith.refine_max_level");
-                        default -> null;
-                    };
-                    if (note != null) {
-                        player.displayClientMessage(note, true);
-                    }
                 }
             }
             // CONSUME 表示「这次点击已被处理」，客户端不会再去播原版挥手动画

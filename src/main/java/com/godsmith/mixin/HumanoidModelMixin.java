@@ -42,8 +42,8 @@ public abstract class HumanoidModelMixin {
         // 注意方向：xRot 为正 = 手臂向后上方翻起（举到肩后），为负 = 向前下方砸。
         // 之前写成负值抬锤，手臂是往前抬的，从背后看几乎看不到动作。
         float swing = Math.max(-1.0F, Math.min(progress, 1.0F));
-        self.rightArm.xRot = 0.45F - swing * 1.55F;
-        self.rightArm.yRot = -0.10F - swing * 0.15F;
+        self.rightArm.xRot = 0.25F - swing * 2.20F;
+        self.rightArm.yRot = -0.10F - swing * 0.20F;
         self.rightArm.zRot = -0.05F;
 
         // 临时诊断：每 4 帧打一条，确认注入真的改到了手臂角度

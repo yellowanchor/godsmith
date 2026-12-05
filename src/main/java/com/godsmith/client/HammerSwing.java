@@ -27,15 +27,28 @@ public final class HammerSwing {
     /** 实体 id → 动画开始的世界刻。 */
     private static final Map<Integer, Long> START_TICK = new HashMap<>();
 
+    /** 上一锤的起始刻，用来在客户端限速（同一秒内连点不重播动画）。 */
+    private static long LAST_START_TICK = -100L;
+
     /** 诊断日志节流（临时，动画确认后删）。 */
     private static long LAST_LOG_MS = 0L;
 
     private HammerSwing() {
     }
 
-    /** 开始播放一次锤打。 */
-    public static void start(int entityId) {
-        START_TICK.put(entityId, gameTime());
+    /**
+     * 开始播放一次锤打。
+     *
+     * @return 是否真的起了动画（冷却期内重复点击会被忽略）
+     */
+    public static boolean start(int entityId) {
+        long now = gameTime();
+        if (now - LAST_START_TICK < LENGTH) {
+            return false;
+        }
+        LAST_START_TICK = now;
+        START_TICK.put(entityId, now);
+        return true;
     }
 
     /** 每个客户端刻清理一次已播完的动画（渲染路径里也会清，这里只是兜底）。 */

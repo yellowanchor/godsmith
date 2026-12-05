@@ -47,6 +47,9 @@ public class EnhancementTableBlockEntity extends BlockEntity {
     /** 敲满几下才结算。 */
     public static final int HITS_REQUIRED = 5;
 
+    /** 第 5 锤之后延迟这么多刻再结算——正好等于落锤动画砸到台面的时刻。 */
+    public static final int SETTLE_DELAY = 10;
+
     /** 两次锤击之间的最小间隔（刻）：1 秒。 */
     public static final int STRIKE_COOLDOWN = 20;
 
@@ -55,6 +58,9 @@ public class EnhancementTableBlockEntity extends BlockEntity {
 
     /** 上一次锤击的游戏刻，用来把锤打速率限制在 1 秒一下。 */
     private long lastStrikeTick = -100L;
+
+    /** 等待结算的世界刻；-1 表示当前没有等待中的结算。 */
+    private long pendingAt = -1L;
 
     public EnhancementTableBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.ENHANCEMENT_TABLE.get(), pos, state);
@@ -152,7 +158,9 @@ public class EnhancementTableBlockEntity extends BlockEntity {
         /** 台面上没有可强化的装备。 */
         NO_EQUIPMENT,
         /** 已经到强化上限。 */
-        MAX_LEVEL
+        MAX_LEVEL,
+        /** 第 5 锤敲完，正在等落锤动画落地后结算。 */
+        BUSY
     }
 
     /**
@@ -161,8 +169,12 @@ public class EnhancementTableBlockEntity extends BlockEntity {
      * @return 敲击结果；调用方据此决定给玩家什么提示
      */
     public StrikeResult strike(ServerLevel level, Player player) {
-        // 先判冷却：空台 / 满级时也要限速，否则按住右键每 4 刻就会重播一次动画
         long now = level.getGameTime();
+        // 第 5 锤落下后到结算之间是「动画蓄力期」：完全静默，既不重播动画也不提示
+        if (this.pendingAt >= 0) {
+            return StrikeResult.BUSY;
+        }
+        // 再判冷却：空台 / 满级时也要限速，否则按住右键每 4 刻就会重播一次动画
         if (now - this.lastStrikeTick < STRIKE_COOLDOWN) {
             return StrikeResult.COOLDOWN;
         }
@@ -184,8 +196,11 @@ public class EnhancementTableBlockEntity extends BlockEntity {
                 4, 0.2, 0.05, 0.2, 0.02);
 
         if (this.hits >= HITS_REQUIRED) {
+            // 不立刻结算：等 SETTLE_DELAY 刻后落锤动画砸到台面时再结算，
+            // 否则会出现「动画还没播完，强化结果已经出来了」。
             this.hits = 0;
-            this.evaluate(level, player, equipment);
+            this.pendingAt = now + SETTLE_DELAY;
+            this.sync();
         }
         return StrikeResult.SUCCESS;
     }
@@ -205,8 +220,7 @@ public class EnhancementTableBlockEntity extends BlockEntity {
             AffixManager.setRefinement(equipment, currentLevel + 1);
             AffixManager.refreshAttributes(equipment, level.registryAccess());
             this.sync();
-            player.displayClientMessage(
-                    Component.translatable("message.godsmith.refine_success", currentLevel + 1), true);
+            notify(player, Component.translatable("message.godsmith.refine_success", currentLevel + 1));
             // 「等级升级满五」= 原版经验升级音效
             level.playSound(null, this.worldPosition, SoundEvents.PLAYER_LEVELUP, SoundSource.BLOCKS, 1.0F, 1.0F);
             level.sendParticles(ParticleTypes.HAPPY_VILLAGER,
@@ -215,27 +229,53 @@ public class EnhancementTableBlockEntity extends BlockEntity {
             return;
         }
 
-        // 失败：先播「东西被烧掉」的音效，再判损坏
-        level.playSound(null, this.worldPosition, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 1.0F, 0.9F);
+        // 失败：先判损坏。碎裂时只播铁砧碎裂音（两个音叠在一起会被熄灭音盖掉）
         if (level.getRandom().nextFloat() < RefineMath.breakChance(currentLevel)) {
             if (this.items.get(SLOT_CHARM).is(ModItems.PROTECTION_CHARM.get())) {
                 this.items.get(SLOT_CHARM).shrink(1);
                 this.sync();
-                player.displayClientMessage(Component.translatable("message.godsmith.charm_used"), true);
+                notify(player, Component.translatable("message.godsmith.charm_used"));
                 return;
             }
             this.items.set(SLOT_EQUIPMENT, ItemStack.EMPTY);
             this.sync();
             // 装备碎掉：用铁砧被砸碎的音效，比熄灭音更有「毁了一件东西」的重量感
-            level.playSound(null, this.worldPosition, SoundEvents.ANVIL_BREAK, SoundSource.BLOCKS, 1.1F, 0.85F);
-            player.displayClientMessage(Component.translatable("message.godsmith.refine_broken"), true);
+            level.playSound(null, this.worldPosition, SoundEvents.ANVIL_BREAK, SoundSource.BLOCKS, 1.2F, 0.85F);
+            notify(player, Component.translatable("message.godsmith.refine_broken"));
             level.sendParticles(ParticleTypes.LARGE_SMOKE,
                     this.worldPosition.getX() + 0.5, this.worldPosition.getY() + 1.1, this.worldPosition.getZ() + 0.5,
                     12, 0.2, 0.2, 0.2, 0.02);
             return;
         }
-        player.displayClientMessage(
-                Component.translatable("message.godsmith.refine_failed", Math.round(chance * 100.0F)), true);
+        // 没碎：才是「东西被烧掉」的熄灭音
+        level.playSound(null, this.worldPosition, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 1.0F, 0.9F);
+        notify(player, Component.translatable("message.godsmith.refine_failed", Math.round(chance * 100.0F)));
+    }
+
+    /** 服务端每刻：等待中的结算到点就执行。 */
+    public static void serverTick(Level level, BlockPos pos, BlockState state, EnhancementTableBlockEntity table) {
+        if (table.pendingAt < 0 || !(level instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        if (serverLevel.getGameTime() < table.pendingAt) {
+            return;
+        }
+        table.pendingAt = -1L;
+        Player owner = serverLevel.getNearestPlayer(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 8.0, false);
+        table.evaluate(serverLevel, owner, table.items.get(SLOT_EQUIPMENT));
+        table.sync();
+    }
+
+    /** 结算可能没有玩家在附近（例如玩家走开了），提示要允许 player 为 null。 */
+    private static void notify(Player player, Component message) {
+        if (player != null) {
+            player.displayClientMessage(message, true);
+        }
+    }
+
+    /** 第 5 锤之后、结算之前的「蓄力期」。 */
+    public boolean isBusy() {
+        return this.pendingAt >= 0;
     }
 
     @Override
@@ -243,6 +283,7 @@ public class EnhancementTableBlockEntity extends BlockEntity {
         super.saveAdditional(tag, registries);
         ContainerHelper.saveAllItems(tag, this.items, registries);
         tag.putInt("Hits", this.hits);
+        tag.putLong("PendingAt", this.pendingAt);
     }
 
     @Override
@@ -251,6 +292,7 @@ public class EnhancementTableBlockEntity extends BlockEntity {
         this.items.clear();
         ContainerHelper.loadAllItems(tag, this.items, registries);
         this.hits = tag.getInt("Hits");
+        this.pendingAt = tag.getLong("PendingAt");
     }
 
     @Override
