@@ -309,8 +309,10 @@ public final class AffixManager {
                 if (affix == null) {
                     continue;
                 }
-                // 词条行只显示名字（数值已经在下面属性明细里），只有物品名后面跟「 +N」
-                affixLines.add(affix.displayName().copy().withStyle(ChatFormatting.AQUA));
+                // 词条行只显示名字（数值已经在下面属性明细里），颜色按词条稀有度走：
+                // common 白 / rare 青 / precious 翠绿 / epic 紫 / legendary 金 / special 红
+                affixLines.add(affix.displayName().copy()
+                        .withStyle(style -> style.withColor(affix.rarity().color())));
             }
         }
         // 名字行存在时词条插在它下面；某些调用方（如 /godsmith test）传进来的是空列表
