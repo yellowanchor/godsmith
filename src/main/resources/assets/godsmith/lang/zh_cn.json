@@ -154,6 +154,8 @@
   "message.godsmith.furnace_casing_done": "外壳已经补齐，下一步在正面中层放铁栏杆、然后倒燃料",
   "message.godsmith.furnace_pick_tier": "先手持想搭的那一级的外壳方块（石砖=一级、下界砖=二级…）再点核心",
   "message.godsmith.furnace_slot_blocked": "还有格子被别的方块占着，先挖掉再继续搭建",
+  "gui.godsmith.furnace.mode.melt": "熔炼",
+  "gui.godsmith.furnace.mode.refine": "回炉",
   "message.godsmith.furnace_wrong_casing": "这一级的外壳要用 {0} 对应的材料，手里的不对",
   "message.godsmith.furnace_need_casing": "先把外壳补齐，再倒岩浆",
   "message.godsmith.furnace_need_true_fire": "四级熔炉要真火熔岩：用真火熔岩桶往燃料槽里倒",

@@ -46,11 +46,16 @@ import net.minecraft.world.level.Level;
  *                   （原版铁矿 = 0.7，这里默认 0.1，可以通过配方 JSON 单独调，属于数值改动不进 Java）
  */
 public record MaterialFurnaceRecipe(Ingredient input, Ingredient catalyst, ItemStack result, int ticks, int tier,
-                                    double experience)
+                                    double experience, String mode)
         implements Recipe<SingleRecipeInput> {
 
     /** 默认耗时：文档里定的是 200 刻（10 秒）。 */
     public static final int DEFAULT_TICKS = 200;
+
+    /** 熔炼模式（矿石/粗矿 → 锭）。 */
+    public static final String MODE_MELT = "melt";
+    /** 回炉模式（坯/锭 + 添加剂 → 精料，有概率出炉渣）。 */
+    public static final String MODE_REFINE = "refine";
 
     /** 默认每个原料给的经验：0.1（比原版铁矿 0.7 保守，因为我们是脚本化量产）。 */
     public static final double DEFAULT_EXPERIENCE = 0.1D;
@@ -68,19 +73,48 @@ public record MaterialFurnaceRecipe(Ingredient input, Ingredient catalyst, ItemS
                     .forGetter(MaterialFurnaceRecipe::ticks),
             com.mojang.serialization.Codec.INT.optionalFieldOf("tier", 1).forGetter(MaterialFurnaceRecipe::tier),
             com.mojang.serialization.Codec.DOUBLE.optionalFieldOf("experience", DEFAULT_EXPERIENCE)
-                    .forGetter(MaterialFurnaceRecipe::experience)
+                    .forGetter(MaterialFurnaceRecipe::experience),
+            // 模式：不写就是 melt（熔炼）。refine = 回炉（坯/锭 + 添加剂 → 精料，可能出炉渣）
+            com.mojang.serialization.Codec.STRING.optionalFieldOf("mode", MODE_MELT)
+                    .forGetter(MaterialFurnaceRecipe::mode)
     ).apply(instance, MaterialFurnaceRecipe::new));
 
-    /** 网络同步用的流编码器：客户端要能拿到配方做预览/查表。 */
+    /**
+     * 网络同步用的流编码器。
+     * <p>
+     * 不用 {@code StreamCodec.composite}：它最多只提供到 6 组参数的重载，而这条记录有 7 个字段
+     * （input / catalyst / result / ticks / tier / experience / mode）。手写一遍更直观，
+     * 顺序必须与 CODEC 一致，改字段时两处一起改。
+     */
     public static final StreamCodec<RegistryFriendlyByteBuf, MaterialFurnaceRecipe> STREAM_CODEC =
-            StreamCodec.composite(
-                    Ingredient.CONTENTS_STREAM_CODEC, MaterialFurnaceRecipe::input,
-                    Ingredient.CONTENTS_STREAM_CODEC, MaterialFurnaceRecipe::catalyst,
-                    ItemStack.STREAM_CODEC, MaterialFurnaceRecipe::result,
-                    ByteBufCodecs.VAR_INT, MaterialFurnaceRecipe::ticks,
-                    ByteBufCodecs.VAR_INT, MaterialFurnaceRecipe::tier,
-                    ByteBufCodecs.DOUBLE, MaterialFurnaceRecipe::experience,
-                    MaterialFurnaceRecipe::new);
+            StreamCodec.of(
+                    (buf, recipe) -> {
+                        Ingredient.CONTENTS_STREAM_CODEC.encode(buf, recipe.input());
+                        Ingredient.CONTENTS_STREAM_CODEC.encode(buf, recipe.catalyst());
+                        ItemStack.STREAM_CODEC.encode(buf, recipe.result());
+                        buf.writeVarInt(recipe.ticks());
+                        buf.writeVarInt(recipe.tier());
+                        buf.writeDouble(recipe.experience());
+                        buf.writeUtf(recipe.mode());
+                    },
+                    buf -> new MaterialFurnaceRecipe(
+                            Ingredient.CONTENTS_STREAM_CODEC.decode(buf),
+                            Ingredient.CONTENTS_STREAM_CODEC.decode(buf),
+                            ItemStack.STREAM_CODEC.decode(buf),
+                            buf.readVarInt(),
+                            buf.readVarInt(),
+                            buf.readDouble(),
+                            buf.readUtf()));
+
+    /** 是不是回炉配方。 */
+    public boolean isRefine() {
+        return MODE_REFINE.equals(this.mode);
+    }
+
+    /** 这条配方在当前炉子模式下用不用得上（0=熔炼，1=回炉）。 */
+    public boolean modeMatches(int furnaceMode) {
+        return this.isRefine() == (furnaceMode == 1);
+    }
 
     /** 这条配方要不要催化剂（JSON 里写了 catalyst 就要）。 */
     public boolean needsCatalyst() {

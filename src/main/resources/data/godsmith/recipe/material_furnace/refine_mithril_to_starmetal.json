@@ -1,0 +1,17 @@
+{
+  "type": "godsmith:material_furnace",
+  "input": {
+    "item": "godsmith:mithril_ingot"
+  },
+  "catalyst": {
+    "item": "minecraft:amethyst_shard"
+  },
+  "result": {
+    "id": "godsmith:starmetal_ingot",
+    "count": 1
+  },
+  "ticks": 160,
+  "tier": 4,
+  "experience": 0.7,
+  "mode": "refine"
+}

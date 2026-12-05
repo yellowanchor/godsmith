@@ -43,7 +43,7 @@ public class MaterialFurnaceMenu extends AbstractContainerMenu {
     /** 客户端构造：只拿到坐标，槽位内容由服务端同步下来（和原版熔炉一样）。 */
     public MaterialFurnaceMenu(int containerId, Inventory playerInventory, FriendlyByteBuf buf) {
         this(containerId, playerInventory, new SimpleContainer(MaterialFurnaceCoreBlockEntity.SLOT_COUNT),
-                new SimpleContainerData(4), ContainerLevelAccess.NULL);
+                new SimpleContainerData(5), ContainerLevelAccess.NULL);
     }
 
     private MaterialFurnaceMenu(int containerId, Inventory playerInventory, Container container,
@@ -115,6 +115,27 @@ public class MaterialFurnaceMenu extends AbstractContainerMenu {
 
     public int getTier() {
         return this.data.get(MaterialFurnaceCoreBlockEntity.DATA_TIER);
+    }
+
+    /** 当前模式：0 = 熔炼，1 = 回炉。 */
+    public int getMode() {
+        return this.data.get(MaterialFurnaceCoreBlockEntity.DATA_MODE);
+    }
+
+    /**
+     * GUI 上的「熔炼 ⇄ 回炉」按钮。
+     * <p>
+     * 走原版现成的按钮点击通道：客户端 {@code gameMode.handleInventoryButtonClick(containerId, id)}，
+     * 服务端在 {@link #clickMenuButton} 里处理 —— 不用自己发自定义包。
+     */
+    @Override
+    public boolean clickMenuButton(Player player, int id) {
+        if (id == 0 && this.container instanceof MaterialFurnaceCoreBlockEntity furnace) {
+            furnace.toggleMode();
+            this.broadcastChanges();
+            return true;
+        }
+        return false;
     }
 
     @Override

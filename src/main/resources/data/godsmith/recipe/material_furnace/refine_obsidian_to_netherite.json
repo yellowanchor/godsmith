@@ -1,0 +1,17 @@
+{
+  "type": "godsmith:material_furnace",
+  "input": {
+    "item": "godsmith:obsidian_ingot"
+  },
+  "catalyst": {
+    "item": "minecraft:blaze_powder"
+  },
+  "result": {
+    "id": "godsmith:netherite_billet",
+    "count": 1
+  },
+  "ticks": 160,
+  "tier": 3,
+  "experience": 0.7,
+  "mode": "refine"
+}

@@ -60,6 +60,8 @@ public class MaterialFurnaceCoreBlockEntity extends BlockEntity implements Conta
     public static final int DATA_TIER = 2;
     /** 是否已接入燃料源（岩浆 / 真火熔岩）。界面靠它决定箭头画岩浆还是空箭头。 */
     public static final int DATA_FUELED = 3;
+    /** 工作模式：0 = 熔炼（矿石/粗矿 → 锭），1 = 回炉（坯/锭 + 添加剂 → 精料）。 */
+    public static final int DATA_MODE = 4;
 
     private final NonNullList<ItemStack> items = NonNullList.withSize(SLOT_COUNT, ItemStack.EMPTY);
     private int progress;
@@ -67,6 +69,14 @@ public class MaterialFurnaceCoreBlockEntity extends BlockEntity implements Conta
     private int tier;
     /** 缓存「燃料源是否就位」，每 20 刻重算一次，避免每 tick 扫多方块。 */
     private boolean fueled;
+
+    /**
+     * 工作模式：0 = 熔炼，1 = 回炉。
+     * <p>
+     * 两种模式共用同一台炉子与同一组槽位（不新做机器），靠配方 JSON 的 {@code mode} 字段分流：
+     * 熔炼吃矿石/粗矿出锭，回炉吃坯/锭 + 添加剂出精料，回炉有概率出炉渣。
+     */
+    private int mode;
 
     /**
      * 玩家正在搭的**目标等级**：手持某一级外壳材料右键核心时登记。
@@ -100,6 +110,7 @@ public class MaterialFurnaceCoreBlockEntity extends BlockEntity implements Conta
                 case DATA_TOTAL -> MaterialFurnaceCoreBlockEntity.this.totalTicks;
                 case DATA_TIER -> MaterialFurnaceCoreBlockEntity.this.tier;
                 case DATA_FUELED -> MaterialFurnaceCoreBlockEntity.this.fueled ? 1 : 0;
+                case DATA_MODE -> MaterialFurnaceCoreBlockEntity.this.mode;
                 default -> 0;
             };
         }
@@ -111,7 +122,7 @@ public class MaterialFurnaceCoreBlockEntity extends BlockEntity implements Conta
 
         @Override
         public int getCount() {
-            return 4;
+            return 5;
         }
     };
 
@@ -147,6 +158,24 @@ public class MaterialFurnaceCoreBlockEntity extends BlockEntity implements Conta
             this.buildTier = tier;
             this.setChanged();
         }
+    }
+
+    public int getMode() {
+        return this.mode;
+    }
+
+    public void setMode(int mode) {
+        int clamped = Math.max(0, Math.min(1, mode));
+        if (clamped != this.mode) {
+            this.mode = clamped;
+            this.progress = 0; // 换模式等于换了一套配方，进度必须归零
+            this.setChanged();
+        }
+    }
+
+    /** GUI 按钮：熔炼 ⇄ 回炉。 */
+    public void toggleMode() {
+        this.setMode(this.mode == 0 ? 1 : 0);
     }
 
     /** 四级炉剩余熔炼次数（一~三级恒为 0，不参与判定）。 */
@@ -259,6 +288,24 @@ public class MaterialFurnaceCoreBlockEntity extends BlockEntity implements Conta
         Godsmith.LOGGER.info("[熔炉经验] 原料={} 每份={} 数量={} 炉级={} → 本次+{}",
                 input.getHoverName().getString(), perItem, batch, this.tier,
                 (float) (perItem * batch * Math.max(1, this.tier)));
+        // 回炉有概率出货失败 → 变成炉渣（坯与添加剂一起消失，只留炉渣；用户 2026-12-05 定的口径）
+        // 匹配的添加剂能压低失败率：每点共享特性 -forge.refineAdditiveBonus%
+        ItemStack made = recipe.result().copy();
+        boolean slagged = false;
+        if (recipe.isRefine()) {
+            int chance = com.godsmith.config.GodsmithConfig.SLAG_CHANCE.get();
+            int shared = com.godsmith.smith.MaterialQualityTable.sharedTraits(input, catalyst);
+            chance -= Math.min(2, shared) * com.godsmith.config.GodsmithConfig.REFINE_ADDITIVE_BONUS.get();
+            chance = Math.max(0, chance);
+            slagged = this.level.random.nextInt(100) < chance;
+            if (slagged) {
+                made = new ItemStack(com.godsmith.registry.ModItems.SLAG.get());
+            }
+            Godsmith.LOGGER.info("[回炉] 原料={} 添加剂={} 共享特性={} 炉渣概率={}% 结果={}",
+                    input.getHoverName().getString(),
+                    catalyst.isEmpty() ? "无" : catalyst.getHoverName().getString(),
+                    shared, chance, slagged ? "炉渣" : "精料");
+        }
         input.shrink(batch);
         if (recipe.needsCatalyst()) {
             catalyst.shrink(batch);
@@ -269,7 +316,6 @@ public class MaterialFurnaceCoreBlockEntity extends BlockEntity implements Conta
         if (this.tier >= 4) {
             this.fuelUses = Math.max(0, this.fuelUses - batch);
         }
-        ItemStack made = recipe.result().copy();
         made.setCount(made.getCount() * batch);
         if (output.isEmpty()) {
             this.items.set(SLOT_OUTPUT, made);
@@ -287,11 +333,29 @@ public class MaterialFurnaceCoreBlockEntity extends BlockEntity implements Conta
     }
 
     private Optional<RecipeHolder<MaterialFurnaceRecipe>> findRecipe(ItemStack stack) {
+        return this.findRecipe(stack, this.mode);
+    }
+
+    /**
+     * 按「物品 + 模式」找配方。
+     * <p>
+     * 不能用 {@code getRecipeFor}：它只返回**第一条**匹配的配方，而熔炼/回炉的输入可能撞车
+     * （铁坯既是回炉原料，也可能被某条熔炼配方收），那样切模式就没效果了。
+     * 这里自己遍历一遍，先按模式筛，再按物品匹配。
+     */
+    private Optional<RecipeHolder<MaterialFurnaceRecipe>> findRecipe(ItemStack stack, int wantMode) {
         if (this.level == null || stack.isEmpty()) {
             return Optional.empty();
         }
-        return this.level.getRecipeManager().getRecipeFor(
-                com.godsmith.registry.ModRecipeTypes.MATERIAL_FURNACE.get(), new SingleRecipeInput(stack), this.level);
+        SingleRecipeInput input = new SingleRecipeInput(stack);
+        for (RecipeHolder<MaterialFurnaceRecipe> holder
+                : this.level.getRecipeManager().getAllRecipesFor(com.godsmith.registry.ModRecipeTypes.MATERIAL_FURNACE.get())) {
+            MaterialFurnaceRecipe recipe = holder.value();
+            if (recipe.modeMatches(wantMode) && recipe.matches(input, this.level)) {
+                return Optional.of(holder);
+            }
+        }
+        return Optional.empty();
     }
 
     /** 批量产出时产物槽放不放得下（一次炼一组）。 */
@@ -337,6 +401,11 @@ public class MaterialFurnaceCoreBlockEntity extends BlockEntity implements Conta
     /** 这个物品是不是本炉能烧的（给方块右键提示与自动投放用）。 */
     public boolean accepts(ItemStack stack) {
         return !stack.isEmpty() && findRecipe(stack).isPresent();
+    }
+
+    /** 换个模式后还能不能烧（GUI 切模式时提示用）。 */
+    public boolean acceptsInMode(ItemStack stack, int wantMode) {
+        return !stack.isEmpty() && findRecipe(stack, wantMode).isPresent();
     }
 
     /** 方块被拆时把料吐出来。 */
@@ -457,6 +526,7 @@ public class MaterialFurnaceCoreBlockEntity extends BlockEntity implements Conta
         tag.putInt("Progress", this.progress);
         tag.putInt("TotalTicks", this.totalTicks);
         tag.putFloat("StoredExperience", this.storedExperience);
+        tag.putInt("Mode", this.mode);
         tag.putInt("BuildTier", this.buildTier);
         tag.putInt("FuelUses", this.fuelUses);
         net.minecraft.world.ContainerHelper.saveAllItems(tag, this.items, registries);
@@ -469,6 +539,7 @@ public class MaterialFurnaceCoreBlockEntity extends BlockEntity implements Conta
         this.progress = tag.getInt("Progress");
         this.totalTicks = tag.contains("TotalTicks") ? tag.getInt("TotalTicks") : MaterialFurnaceRecipe.DEFAULT_TICKS;
         this.storedExperience = tag.getFloat("StoredExperience");
+        this.mode = tag.getInt("Mode");
         this.buildTier = tag.getInt("BuildTier");
         this.fuelUses = tag.getInt("FuelUses");
         this.items.clear();

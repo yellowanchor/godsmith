@@ -344,6 +344,8 @@ ZH.update({
     "message.godsmith.furnace_casing_done": "外壳已经补齐，下一步在正面中层放铁栏杆、然后倒燃料",
     "message.godsmith.furnace_pick_tier": "先手持想搭的那一级的外壳方块（石砖=一级、下界砖=二级…）再点核心",
     "message.godsmith.furnace_slot_blocked": "还有格子被别的方块占着，先挖掉再继续搭建",
+    "gui.godsmith.furnace.mode.melt": "熔炼",
+    "gui.godsmith.furnace.mode.refine": "回炉",
     "message.godsmith.furnace_wrong_casing": "这一级的外壳要用 {0} 对应的材料，手里的不对",
     "message.godsmith.furnace_need_casing": "先把外壳补齐，再倒岩浆",
     "message.godsmith.furnace_need_true_fire": "四级熔炉要「真火熔岩」：用真火熔岩桶往燃料槽里倒",
@@ -360,6 +362,8 @@ EN.update({
     "message.godsmith.furnace_casing_done": "Casing complete - next place iron bars in the front middle, then pour fuel",
     "message.godsmith.furnace_pick_tier": "Hold the casing for the tier you want (stone bricks = I, nether bricks = II...) and click the core",
     "message.godsmith.furnace_slot_blocked": "Some slots are occupied by other blocks - clear them first",
+    "gui.godsmith.furnace.mode.melt": "Smelting",
+    "gui.godsmith.furnace.mode.refine": "Refining",
     "message.godsmith.furnace_wrong_casing": "This tier needs {0} casing - the block in your hand is wrong",
     "message.godsmith.furnace_need_casing": "Complete the casing before pouring lava",
     "message.godsmith.furnace_need_lava": "This slot is the lava basin: right-click it with a full lava bucket",
@@ -873,6 +877,27 @@ for _id, (_in, _out, _ticks, _tier) in _MATERIAL_FURNACE_RECIPES.items():
         "result": {"id": _out, "count": 1},
         "ticks": _ticks,
         "tier": _tier,
+    })
+
+# 回炉配方（mode=refine）：坯/锭 + 催化剂（可选）+ 160 刻，8% 概率出炉渣（forge.slagChance）
+_REFINE_RECIPES = {
+    "refine_iron_billet_to_steel_ingot": ("godsmith:iron_billet", "minecraft:coal", "godsmith:steel_ingot", 160, 1),
+    "refine_copper_billet_to_bronze_ingot": ("godsmith:copper_billet", "minecraft:iron_ingot", "godsmith:bronze_ingot", 160, 1),
+    "refine_steel_ingot_to_refined_iron": ("godsmith:steel_ingot", "minecraft:coal", "godsmith:refined_iron_ingot", 160, 2),
+    "refine_refined_iron_to_obsidian": ("godsmith:refined_iron_ingot", "minecraft:obsidian", "godsmith:obsidian_ingot", 160, 3),
+    "refine_obsidian_to_netherite": ("godsmith:obsidian_ingot", "minecraft:blaze_powder", "godsmith:netherite_billet", 160, 3),
+    "refine_mithril_to_starmetal": ("godsmith:mithril_ingot", "minecraft:amethyst_shard", "godsmith:starmetal_ingot", 160, 4),
+}
+for _rid, (_in, _cat, _out, _ticks, _tier) in _REFINE_RECIPES.items():
+    dump(DATA / f"godsmith/recipe/material_furnace/{_rid}.json", {
+        "type": "godsmith:material_furnace",
+        "input": {"item": _in},
+        "catalyst": {"item": _cat},
+        "result": {"id": _out, "count": 1},
+        "ticks": _ticks,
+        "tier": _tier,
+        "experience": 0.7,
+        "mode": "refine",
     })
 
 dump(DATA / "minecraft/tags/block/mineable/pickaxe.json", {

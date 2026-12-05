@@ -1,0 +1,17 @@
+{
+  "type": "godsmith:material_furnace",
+  "input": {
+    "item": "godsmith:iron_billet"
+  },
+  "catalyst": {
+    "item": "minecraft:coal"
+  },
+  "result": {
+    "id": "godsmith:steel_ingot",
+    "count": 1
+  },
+  "ticks": 160,
+  "tier": 1,
+  "experience": 0.7,
+  "mode": "refine"
+}

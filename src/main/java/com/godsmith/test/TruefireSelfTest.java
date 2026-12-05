@@ -38,18 +38,21 @@ public final class TruefireSelfTest {
     private static final long TICK_CATALYST = 420L;
     /** 真火熔岩流体自检的世界刻。 */
     private static final long TICK_FLUID = 480L;
+    private static final long TICK_REFINE = 540L;
 
     private static boolean batchDone;
     private static boolean magmaDone;
     private static boolean catalystDone;
     private static boolean fluidDone;
+    private static boolean refineDone;
 
     private TruefireSelfTest() {
     }
 
     @SubscribeEvent
     public static void onTick(ServerTickEvent.Post event) {
-        if (!TestMode.isAutoSelfTest() || (batchDone && magmaDone && catalystDone && fluidDone)) {
+        if (!TestMode.isAutoSelfTest()
+                || (batchDone && magmaDone && catalystDone && fluidDone && refineDone)) {
             return;
         }
         ServerLevel level = event.getServer().overworld();
@@ -77,6 +80,10 @@ public final class TruefireSelfTest {
         if (!fluidDone && now >= TICK_FLUID) {
             fluidDone = true;
             testFluid(level, player);
+        }
+        if (!refineDone && now >= TICK_REFINE) {
+            refineDone = true;
+            testRefine(level, player);
         }
     }
 
@@ -216,6 +223,75 @@ public final class TruefireSelfTest {
      * 这里不真的「倒」流体（需要玩家手持 + 复杂上下文），而是直接放方块读 {@code FluidState}，
      * 再读桶的燃料时长 —— 两项能覆盖「注册对了」「数据图生效了」这两个最容易静默失败的点。
      */
+    /**
+     * 回炉模式验证：切到 refine 后，坯 + 添加剂应当产出精料，并有概率出炉渣。
+     * <p>
+     * 跑 40 炉（每炉 1 个铁坯 + 1 份煤），统计产物里精料/炉渣的比例（8% 期望约 3 个炉渣）；
+     * 再把模式切回熔炼，验证同一份铁坯**不会**被回炉配方吃掉（mode 过滤真的生效）。
+     */
+    private static void testRefine(ServerLevel level, ServerPlayer player) {
+        BlockPos pos = player.blockPosition().offset(10, 0, 0);
+        level.setBlockAndUpdate(pos, ModBlocks.MATERIAL_FURNACE_CORE.get().defaultBlockState());
+        if (!(level.getBlockEntity(pos) instanceof MaterialFurnaceCoreBlockEntity furnace)) {
+            Godsmith.LOGGER.warn("[回炉自检] 方块实体没建出来，跳过");
+            return;
+        }
+        furnace.setTier(4); // 四级才能炼玄石→下界合金坯
+        furnace.setMode(1); // 回炉
+
+        // A 组：铁坯 + 煤炭（共享 hardenable → 失败率从 8% 降到 2%）
+        int aProducts = 0;
+        int aSlags = 0;
+        for (int round = 0; round < 200; round++) {
+            furnace.setItem(MaterialFurnaceCoreBlockEntity.SLOT_INPUT, new ItemStack(ModItems.IRON_BILLET.get(), 1));
+            furnace.setItem(MaterialFurnaceCoreBlockEntity.SLOT_CATALYST, new ItemStack(Items.COAL, 1));
+            furnace.setItem(MaterialFurnaceCoreBlockEntity.SLOT_OUTPUT, ItemStack.EMPTY);
+            for (int i = 0; i < 170; i++) {
+                furnace.serverTick();
+            }
+            ItemStack out = furnace.getItem(MaterialFurnaceCoreBlockEntity.SLOT_OUTPUT);
+            if (out.is(ModItems.SLAG.get())) {
+                aSlags += out.getCount();
+            } else {
+                aProducts += out.getCount();
+            }
+        }
+
+        // B 组：玄石锭 + 烈焰粉（无共享特性 → 基线 8%）
+        int bProducts = 0;
+        int bSlags = 0;
+        for (int round = 0; round < 200; round++) {
+            furnace.setItem(MaterialFurnaceCoreBlockEntity.SLOT_INPUT, new ItemStack(ModItems.OBSIDIAN_INGOT.get(), 1));
+            furnace.setItem(MaterialFurnaceCoreBlockEntity.SLOT_CATALYST, new ItemStack(Items.BLAZE_POWDER, 1));
+            furnace.setItem(MaterialFurnaceCoreBlockEntity.SLOT_OUTPUT, ItemStack.EMPTY);
+            for (int i = 0; i < 170; i++) {
+                furnace.serverTick();
+            }
+            ItemStack out = furnace.getItem(MaterialFurnaceCoreBlockEntity.SLOT_OUTPUT);
+            if (out.is(ModItems.SLAG.get())) {
+                bSlags += out.getCount();
+            } else {
+                bProducts += out.getCount();
+            }
+        }
+
+        // 切回熔炼：铁坯不是熔炼原料，应当不推进、不产出（验证 mode 过滤生效）
+        furnace.setMode(0);
+        furnace.setItem(MaterialFurnaceCoreBlockEntity.SLOT_INPUT, new ItemStack(ModItems.IRON_BILLET.get(), 1));
+        furnace.setItem(MaterialFurnaceCoreBlockEntity.SLOT_CATALYST, ItemStack.EMPTY);
+        furnace.setItem(MaterialFurnaceCoreBlockEntity.SLOT_OUTPUT, ItemStack.EMPTY);
+        for (int i = 0; i < 170; i++) {
+            furnace.serverTick();
+        }
+        boolean meltIgnoresBillet = furnace.getItem(MaterialFurnaceCoreBlockEntity.SLOT_OUTPUT).isEmpty();
+        furnace.setItem(MaterialFurnaceCoreBlockEntity.SLOT_INPUT, ItemStack.EMPTY);
+        furnace.setItem(MaterialFurnaceCoreBlockEntity.SLOT_CATALYST, ItemStack.EMPTY);
+        level.removeBlock(pos, false);
+        Godsmith.LOGGER.info(
+                "[回炉自检] A 组 铁坯+煤炭(共享1→2%)：精料={} 炉渣={}（期望≈4）｜B 组 玄石锭+烈焰粉(基线8%)：精料={} 炉渣={}（期望≈16）｜熔炼模式忽略铁坯={}",
+                aProducts, aSlags, bProducts, bSlags, meltIgnoresBillet);
+    }
+
     private static void testFluid(ServerLevel level, ServerPlayer player) {
         var key = net.minecraft.core.registries.BuiltInRegistries.FLUID.getKey(
                 com.godsmith.registry.ModFluids.TRUE_FIRE_LAVA.get());

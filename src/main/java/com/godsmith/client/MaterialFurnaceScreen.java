@@ -4,6 +4,7 @@ import com.godsmith.menu.MaterialFurnaceMenu;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -28,11 +29,29 @@ public class MaterialFurnaceScreen extends AbstractContainerScreen<MaterialFurna
     private static final int ARROW_W = 24;
     private static final int ARROW_H = 16;
 
+    private Button modeButton;
+
     public MaterialFurnaceScreen(MaterialFurnaceMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
         this.imageWidth = IMAGE_WIDTH;
         this.imageHeight = IMAGE_HEIGHT;
         this.inventoryLabelY = this.imageHeight - 94;
+    }
+
+    @Override
+    protected void init() {
+        super.init();
+        // 模式按钮：面板底部左侧（玩家背包上方那条空白带），点一下切换熔炼/回炉
+        this.modeButton = Button.builder(modeLabel(this.menu.getMode()), button ->
+                        this.minecraft.gameMode.handleInventoryButtonClick(this.menu.containerId, 0))
+                .bounds(this.leftPos + 8, this.topPos + 66, 60, 14)
+                .build();
+        this.addRenderableWidget(this.modeButton);
+    }
+
+    private static Component modeLabel(int mode) {
+        return Component.translatable(mode == 1 ? "gui.godsmith.furnace.mode.refine"
+                                                : "gui.godsmith.furnace.mode.melt");
     }
 
     /** 箭头遮罩 sprite：箭头内部透明、外部是面板底色，盖在熔岩动画上就得到「箭头里的熔岩」。 */
@@ -79,6 +98,18 @@ public class MaterialFurnaceScreen extends AbstractContainerScreen<MaterialFurna
             String label = "Lv." + tier;
             graphics.drawString(this.font, label,
                     this.leftPos + IMAGE_WIDTH - 12 - this.font.width(label), this.topPos + 6, 0x8B8B8B);
+        }
+    }
+
+    @Override
+    protected void containerTick() {
+        super.containerTick();
+        // 服务端可能被别人切了模式：标签每刻跟一次（成本可忽略，只是一个字符串比较）
+        if (this.modeButton != null) {
+            Component label = modeLabel(this.menu.getMode());
+            if (!label.equals(this.modeButton.getMessage())) {
+                this.modeButton.setMessage(label);
+            }
         }
     }
 

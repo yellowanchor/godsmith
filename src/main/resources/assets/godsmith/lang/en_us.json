@@ -168,6 +168,8 @@
   "message.godsmith.furnace_casing_done": "Casing complete - next place iron bars in the front middle, then pour fuel",
   "message.godsmith.furnace_pick_tier": "Hold the casing for the tier you want (stone bricks = I, nether bricks = II...) and click the core",
   "message.godsmith.furnace_slot_blocked": "Some slots are occupied by other blocks - clear them first",
+  "gui.godsmith.furnace.mode.melt": "Smelting",
+  "gui.godsmith.furnace.mode.refine": "Refining",
   "message.godsmith.furnace_wrong_casing": "This tier needs {0} casing - the block in your hand is wrong",
   "message.godsmith.furnace_need_casing": "Complete the casing before pouring lava",
   "message.godsmith.furnace_need_lava": "This slot is the lava basin: right-click it with a full lava bucket",

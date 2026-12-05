@@ -43,6 +43,8 @@ public final class GodsmithConfig {
     public static final ModConfigSpec.BooleanValue SET_BONUS_CREATIVE_FLIGHT;
     public static final ModConfigSpec.IntValue SET_BONUS_REGEN_TICKS;
     public static final ModConfigSpec.IntValue TRUEFIRE_LAVA_USES;
+    public static final ModConfigSpec.IntValue SLAG_CHANCE;
+    public static final ModConfigSpec.IntValue REFINE_ADDITIVE_BONUS;
 
     /* 装备锻造台（铁砧） */
     public static final ModConfigSpec.IntValue FORGE_ANVIL_CHANCE;
@@ -106,6 +108,14 @@ public final class GodsmithConfig {
             .comment("特殊词条的最高等级（1~3）")
             .defineInRange("maxSpecialLevel", 3, 1, 3);
         b.pop();
+
+        b.comment("锻造铁砧 / 回炉（docs/内容清单.md §二·C）").push("forge");
+        SLAG_CHANCE = b
+                .comment("回炉失败率（%）：失败时坯与添加剂一起消失，只产出炉渣")
+                .defineInRange("slagChance", 8, 0, 100);
+        REFINE_ADDITIVE_BONUS = b
+                .comment("回炉时每一点「共享特性」降低多少个百分点失败率（最多计 2 点）")
+                .defineInRange("refineAdditiveBonus", 6, 0, 100);
 
         b.comment("材料熔炉（docs/多方块结构.md §二·A）").push("furnace");
         TRUEFIRE_LAVA_USES = b
