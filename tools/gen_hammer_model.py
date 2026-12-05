@@ -246,14 +246,17 @@ def build_model():
         "textures": {"0": "godsmith:item/forging_hammer_3d",
                      "particle": "godsmith:item/forging_hammer_3d"},
         "elements": elements,
-        # 手持姿势：照抄原版重锤 item/handheld_mace 的变换（比剑的 handheld 更大更靠前），
-        # 这样第三人称、第一人称的握持角度和挥动动作都与武器一致；
-        # 若继承 block/block 的默认 display，会变成「捧着方块」的姿势。
+        # 手持姿势：不能照抄原版重锤的 [0,-90,55]。
+        # 重锤是 2D 贴图（薄片），绕 Y 转 -90 只是让薄片侧过来；
+        # 我们的锤子是真实 3D 方块，锤头在 X 方向宽 9.6，绕 Y 一转就把
+        # 这个宽度转进了 Z（对着镜头），看起来就成了「横在手臂上、锤头朝下」。
+        # 所以第三人称只保留 Z 轴的倾斜（把锤子斜插进手里，锤头朝上偏左），
+        # 不再做 Y 轴旋转；第一人称同理，倾斜小一点。
         "display": {
-            "thirdperson_righthand": {"rotation": [0, -90, 55], "translation": [0, 4.0, 1.0], "scale": [1, 1, 1]},
-            "thirdperson_lefthand": {"rotation": [0, 90, -55], "translation": [0, 4.0, 1.0], "scale": [1, 1, 1]},
-            "firstperson_righthand": {"rotation": [0, -90, 25], "translation": [0, 3.0, 0.8], "scale": [0.9, 0.9, 0.9]},
-            "firstperson_lefthand": {"rotation": [0, 90, -25], "translation": [0, 3.0, 0.8], "scale": [0.9, 0.9, 0.9]},
+            "thirdperson_righthand": {"rotation": [0, 0, 55], "translation": [0, 4.0, 1.0], "scale": [1, 1, 1]},
+            "thirdperson_lefthand": {"rotation": [0, 0, -55], "translation": [0, 4.0, 1.0], "scale": [1, 1, 1]},
+            "firstperson_righthand": {"rotation": [0, 0, 25], "translation": [0, 3.0, 0.8], "scale": [0.9, 0.9, 0.9]},
+            "firstperson_lefthand": {"rotation": [0, 0, -25], "translation": [0, 3.0, 0.8], "scale": [0.9, 0.9, 0.9]},
             "ground": {"rotation": [0, 0, 0], "translation": [0, 3, 0], "scale": [0.25, 0.25, 0.25]},
             "fixed": {"rotation": [0, 180, 0], "scale": [0.5, 0.5, 0.5]},
             "gui": {"rotation": [30, 225, 0], "scale": [0.625, 0.625, 0.625]}
