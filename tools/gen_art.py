@@ -218,8 +218,8 @@ if __name__ == "__main__":
         ("item/affix_template", affix_template()),
         ("item/protection_charm", protection_charm()),
         ("block/tabletop_top", tabletop_top()),
-        ("block/enhancement_table_side", tabletop_side()),
-        ("block/enhancement_table_bottom", tabletop_bottom()),
+        ("block/tabletop_side", tabletop_side()),
+        ("block/tabletop_bottom", tabletop_bottom()),
     ]
     for rel, img in arts:
         out = TEX / f"{rel}.png"
