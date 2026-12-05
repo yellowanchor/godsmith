@@ -42,6 +42,7 @@ public final class GodsmithConfig {
     public static final ModConfigSpec.BooleanValue SET_BONUS_ENABLED;
     public static final ModConfigSpec.BooleanValue SET_BONUS_CREATIVE_FLIGHT;
     public static final ModConfigSpec.IntValue SET_BONUS_REGEN_TICKS;
+    public static final ModConfigSpec.IntValue TRUEFIRE_LAVA_USES;
 
     /* 装备锻造台（铁砧） */
     public static final ModConfigSpec.IntValue FORGE_ANVIL_CHANCE;
@@ -105,6 +106,11 @@ public final class GodsmithConfig {
             .comment("特殊词条的最高等级（1~3）")
             .defineInRange("maxSpecialLevel", 3, 1, 3);
         b.pop();
+
+        b.comment("材料熔炉（docs/多方块结构.md §二·A）").push("furnace");
+        TRUEFIRE_LAVA_USES = b
+                .comment("四级炉一池真火熔岩能炼多少件物品（默认 10000，对应桶的 2,000,000 刻燃烧时长）")
+                .defineInRange("truefireLavaUses", 10000, 1, 1000000);
 
         b.comment("锻造锤").push("hammer");
         HAMMER_SOULBOUND = b

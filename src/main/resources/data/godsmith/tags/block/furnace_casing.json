@@ -1,9 +1,8 @@
 {
   "values": [
-    "minecraft:stone_bricks",
-    "minecraft:cracked_stone_bricks",
-    "minecraft:mossy_stone_bricks",
-    "minecraft:chiseled_stone_bricks",
-    "minecraft:bricks"
+    "#godsmith:furnace_casing/tier1",
+    "#godsmith:furnace_casing/tier2",
+    "#godsmith:furnace_casing/tier3",
+    "#godsmith:furnace_casing/tier4"
   ]
 }

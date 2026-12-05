@@ -341,7 +341,10 @@ ZH.update({
     "message.godsmith.furnace_formed": "材料熔炉成型：{0}（Lv.{1}）",
     "message.godsmith.furnace_missing": "结构不完整，还缺：{0}",
     "message.godsmith.furnace_input_full": "原料槽已满",
-    "message.godsmith.furnace_casing_done": "外壳已经补齐，下一步在正面中层放铁栏杆、底层中心倒岩浆",
+    "message.godsmith.furnace_casing_done": "外壳已经补齐，下一步在正面中层放铁栏杆、然后倒燃料",
+    "message.godsmith.furnace_pick_tier": "先手持想搭的那一级的外壳方块（石砖=一级、下界砖=二级…）再点核心",
+    "message.godsmith.furnace_slot_blocked": "还有格子被别的方块占着，先挖掉再继续搭建",
+    "message.godsmith.furnace_wrong_casing": "这一级的外壳要用 {0} 对应的材料，手里的不对",
     "message.godsmith.furnace_need_casing": "先把外壳补齐，再倒岩浆",
     "message.godsmith.furnace_need_true_fire": "四级熔炉要「真火熔岩」：用真火熔岩桶往燃料槽里倒",
     "message.godsmith.furnace_need_lava": "这一格是岩浆槽：手持岩浆桶右键往这里倒",
@@ -354,7 +357,10 @@ EN.update({
     "message.godsmith.furnace_formed": "Material furnace formed: {0} (Lv.{1})",
     "message.godsmith.furnace_missing": "Structure incomplete, missing: {0}",
     "message.godsmith.furnace_input_full": "Input slot is full",
-    "message.godsmith.furnace_casing_done": "Casing complete - next place iron bars in the front middle, then pour lava",
+    "message.godsmith.furnace_casing_done": "Casing complete - next place iron bars in the front middle, then pour fuel",
+    "message.godsmith.furnace_pick_tier": "Hold the casing for the tier you want (stone bricks = I, nether bricks = II...) and click the core",
+    "message.godsmith.furnace_slot_blocked": "Some slots are occupied by other blocks - clear them first",
+    "message.godsmith.furnace_wrong_casing": "This tier needs {0} casing - the block in your hand is wrong",
     "message.godsmith.furnace_need_casing": "Complete the casing before pouring lava",
     "message.godsmith.furnace_need_lava": "This slot is the lava basin: right-click it with a full lava bucket",
     "message.godsmith.furnace_need_true_fire": "Tier 4 furnace needs True Fire Lava: pour it with a True Fire Lava bucket",
@@ -809,15 +815,45 @@ dump(ASSETS / "blockstates/material_furnace_core.json", {
     },
 })
 
-# 外壳标签：多方块结构只认这个标签，玩家可以用任意石砖系方块围炉子
-dump(DATA / "godsmith/tags/block/furnace_casing.json", {
-    "values": [
+# 外壳标签：四级各一套（用户 2026-12-06 定的「每一级重新建造」：
+# 外壳材料随级变化，玩家拿哪一级的砖点核心就搭哪一级）。
+# 现在用原版方块占位，等 134 方块体系落地后只改这里的清单，Java 代码不用动。
+_FURNACE_CASING = {
+    "tier1": [
         "minecraft:stone_bricks",
         "minecraft:cracked_stone_bricks",
         "minecraft:mossy_stone_bricks",
         "minecraft:chiseled_stone_bricks",
         "minecraft:bricks",
-    ]
+    ],
+    # 二级：耐火砖系（占位用下界砖）
+    "tier2": [
+        "minecraft:nether_bricks",
+        "minecraft:red_nether_bricks",
+        "minecraft:cracked_nether_bricks",
+        "minecraft:chiseled_nether_bricks",
+    ],
+    # 三级：玄石砖系（占位用深板岩瓦 + 黑石砖）
+    "tier3": [
+        "minecraft:polished_blackstone_bricks",
+        "minecraft:cracked_polished_blackstone_bricks",
+        "minecraft:deepslate_tiles",
+        "minecraft:cracked_deepslate_tiles",
+    ],
+    # 四级：下界合金砖系（占位用黑石 / 镀金黑石）
+    "tier4": [
+        "minecraft:blackstone",
+        "minecraft:polished_blackstone",
+        "minecraft:gilded_blackstone",
+    ],
+}
+
+for _tier, _values in _FURNACE_CASING.items():
+    dump(DATA / f"godsmith/tags/block/furnace_casing/{_tier}.json", {"values": _values})
+
+# 联合标签：任何一级的外壳都算（判断「手里这东西能不能搭炉子」用）
+dump(DATA / "godsmith/tags/block/furnace_casing.json", {
+    "values": [f"#godsmith:furnace_casing/{tier}" for tier in _FURNACE_CASING]
 })
 
 # 熔炼配方：粗矿 → 锭（200 刻）；矿石直接炼（400 刻，作为懒得挖粗矿时的替代路径）

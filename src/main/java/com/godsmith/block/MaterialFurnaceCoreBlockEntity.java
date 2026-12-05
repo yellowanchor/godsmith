@@ -69,6 +69,22 @@ public class MaterialFurnaceCoreBlockEntity extends BlockEntity implements Conta
     private boolean fueled;
 
     /**
+     * 玩家正在搭的**目标等级**：手持某一级外壳材料右键核心时登记。
+     * <p>
+     * 为什么放在方块实体里：未成型的核心 blockstate 的 tier 还是 0，
+     * 而「补哪一格的缺口」必须先知道要搭几级（二级的外壳和一级完全不在一个位置）。
+     * 方块实体跟着核心走，拆下来再放会重建，不会把旧等级带过去。
+     */
+    private int buildTier;
+
+    /**
+     * 四级炉剩余还能炼多少件（一池真火熔岩 10000 件）。
+     * <p>
+     * 一~三级不消耗岩浆，这个值一直是 0（不参与判定）；四级灌满一池时重置。
+     */
+    private int fuelUses;
+
+    /**
      * 炉子里暂存的经验（像原版熔炉）：
      * 烧完一批就累加，**不立刻给玩家**，等玩家从产物槽取走东西时才发。
      * 好处是「谁取谁拿经验」，和原版手感一致。
@@ -122,6 +138,28 @@ public class MaterialFurnaceCoreBlockEntity extends BlockEntity implements Conta
         return this.tier;
     }
 
+    public int getBuildTier() {
+        return this.buildTier;
+    }
+
+    public void setBuildTier(int tier) {
+        if (tier != this.buildTier) {
+            this.buildTier = tier;
+            this.setChanged();
+        }
+    }
+
+    /** 四级炉剩余熔炼次数（一~三级恒为 0，不参与判定）。 */
+    public int getFuelUses() {
+        return this.fuelUses;
+    }
+
+    /** 灌满一池真火熔岩时调用：把剩余次数重置成配置值（默认 10000）。 */
+    public void resetFuelUses() {
+        this.fuelUses = this.tier >= 4 ? com.godsmith.config.GodsmithConfig.TRUEFIRE_LAVA_USES.get() : 0;
+        this.setChanged();
+    }
+
     /** 燃料源（岩浆 / 真火熔岩）是否就位。 */
     /**
      * 取走炉内已攒的整点经验，余数（0~0.99）留在炉子里等下次。
@@ -167,6 +205,11 @@ public class MaterialFurnaceCoreBlockEntity extends BlockEntity implements Conta
                 this.fueled = nowFueled;
                 this.setChanged();
             }
+        }
+        // 四级是一池真火熔岩烧 10000 件：烧完就不动了（fueled 也跟着变 false，界面箭头熄灭）
+        if (this.tier >= 4 && this.fuelUses <= 0 && this.fueled) {
+            this.fueled = false;
+            this.setChanged();
         }
         ItemStack input = this.items.get(SLOT_INPUT);
         if (input.isEmpty()) {
@@ -222,6 +265,9 @@ public class MaterialFurnaceCoreBlockEntity extends BlockEntity implements Conta
             if (catalyst.isEmpty()) {
                 this.items.set(SLOT_CATALYST, ItemStack.EMPTY);
             }
+        }
+        if (this.tier >= 4) {
+            this.fuelUses = Math.max(0, this.fuelUses - batch);
         }
         ItemStack made = recipe.result().copy();
         made.setCount(made.getCount() * batch);
@@ -411,6 +457,8 @@ public class MaterialFurnaceCoreBlockEntity extends BlockEntity implements Conta
         tag.putInt("Progress", this.progress);
         tag.putInt("TotalTicks", this.totalTicks);
         tag.putFloat("StoredExperience", this.storedExperience);
+        tag.putInt("BuildTier", this.buildTier);
+        tag.putInt("FuelUses", this.fuelUses);
         net.minecraft.world.ContainerHelper.saveAllItems(tag, this.items, registries);
     }
 
@@ -421,6 +469,8 @@ public class MaterialFurnaceCoreBlockEntity extends BlockEntity implements Conta
         this.progress = tag.getInt("Progress");
         this.totalTicks = tag.contains("TotalTicks") ? tag.getInt("TotalTicks") : MaterialFurnaceRecipe.DEFAULT_TICKS;
         this.storedExperience = tag.getFloat("StoredExperience");
+        this.buildTier = tag.getInt("BuildTier");
+        this.fuelUses = tag.getInt("FuelUses");
         this.items.clear();
         net.minecraft.world.ContainerHelper.loadAllItems(tag, this.items, registries);
     }

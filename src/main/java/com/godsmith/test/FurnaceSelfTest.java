@@ -139,7 +139,7 @@ public final class FurnaceSelfTest {
 
         Godsmith.LOGGER.info(
                 "[熔炉自检] 自动搭建：右键 {} 次、放下 {} 块（应 {}）｜岩浆={}｜成型前 tier={} 成型后 tier={} 检测={} 缺料={}｜菜单={}｜产物铁锭={}",
-                clicks, placed, FurnaceStructure.shellCount(1), lavaPlaced, beforeShell, tier, detected,
+                clicks, placed, FurnaceStructure.shellCount(1) - FurnaceStructure.poolCells(1).size(), lavaPlaced, beforeShell, tier, detected,
                 missing == null ? "无" : missing, menu, produced);
 
         // 收尾：炉子留在原地，方便肉眼确认外观与发光
@@ -162,6 +162,72 @@ public final class FurnaceSelfTest {
                 formedFurnace != null ? formedFurnace.getProgress() : -1,
                 formedFurnace != null ? formedFurnace.getTotalTicks() : -1);
         Godsmith.LOGGER.info("[熔炉自检] 测试炉保留在 {}, {}, {}（可走过去看；挖掉不影响存档）",
+                core.getX(), core.getY(), core.getZ());
+
+        runTier2(level, player);
+    }
+
+    /**
+     * 二级炉用例：验证「每一级重新建造」的三件事。
+     * <ol>
+     *   <li>手持二级外壳（下界砖）点核心 → 目标等级记成 2，并且**拿一级石砖继续点会被拒绝**；</li>
+     *   <li>二级是 5×4×5、燃料池 2×2 —— 搭完应该 `matches(tier=2)` 为真、`tier=1` 为假；</li>
+     *   <li>一桶岩浆灌满 2×2 池（`poolCells(2).size() == 4`）。</li>
+     * </ol>
+     */
+    private static void runTier2(ServerLevel level, ServerPlayer player) {
+        BlockPos core = player.blockPosition().offset(-8, 0, 4);
+        net.minecraft.core.Direction facing = net.minecraft.core.Direction.EAST;
+        // 清场 + 垫地板（5×4×5 的体量，多留一圈余量）
+        for (int dy = -1; dy <= 5; dy++) {
+            for (int dz = -3; dz <= 4; dz++) {
+                for (int dx = -3; dx <= 3; dx++) {
+                    BlockPos pos = FurnaceStructure.at(core, facing, dx, dy, dz);
+                    level.setBlockAndUpdate(pos, dy == -1 ? Blocks.STONE.defaultBlockState()
+                                                          : Blocks.AIR.defaultBlockState());
+                }
+            }
+        }
+        level.setBlockAndUpdate(core, ModBlocks.MATERIAL_FURNACE_CORE.get().defaultBlockState()
+                .setValue(MaterialFurnaceCoreBlock.FACING, facing));
+
+        // ① 先拿二级材料点一下：目标等级应当变成 2
+        ItemStack nether = new ItemStack(Items.NETHER_BRICKS, 128);
+        MaterialFurnaceCoreBlock.rightClickWithItem(level, core, player, nether);
+        int buildTier = level.getBlockEntity(core) instanceof MaterialFurnaceCoreBlockEntity be ? be.getBuildTier() : -1;
+
+        // ② 故意用一级石砖再点一次：应当被拒绝（材料等级不符），且不消耗
+        ItemStack wrong = new ItemStack(Items.STONE_BRICKS, 8);
+        int wrongBefore = wrong.getCount();
+        MaterialFurnaceCoreBlock.rightClickWithItem(level, core, player, wrong);
+        boolean rejected = wrong.getCount() == wrongBefore;
+
+        // ③ 继续用二级材料把外壳补完（上面那次成功点击已经放下 1 块，先记上）
+        int placed = 1;
+        for (int i = 0; i < 200; i++) {
+            int before = nether.getCount();
+            MaterialFurnaceCoreBlock.rightClickWithItem(level, core, player, nether);
+            if (nether.getCount() < before) {
+                placed++;
+            }
+        }
+        // ④ 铁栏杆 + 岩浆（一桶灌满 2×2 池）
+        ItemStack bars = new ItemStack(Items.IRON_BARS, 8);
+        MaterialFurnaceCoreBlock.rightClickWithItem(level, core, player, bars);
+        ItemStack bucket = new ItemStack(Items.LAVA_BUCKET);
+        boolean fueled = MaterialFurnaceCoreBlock.rightClickWithItem(level, core, player, bucket);
+
+        int tier = level.getBlockState(core).getValue(MaterialFurnaceCoreBlock.TIER);
+        int cells = FurnaceStructure.poolCells(2).size();
+        boolean match2 = FurnaceStructure.matches(level, core, 2);
+        boolean match1 = FurnaceStructure.matches(level, core, 1);
+        String missing = FurnaceStructure.firstMissing(level, core, 2);
+        Godsmith.LOGGER.info(
+                "[熔炉自检] 二级炉：目标等级={} 石砖被拒={} 放下={} 块（应 {}）｜燃料={}｜tier={} 池格={} matches(2)={} matches(1)={} 缺料={}",
+                buildTier, rejected, placed,
+                FurnaceStructure.shellCount(2) - FurnaceStructure.poolCells(2).size() - 1, fueled, tier, cells,
+                match2, match1, missing == null ? "无" : missing);
+        Godsmith.LOGGER.info("[熔炉自检] 二级炉保留在 {}, {}, {}（5×4×5，可走过去看）",
                 core.getX(), core.getY(), core.getZ());
     }
 }
