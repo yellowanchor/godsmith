@@ -10,7 +10,12 @@ import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.fml.loading.FMLEnvironment;
 
@@ -41,7 +46,12 @@ public final class TestCommands {
                 Commands.literal("gs")
                         .requires(source -> source.hasPermission(2))
                         .then(Commands.literal("reload")
-                                .executes(context -> reload(context.getSource()))));
+                                .executes(context -> reload(context.getSource())))
+                        .then(Commands.literal("test")
+                                .then(Commands.literal("setup")
+                                        .executes(context -> testSetup(context.getSource())))
+                                .then(Commands.literal("reset")
+                                        .executes(context -> testReset(context.getSource())))));
     }
 
     /**
@@ -125,5 +135,114 @@ public final class TestCommands {
             target.getInventory().setChanged();
         }
         return count;
+    }
+
+    /** 测试假人的实体 id（装了 MmmMmmMmmMmm 才有）。 */
+    private static final ResourceLocation TARGET_DUMMY = ResourceLocation.parse("dummmmmmy:target_dummy");
+
+    /**
+     * {@code /gs test setup}：一键把「测强化台 / 测锻造台 / 测词条」要用的东西全给到玩家，
+     * 并在面前放一个假人（没装 MmmMmmMmmMmm 就跳过，不报错）。
+     */
+    private static int testSetup(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        int given = 0;
+
+        // 两件不同部位、不同等级的成品：直接能看到「+N」与词条行
+        ItemStack sword = new ItemStack(Items.NETHERITE_SWORD);
+        AffixManager.addAffix(sword, Godsmith.id("sharp"));
+        AffixManager.addAffix(sword, Godsmith.id("swift"));
+        AffixManager.setRefinement(sword, 2);
+        AffixManager.refreshAttributes(sword, player.level().registryAccess());
+        given += give(player, sword);
+
+        ItemStack chestplate = new ItemStack(Items.NETHERITE_CHESTPLATE);
+        AffixManager.addAffix(chestplate, Godsmith.id("warding"));
+        AffixManager.addAffix(chestplate, Godsmith.id("toughness"));
+        AffixManager.setRefinement(chestplate, 3);
+        AffixManager.refreshAttributes(chestplate, player.level().registryAccess());
+        given += give(player, chestplate);
+
+        // 消耗品与工具：强化石、护符、锻造模板、强化台、锻造锤
+        given += give(player, new ItemStack(com.godsmith.registry.ModItems.REINFORCEMENT_STONE.get(), 32));
+        given += give(player, new ItemStack(com.godsmith.registry.ModItems.PROTECTION_CHARM.get(), 4));
+        given += give(player, new ItemStack(com.godsmith.registry.ModItems.AFFIX_TEMPLATE.get(), 8));
+        given += give(player, new ItemStack(com.godsmith.registry.ModBlocks.ENHANCEMENT_TABLE.get().asItem(), 1));
+        given += give(player, new ItemStack(com.godsmith.registry.ModItems.FORGING_HAMMER.get(), 1));
+
+        boolean dummy = spawnDummy(player);
+        int total = given;
+        Godsmith.LOGGER.info("[test] /gs test setup：给了 {} 件物品，假人={}", total, dummy);
+        source.sendSuccess(() -> Component.translatable(dummy
+                ? "command.godsmith.test_setup"
+                : "command.godsmith.test_setup_nodummy", total), false);
+        return Command.SINGLE_SUCCESS;
+    }
+
+    /**
+     * {@code /gs test reset}：清掉背包里的神匠物品、并清掉周围的测试假人，
+     * 方便反复跑同一套测试而不被上一轮的残留干扰。
+     */
+    private static int testReset(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        int removedItems = 0;
+        for (List<ItemStack> container : List.of(player.getInventory().items, player.getInventory().armor, player.getInventory().offhand)) {
+            for (ItemStack stack : container) {
+                if (!stack.isEmpty() && isGodsmithItem(stack)) {
+                    stack.setCount(0);
+                    removedItems++;
+                }
+            }
+        }
+        ItemStack carried = player.containerMenu.getCarried();
+        if (!carried.isEmpty() && isGodsmithItem(carried)) {
+            player.containerMenu.setCarried(ItemStack.EMPTY);
+            removedItems++;
+        }
+        player.getInventory().setChanged();
+        player.containerMenu.broadcastChanges();
+
+        int removedDummies = 0;
+        for (Entity entity : player.level().getEntitiesOfClass(Entity.class, player.getBoundingBox().inflate(48.0))) {
+            if (entity.getType().builtInRegistryHolder().key().location().equals(TARGET_DUMMY)) {
+                entity.discard();
+                removedDummies++;
+            }
+        }
+
+        Godsmith.LOGGER.info("[test] /gs test reset：清掉 {} 件物品、{} 个假人", removedItems, removedDummies);
+        int items = removedItems;
+        int dummies = removedDummies;
+        source.sendSuccess(() -> Component.translatable("command.godsmith.test_reset", items, dummies), false);
+        return Command.SINGLE_SUCCESS;
+    }
+
+    /** 物品的命名空间是不是 godsmith（用于 reset 时清理）。 */
+    private static boolean isGodsmithItem(ItemStack stack) {
+        return stack.getItem().builtInRegistryHolder().key().location().getNamespace().equals(Godsmith.MODID);
+    }
+
+    /** 把物品塞进背包，塞不下就掉在脚下。 */
+    private static int give(ServerPlayer player, ItemStack stack) {
+        if (!player.getInventory().add(stack)) {
+            player.drop(stack, false);
+        }
+        return 1;
+    }
+
+    /** 在玩家正前方 3 格放一个假人；没装对应模组就返回 false。 */
+    private static boolean spawnDummy(ServerPlayer player) {
+        if (!BuiltInRegistries.ENTITY_TYPE.containsKey(TARGET_DUMMY)) {
+            return false;
+        }
+        EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.get(TARGET_DUMMY);
+        Entity entity = type.create(player.level());
+        if (entity == null) {
+            return false;
+        }
+        var pos = player.position();
+        var look = player.getLookAngle();
+        entity.moveTo(pos.x + look.x * 3.0, pos.y, pos.z + look.z * 3.0, player.getYRot(), 0.0F);
+        return player.level().addFreshEntity(entity);
     }
 }
