@@ -81,6 +81,7 @@ public final class TruefireSelfTest {
         furnace.setItem(MaterialFurnaceCoreBlockEntity.SLOT_INPUT, ItemStack.EMPTY);
         furnace.setItem(MaterialFurnaceCoreBlockEntity.SLOT_OUTPUT, ItemStack.EMPTY);
         furnace.setItem(MaterialFurnaceCoreBlockEntity.SLOT_INPUT, new ItemStack(Items.RAW_IRON, 64));
+        float before1 = furnace.getStoredExperience();
 
         // 先跑 1 刻让方块实体自己按配方把 totalTicks 填好，再跑满整个周期
         furnace.serverTick();
@@ -93,15 +94,33 @@ public final class TruefireSelfTest {
         int left = furnace.getItem(MaterialFurnaceCoreBlockEntity.SLOT_INPUT).getCount();
         Godsmith.LOGGER.info("[批量熔炼] 投入=64 粗铁 周期={} 刻｜产出={}×{}｜剩余原料={}",
                 total, out.getCount(), out.isEmpty() ? "空" : out.getHoverName().getString(), left);
-        // 经验：64 个原料 × 0.1 = 6.4 点，应该先存着、取产物时才给
-        float stored = furnace.getStoredExperience();
-        int whole = furnace.takeExperience();
-        float rest = furnace.getStoredExperience();
-        Godsmith.LOGGER.info("[批量熔炼] 炉内经验={} → 取出整点={} → 余数={}（期望 6.4 / 6 / 0.4）",
-                stored, whole, rest);
         if (out.getCount() != 64 || left != 0) {
             Godsmith.LOGGER.warn("[批量熔炼] 与期望不符（期望 64×铁锭、剩余 0）");
         }
+
+        // 经验 = 原版熔炼经验 × 数量 × 炉级。64 个粗铁：原版 0.7/个，一级炉 → 44.8。
+        // 用「增量」比较而不是绝对值：方块实体的真实 ticker 也会推进进度，
+        // 绝对值里可能混进半炉的余数，看起来像倍率不对（实测差过 0.8）。
+        float tier1 = furnace.getStoredExperience() - before1;
+        Godsmith.LOGGER.info("[熔炉经验] 一级炉 64 个粗铁 本次增加={}（原版 0.7×64×1=44.8）", tier1);
+        furnace.takeExperience();
+
+        float before4 = furnace.getStoredExperience();
+        furnace.setTier(4);
+        furnace.setItem(MaterialFurnaceCoreBlockEntity.SLOT_OUTPUT, ItemStack.EMPTY);
+        furnace.setItem(MaterialFurnaceCoreBlockEntity.SLOT_INPUT, new ItemStack(Items.RAW_IRON, 64));
+        furnace.serverTick();
+        int total4 = furnace.getTotalTicks();
+        for (int i = 0; i < total4 + 2; i++) {
+            furnace.serverTick();
+        }
+        float tier4 = furnace.getStoredExperience() - before4;
+        Godsmith.LOGGER.info("[熔炉经验] 四级炉 64 个粗铁 本次增加={}（应是一级炉的 4 倍={}）",
+                tier4, tier1 * 4.0F);
+        if (Math.abs(tier4 - tier1 * 4.0F) > 0.05F) {
+            Godsmith.LOGGER.warn("[熔炉经验] 倍率与期望不符（一级 {} / 四级 {}）", tier1, tier4);
+        }
+        furnace.takeExperience();
     }
 
     /** 真火岩浆块：僵尸站在上面，潜行与否都应受 10 点伤害。 */

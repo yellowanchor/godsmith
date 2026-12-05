@@ -1,5 +1,6 @@
 package com.godsmith.block;
 
+import com.godsmith.Godsmith;
 import com.godsmith.recipe.MaterialFurnaceRecipe;
 import com.godsmith.registry.ModBlockEntities;
 import com.godsmith.smith.FurnaceStructure;
@@ -21,6 +22,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -194,9 +196,16 @@ public class MaterialFurnaceCoreBlockEntity extends BlockEntity implements Conta
             return;
         }
         this.progress = 0;
+        // 经验必须在 input.shrink 之前算：查原版熔炼配方要拿「原料本身」，
+        // 先扣数量的话拿到的是空栈，永远查不到 → 悄悄退回配方里的 0.1，看起来就像「经验被吞了」
+        double perItem = this.vanillaExperience(input, recipe);
+        // 经验 = 原版同种原料的熔炼经验 × 数量 × 炉级
+        // （一级炉和原版一致，二级 ×2、三级 ×3、四级 ×4；原版查不到才退回配方里写的 experience）
+        this.storedExperience += (float) (perItem * batch * Math.max(1, this.tier));
+        Godsmith.LOGGER.info("[熔炉经验] 原料={} 每份={} 数量={} 炉级={} → 本次+{}",
+                input.getHoverName().getString(), perItem, batch, this.tier,
+                (float) (perItem * batch * Math.max(1, this.tier)));
         input.shrink(batch);
-        // 经验按「每个原料」结算：配方里写 0.1 就是每个原料 0.1 点
-        this.storedExperience += (float) (recipe.experience() * batch);
         ItemStack made = recipe.result().copy();
         made.setCount(made.getCount() * batch);
         if (output.isEmpty()) {
@@ -223,6 +232,24 @@ public class MaterialFurnaceCoreBlockEntity extends BlockEntity implements Conta
     }
 
     /** 批量产出时产物槽放不放得下（一次炼一组）。 */
+    /**
+     * 原版熔炉烧同一个东西给多少经验。
+     * <p>
+     * 为什么现查而不是把 0.7 写进配方：原版的 0.7（铁矿）/ 1.0（金矿）以后可能被 mojang 调整，
+     * 玩家的其它模组也可能给同一原料注册不同的熔炼配方 —— 现查永远跟当前版本一致。
+     * 只有原版压根没有这条熔炼时（自造材料），才退回我们的配方字段。
+     */
+    private double vanillaExperience(ItemStack input, MaterialFurnaceRecipe recipe) {
+        if (!(this.level instanceof ServerLevel serverLevel)) {
+            return recipe.experience();
+        }
+        SingleRecipeInput probe = new SingleRecipeInput(input.copyWithCount(1));
+        return serverLevel.getRecipeManager()
+                .getRecipeFor(RecipeType.SMELTING, probe, serverLevel)
+                .map(holder -> (double) holder.value().getExperience())
+                .orElse((double) recipe.experience());
+    }
+
     private static boolean canAcceptBatch(ItemStack current, ItemStack result, int batch) {
         int amount = result.getCount() * batch;
         if (current.isEmpty()) {
