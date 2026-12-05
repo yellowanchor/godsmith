@@ -288,10 +288,12 @@ def build_model():
         # 所以第三人称只保留 Z 轴的倾斜（把锤子斜插进手里，锤头朝上偏左），
         # 不再做 Y 轴旋转；第一人称同理，倾斜小一点。
         "display": {
-            "thirdperson_righthand": {"rotation": [0, -35, 18], "translation": [0, 4.0, 1.0], "scale": [1, 1, 1]},
-            "thirdperson_lefthand": {"rotation": [0, 35, -18], "translation": [0, 4.0, 1.0], "scale": [1, 1, 1]},
-            "firstperson_righthand": {"rotation": [0, -35, 12], "translation": [0, 3.0, 0.8], "scale": [0.9, 0.9, 0.9]},
-            "firstperson_lefthand": {"rotation": [0, 35, -12], "translation": [0, 3.0, 0.8], "scale": [0.9, 0.9, 0.9]},
+            # 完全照抄原版 item/handheld（剑就是这样拿的）：绕 Y 转 -90 把锤头宽度转到前后方向，
+            # 再绕 Z 倾斜 55 度，于是锤头在前上方、锤柄顺着拳心朝下。
+            "thirdperson_righthand": {"rotation": [0, -90, 55], "translation": [0, 4.0, 0.5], "scale": [0.85, 0.85, 0.85]},
+            "thirdperson_lefthand": {"rotation": [0, 90, -55], "translation": [0, 4.0, 0.5], "scale": [0.85, 0.85, 0.85]},
+            "firstperson_righthand": {"rotation": [0, -90, 25], "translation": [1.13, 3.2, 1.13], "scale": [0.68, 0.68, 0.68]},
+            "firstperson_lefthand": {"rotation": [0, 90, -25], "translation": [1.13, 3.2, 1.13], "scale": [0.68, 0.68, 0.68]},
             "ground": {"rotation": [0, 0, 0], "translation": [0, 3, 0], "scale": [0.25, 0.25, 0.25]},
             "fixed": {"rotation": [0, 180, 0], "scale": [0.5, 0.5, 0.5]},
             "gui": {"rotation": [30, 225, 0], "scale": [0.625, 0.625, 0.625]}
