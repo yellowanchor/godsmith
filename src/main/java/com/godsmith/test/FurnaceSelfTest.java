@@ -77,22 +77,32 @@ public final class FurnaceSelfTest {
 
         int beforeShell = FurnaceStructure.detectTier(level, core);
 
-        // ① 手持石砖连点右键：一格一格自动搭
+        // ① 手持石砖连点右键：一格一格自动搭（碰到正面中层的观察窗会拒绝并提示要铁栏杆）
         ItemStack bricks = new ItemStack(Items.STONE_BRICKS, 64);
         int clicks = 0;
         int placed = 0;
-        for (int i = 0; i < 40 && placed < FurnaceStructure.shellCount(1); i++) {
+        for (int i = 0; i < 40; i++) {
             clicks++;
             int before = 64 - bricks.getCount();
-            MaterialFurnaceCoreBlock.rightClickWithItem(level, core, player, bricks);
+            boolean ok = MaterialFurnaceCoreBlock.rightClickWithItem(level, core, player, bricks);
             if (64 - bricks.getCount() > before) {
                 placed++;
+            } else if (!ok) {
+                break; // 卡在观察窗 / 岩浆槽：换手持物品，模拟玩家的正常操作
             }
         }
 
-        // ② 手持岩浆桶右键：灌岩浆 → 这一刻成型
+        // ② 手持铁栏杆补正面中层的观察窗
+        ItemStack bars = new ItemStack(Items.IRON_BARS, 8);
+        int barsBefore = bars.getCount();
+        MaterialFurnaceCoreBlock.rightClickWithItem(level, core, player, bars);
+        boolean barsPlaced = bars.getCount() < barsBefore;
+
+        // ③ 手持岩浆桶右键：往底层中心倒岩浆 → 这一刻成型
         ItemStack bucket = new ItemStack(Items.LAVA_BUCKET);
         boolean lavaPlaced = MaterialFurnaceCoreBlock.rightClickWithItem(level, core, player, bucket);
+        Godsmith.LOGGER.info("[熔炉自检] 石砖 {} 次 / 放下 {} 块｜铁栏杆={}｜岩浆={}",
+                clicks, placed, barsPlaced, lavaPlaced);
 
         int tier = level.getBlockState(core).getValue(MaterialFurnaceCoreBlock.TIER);
         int detected = FurnaceStructure.detectTier(level, core);

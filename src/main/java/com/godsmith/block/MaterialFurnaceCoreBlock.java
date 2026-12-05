@@ -96,7 +96,8 @@ public class MaterialFurnaceCoreBlock extends Block implements EntityBlock {
         }
 
         // ① 手持外壳方块 → 自动补一格
-        if (isCasingItem(stack)) {
+        // 外壳方块或铁栏杆（观察窗）都走「补齐下一个缺口」这条路径
+        if (isCasingItem(stack) || stack.is(Items.IRON_BARS)) {
             return placeNextCasing(level, pos, player, stack, state, furnace)
                     ? ItemInteractionResult.SUCCESS : ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
@@ -136,11 +137,32 @@ public class MaterialFurnaceCoreBlock extends Block implements EntityBlock {
                     .withStyle(ChatFormatting.YELLOW), true);
             return false;
         }
-        // 缺口如果其实是「岩浆位」，则这一步不该用外壳去填（墙会挡住岩浆）
-        if (target.equals(core.offset(FurnaceStructure.lavaOffset(tier)))
-                && !level.getBlockState(target).is(Blocks.LAVA)
-                && FurnaceStructure.isShell(0, 1, FurnaceStructure.radiusOf(tier), tier)) {
-            // 理论上 lavaOffset 一定在内部、不在外壳上；这里只做防御
+        // 缺的是岩浆槽：这时候放方块会把炉心糊死，提示玩家去倒岩浆
+        if (target.equals(core.offset(FurnaceStructure.lavaOffset(tier)))) {
+            player.displayClientMessage(Component.translatable("message.godsmith.furnace_need_lava")
+                    .withStyle(ChatFormatting.GOLD), true);
+            return false;
+        }
+        // 缺的是观察窗：只接受铁栏杆（用户布局里正面中层那格）
+        if (target.equals(core.offset(FurnaceStructure.windowOffset(tier)))) {
+            if (!held.is(Items.IRON_BARS)) {
+                player.displayClientMessage(Component.translatable("message.godsmith.furnace_need_bars")
+                        .withStyle(ChatFormatting.YELLOW), true);
+                return false;
+            }
+            level.setBlock(target, Blocks.IRON_BARS.defaultBlockState(), Block.UPDATE_ALL);
+            level.playSound(null, target, SoundEvents.METAL_PLACE, SoundSource.BLOCKS, 0.8F, 1.2F);
+            if (!player.isCreative()) {
+                held.shrink(1);
+            }
+            tryForm(level, core, player, state);
+            furnace.setChanged();
+            return true;
+        }
+        if (!isCasingItem(held)) {
+            // 缺的是外壳格子，但手里拿的是别的东西（比如铁栏杆已经放完了）
+            player.displayClientMessage(Component.translatable("message.godsmith.furnace_need_casing")
+                    .withStyle(ChatFormatting.YELLOW), true);
             return false;
         }
         if (!level.getBlockState(target).canBeReplaced()) {
@@ -162,8 +184,9 @@ public class MaterialFurnaceCoreBlock extends Block implements EntityBlock {
     private boolean fillLava(Level level, BlockPos core, Player player, ItemStack held, BlockState state) {
         int tier = Math.max(1, state.getValue(TIER));
         BlockPos target = core.offset(FurnaceStructure.lavaOffset(tier));
-        BlockPos casingGap = FurnaceStructure.nextToBuild(level, core, tier);
-        if (casingGap != null && !casingGap.equals(target)) {
+        String missing = FurnaceStructure.firstMissing(level, core, tier);
+        if (missing != null && !missing.startsWith("岩浆")) {
+            // 外壳或铁栏杆还没齐：岩浆会顺着缺口流出去，先拦住
             player.displayClientMessage(Component.translatable("message.godsmith.furnace_need_casing")
                     .withStyle(ChatFormatting.RED), true);
             return false;

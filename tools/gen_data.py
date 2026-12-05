@@ -329,8 +329,10 @@ ZH.update({
     "message.godsmith.furnace_formed": "材料熔炉成型：{0}（Lv.{1}）",
     "message.godsmith.furnace_missing": "结构不完整，还缺：{0}",
     "message.godsmith.furnace_input_full": "原料槽已满",
-    "message.godsmith.furnace_casing_done": "外壳已经补齐，下一步在炉心正下方倒岩浆",
+    "message.godsmith.furnace_casing_done": "外壳已经补齐，下一步在正面中层放铁栏杆、底层中心倒岩浆",
     "message.godsmith.furnace_need_casing": "先把外壳补齐，再倒岩浆",
+    "message.godsmith.furnace_need_lava": "这一格是岩浆槽：手持岩浆桶右键往这里倒",
+    "message.godsmith.furnace_need_bars": "正面中层要放铁栏杆（观察窗），其余缺格继续用外壳补齐",
     "message.godsmith.furnace_lava_done": "岩浆已就位，熔炉开始工作",
 })
 EN.update({
@@ -338,8 +340,10 @@ EN.update({
     "message.godsmith.furnace_formed": "Material furnace formed: {0} (Lv.{1})",
     "message.godsmith.furnace_missing": "Structure incomplete, missing: {0}",
     "message.godsmith.furnace_input_full": "Input slot is full",
-    "message.godsmith.furnace_casing_done": "Casing complete - now pour lava under the core",
+    "message.godsmith.furnace_casing_done": "Casing complete - next place iron bars in the front middle, then pour lava",
     "message.godsmith.furnace_need_casing": "Complete the casing before pouring lava",
+    "message.godsmith.furnace_need_lava": "This slot is the lava basin: right-click it with a full lava bucket",
+    "message.godsmith.furnace_need_bars": "The front middle needs iron bars as a viewing window",
     "message.godsmith.furnace_lava_done": "Lava in place, furnace is running",
 })
 

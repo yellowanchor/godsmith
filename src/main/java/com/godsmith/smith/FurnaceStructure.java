@@ -63,9 +63,31 @@ public final class FurnaceStructure {
         return SIZES[tier - 1][1];
     }
 
-    /** 岩浆所在位置：内部中心、贴着地面那一层（相对核心）。 */
+    /**
+     * 岩浆槽：底层、核心正后方那一格（用户 2026-12-05 给的布局：
+     * 底层「石砖 石砖 石砖／石砖 岩浆 石砖／石砖 核心 石砖」）。
+     * 它在底面内部，不属于外壳，必须单独灌岩浆。
+     */
     public static BlockPos lavaOffset(int tier) {
-        return new BlockPos(0, 1, radiusOf(tier));
+        return new BlockPos(0, 0, radiusOf(tier));
+    }
+
+    /**
+     * 观察窗：中间层正面中间那一格，结构要求是铁栏杆（用户布局里写的「铁栏杆」）。
+     * 铁栏杆不挡视线，玩家能透过它看到里面的岩浆，所以它既是外壳位置又要单独判定。
+     */
+    public static BlockPos windowOffset(int tier) {
+        return new BlockPos(0, Math.min(1, heightOf(tier) - 2), 0);
+    }
+
+    /** 某一格是不是岩浆槽（不算外壳）。 */
+    public static boolean isLavaSlot(int dx, int dy, int dz, int tier) {
+        return dx == 0 && dy == 0 && dz == radiusOf(tier);
+    }
+
+    /** 某一格是不是观察窗（不算普通外壳）。 */
+    public static boolean isWindowSlot(int dx, int dy, int dz, int tier) {
+        return dx == 0 && dy == windowOffset(tier).getY() && dz == 0;
     }
 
     /**
@@ -73,6 +95,9 @@ public final class FurnaceStructure {
      * 核心自己虽然是外壳位置，但由核心方块占据，调用方要跳过。
      */
     public static boolean isShell(int dx, int dy, int dz, int tier) {
+        if (isLavaSlot(dx, dy, dz, tier) || isWindowSlot(dx, dy, dz, tier)) {
+            return false;
+        }
         int radius = radiusOf(tier);
         int height = heightOf(tier);
         return dy == 0 || dy == height - 1
@@ -114,9 +139,12 @@ public final class FurnaceStructure {
                 }
             }
         }
-        // 内部中心要有岩浆（不烧燃料，靠它供热）
-        BlockPos lava = core.offset(lavaOffset(tier));
-        return level.getBlockState(lava).is(Blocks.LAVA);
+        // 观察窗（正面中层）必须是铁栏杆
+        if (!level.getBlockState(core.offset(windowOffset(tier))).is(Blocks.IRON_BARS)) {
+            return false;
+        }
+        // 岩浆槽（底层中心）要有岩浆：不烧燃料，靠它供热
+        return level.getBlockState(core.offset(lavaOffset(tier))).is(Blocks.LAVA);
     }
 
     /**
@@ -144,6 +172,10 @@ public final class FurnaceStructure {
                     }
                 }
             }
+        }
+        BlockPos window = core.offset(windowOffset(tier));
+        if (!level.getBlockState(window).is(Blocks.IRON_BARS)) {
+            return window;
         }
         BlockPos lava = core.offset(lavaOffset(tier));
         if (!level.getBlockState(lava).is(Blocks.LAVA)) {
@@ -175,8 +207,8 @@ public final class FurnaceStructure {
         if (next == null) {
             return null;
         }
-        BlockState state = level.getBlockState(next);
-        String what = state.is(Blocks.LAVA) ? "岩浆" : (next.equals(core.offset(lavaOffset(tier))) ? "岩浆" : "外壳");
+        String what = next.equals(core.offset(lavaOffset(tier))) ? "岩浆"
+                : (next.equals(core.offset(windowOffset(tier))) ? "铁栏杆" : "外壳");
         return what + "（" + next.getX() + ", " + next.getY() + ", " + next.getZ() + "）";
     }
 }
