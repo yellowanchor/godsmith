@@ -63,6 +63,7 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.WORD_SPIRIT.get());
                         output.accept(ModItems.SLAG.get());
             output.accept(ModItems.TRUE_FIRE_SHARD.get());
+            output.accept(ModItems.TRUE_FIRE_LAVA_BUCKET.get());
             // 12 种可炼材料（炼制链产物，按档位从低到高）
             output.accept(ModItems.IRON_BILLET.get());
             output.accept(ModItems.COPPER_BILLET.get());

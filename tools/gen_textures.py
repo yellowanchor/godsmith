@@ -659,6 +659,73 @@ TRUE_FIRE_FLAME_PALETTE = {
 }
 
 
+# ---------------- 真火熔岩（流体贴图） ----------------
+
+# 颜色色带：按原版岩浆贴图的亮度重新染色 —— 暗处更深红，亮处冲到近白，
+# 这样「同一股流动」换成真火熔岩后既保持原版岩浆的流动形态，又能一眼认出更烫。
+TRUE_FIRE_LAVA_RAMP = (
+    (0.00, (74, 8, 4)),
+    (0.22, (168, 32, 8)),
+    (0.45, (240, 96, 16)),
+    (0.68, (255, 158, 46)),
+    (0.85, (255, 212, 118)),
+    (1.00, (255, 252, 228)),
+)
+
+
+def _lava_remap(img):
+    """把一张原版岩浆贴图按 TRUE_FIRE_LAVA_RAMP 重新上色（保持逐帧像素不变）。"""
+    out = img.convert("RGBA").copy()
+    src = img.convert("RGBA").load()
+    dst = out.load()
+    for y in range(out.height):
+        for x in range(out.width):
+            r, g, b, a = src[x, y]
+            if a == 0:
+                continue
+            lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255.0
+            color = TRUE_FIRE_LAVA_RAMP[-1][1]
+            for i in range(len(TRUE_FIRE_LAVA_RAMP) - 1):
+                lo, c0 = TRUE_FIRE_LAVA_RAMP[i]
+                hi, c1 = TRUE_FIRE_LAVA_RAMP[i + 1]
+                if lum <= hi:
+                    t = 0.0 if hi == lo else (lum - lo) / (hi - lo)
+                    t = max(0.0, min(1.0, t))
+                    color = tuple(int(c0[k] + (c1[k] - c0[k]) * t) for k in range(3))
+                    break
+            dst[x, y] = (color[0], color[1], color[2], a)
+    return out
+
+
+def true_fire_lava():
+    """
+    真火熔岩的两张流体贴图 + 桶图标。
+
+    做法：原版岩浆贴图（静止 16x320 = 20 帧、流动 32x512 = 16 帧）逐帧重新上色。
+    为什么不自己画：岩浆的流动是原版美术调过的，自画很难有那种「缓慢翻滚」感；
+    而流体外观只要贴图路径对、帧数与 .mcmeta 对，就能直接替上去。
+    """
+    still = _lava_remap(vanilla_texture("block/lava_still.png"))
+    save(still, "block/true_fire_lava_still.png")
+    save_meta("block/true_fire_lava_still.png.mcmeta", frametime=2)
+
+    flow = _lava_remap(vanilla_texture("block/lava_flow.png"))
+    save(flow, "block/true_fire_lava_flow.png")
+    save_meta("block/true_fire_lava_flow.png.mcmeta", frametime=3)
+
+    bucket = _lava_remap(vanilla_texture("item/lava_bucket.png"))
+    save(bucket, "item/true_fire_lava_bucket.png")
+
+
+def save_meta(relative_path: str, frametime: int = 2):
+    """写 .mcmeta（纯文本，内容和 save_animated 里生成的一致）。"""
+    target = ASSETS / relative_path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text('{\n  "animation": {\n    "frametime": %d,\n    "interpolate": true\n  }\n}\n' % frametime,
+                      encoding="utf-8")
+    print(f"  + {target.relative_to(ROOT)}")
+
+
 def true_fire_shard():
     """
     真火碎片：一团正在燃烧的火（16 帧动画）。
@@ -1223,6 +1290,7 @@ def main():
     tabletop_top()
     enhancement_table_gui()
     true_fire_shard()
+    true_fire_lava()
     truefire_magma_block()
     material_furnace_core_front()
     material_furnace_core_side()

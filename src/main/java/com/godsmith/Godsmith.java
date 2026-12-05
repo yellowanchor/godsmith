@@ -40,6 +40,9 @@ public class Godsmith {
     public Godsmith(IEventBus modBus, ModContainer container) {
         // 配置文件：config/godsmith-common.toml，玩家改完重启生效
         container.registerConfig(ModConfig.Type.COMMON, com.godsmith.config.GodsmithConfig.SPEC);
+        // 流体类型要在流体本体之前注册（流体本体构造时会读自己的类型）
+        com.godsmith.registry.ModFluids.FLUID_TYPES.register(modBus);
+        com.godsmith.registry.ModFluids.FLUIDS.register(modBus);
         ModBlocks.BLOCKS.register(modBus);
         ModItems.ITEMS.register(modBus);
         com.godsmith.registry.ModAttachments.ATTACHMENT_TYPES.register(modBus);

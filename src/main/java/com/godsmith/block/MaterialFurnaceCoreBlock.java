@@ -1,6 +1,8 @@
 package com.godsmith.block;
 
 import com.godsmith.menu.MaterialFurnaceMenu;
+import com.godsmith.registry.ModBlocks;
+import com.godsmith.registry.ModItems;
 import com.godsmith.smith.FurnaceStructure;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.ChatFormatting;
@@ -116,8 +118,9 @@ public class MaterialFurnaceCoreBlock extends HorizontalDirectionalBlock impleme
                     ? ItemInteractionResult.SUCCESS : ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
 
-        // ② 手持岩浆桶 → 往炉心灌岩浆（结构外壳已齐时才允许，避免岩浆漏出去）
-        if (stack.is(Items.LAVA_BUCKET)) {
+        // ② 手持燃料桶 → 往燃料槽灌（外壳已齐时才允许，避免流体漏出去）
+        //    一~三级用原版岩浆桶，四级要本模组的真火熔岩桶
+        if (stack.is(Items.LAVA_BUCKET) || stack.is(ModItems.TRUE_FIRE_LAVA_BUCKET.get())) {
             return fillLava(level, pos, player, stack, state) ? ItemInteractionResult.SUCCESS
                     : ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
@@ -200,7 +203,7 @@ public class MaterialFurnaceCoreBlock extends HorizontalDirectionalBlock impleme
         return true;
     }
 
-    /** 灌岩浆：外壳必须已经补齐，否则岩浆会烧到玩家。 */
+    /** 灌燃料：外壳必须已经补齐，否则流体会烧到玩家。四级要真火熔岩，低级要岩浆。 */
     private boolean fillLava(Level level, BlockPos core, Player player, ItemStack held, BlockState state) {
         int tier = Math.max(1, state.getValue(TIER));
         BlockPos target = FurnaceStructure.at(core, state.getValue(FACING), 0, 0,
@@ -212,15 +215,28 @@ public class MaterialFurnaceCoreBlock extends HorizontalDirectionalBlock impleme
                     .withStyle(ChatFormatting.RED), true);
             return false;
         }
-        if (level.getBlockState(target).is(Blocks.LAVA)) {
+        boolean trueFire = held.is(ModItems.TRUE_FIRE_LAVA_BUCKET.get());
+        // 四级炉只喝真火熔岩；一~三级只喝岩浆 —— 倒错了不消耗桶，直接提示
+        if (trueFire != (tier >= 4)) {
+            player.displayClientMessage(Component.translatable(
+                    tier >= 4 ? "message.godsmith.furnace_need_true_fire"
+                              : "message.godsmith.furnace_need_lava").withStyle(ChatFormatting.RED), true);
             return false;
         }
-        level.setBlock(target, Blocks.LAVA.defaultBlockState(), Block.UPDATE_ALL);
-        level.playSound(null, target, SoundEvents.BUCKET_EMPTY_LAVA, SoundSource.BLOCKS, 1.0F, 1.0F);
+        if (FurnaceStructure.isFuelBlock(level.getBlockState(target), tier)) {
+            return false;
+        }
+        BlockState fuelState = trueFire
+                ? ModBlocks.TRUE_FIRE_LAVA_BLOCK.get().defaultBlockState()
+                : Blocks.LAVA.defaultBlockState();
+        level.setBlock(target, fuelState, Block.UPDATE_ALL);
+        level.playSound(null, target, trueFire ? SoundEvents.FIRECHARGE_USE : SoundEvents.BUCKET_EMPTY_LAVA,
+                SoundSource.BLOCKS, 1.0F, 1.0F);
         if (!player.isCreative()) {
             held.shrink(1);
-            if (!player.getInventory().add(new ItemStack(Items.BUCKET))) {
-                player.drop(new ItemStack(Items.BUCKET), false);
+            ItemStack empty = new ItemStack(Items.BUCKET);
+            if (!player.getInventory().add(empty)) {
+                player.drop(empty, false);
             }
         }
         tryForm(level, core, player, state);

@@ -4,6 +4,7 @@ import com.godsmith.Godsmith;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.tags.TagKey;
+import com.godsmith.registry.ModBlocks;
 import net.minecraft.world.level.Level;
 import com.godsmith.block.MaterialFurnaceCoreBlock;
 import net.minecraft.core.Direction;
@@ -153,7 +154,22 @@ public final class FurnaceStructure {
         if (tier <= 0 || tier > maxTier()) {
             return false;
         }
-        return level.getBlockState(at(core, facingOf(level, core), 0, 0, radiusOf(tier))).is(Blocks.LAVA);
+        return isFuelBlock(level.getBlockState(at(core, facingOf(level, core), 0, 0, radiusOf(tier))), tier);
+    }
+
+    /**
+     * 这一格方块能不能当该级熔炉的燃料源。
+     * <p>
+     * 一~三级是岩浆（原版 {@code minecraft:lava}）；<b>四级要「真火熔岩」</b>——
+     * 用户定的口径：四级是最终形态，得用本模组的
+     * {@code godsmith:true_fire_lava}（{@code godsmith:true_fire_lava_bucket} 倒出来），
+     * 一桶能烧 10000 件物品。低级燃料糊弄不了四级。
+     */
+    public static boolean isFuelBlock(BlockState state, int tier) {
+        if (tier >= 4) {
+            return state.is(ModBlocks.TRUE_FIRE_LAVA_BLOCK.get());
+        }
+        return state.is(Blocks.LAVA);
     }
 
     public static boolean matches(Level level, BlockPos core, int tier) {
@@ -184,8 +200,8 @@ public final class FurnaceStructure {
         if (!level.getBlockState(at(core, facing, 0, windowOffset(tier).getY(), 0)).is(Blocks.IRON_BARS)) {
             return false;
         }
-        // 岩浆槽（底层中心）要有岩浆：不烧燃料，靠它供热
-        return level.getBlockState(at(core, facingOf(level, core), 0, 0, radiusOf(tier))).is(Blocks.LAVA);
+        // 燃料槽（底层中心后方）必须有对应燃料：一~三级岩浆、四级真火熔岩，都不烧固体燃料
+        return isFuelBlock(level.getBlockState(at(core, facingOf(level, core), 0, 0, radiusOf(tier))), tier);
     }
 
     /**

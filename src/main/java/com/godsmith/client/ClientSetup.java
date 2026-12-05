@@ -115,4 +115,52 @@ public final class ClientSetup {
         event.registerBlockEntityRenderer(ModBlockEntities.ENHANCEMENT_TABLE.get(), EnhancementTableRenderer::new);
         Godsmith.LOGGER.info("[client] 强化台渲染器已注册");
     }
+
+    /**
+     * 流体外观：真火熔岩自己一套贴图，不用原版岩浆那套。
+     * <p>
+     * NeoForge 的流体外观是「按 FluidType 注册的客户端扩展」，不是写在 FluidType 里的字段
+     * —— 这样 FluidType 才能在服务端安全存在（服务端不能加载 TextureAtlasSprite 相关类）。
+     * <p>
+     * 两张贴图都是 8 帧动画，各自带 .mcmeta；tint 给纯白就用贴图原色，不给会有默认染色。
+     */
+    @SubscribeEvent
+    public static void onRegisterClientExtensions(
+            net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent event) {
+        event.registerFluidType(new net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions() {
+            private static final net.minecraft.resources.ResourceLocation STILL =
+                    Godsmith.id("block/true_fire_lava_still");
+            private static final net.minecraft.resources.ResourceLocation FLOWING =
+                    Godsmith.id("block/true_fire_lava_flow");
+
+            @Override
+            public net.minecraft.resources.ResourceLocation getStillTexture() {
+                return STILL;
+            }
+
+            @Override
+            public net.minecraft.resources.ResourceLocation getFlowingTexture() {
+                return FLOWING;
+            }
+
+            @Override
+            public int getTintColor() {
+                // 纯白 = 不染色，直接显示贴图原色（熔岩橙）
+                return 0xFFFFFFFF;
+            }
+
+            @Override
+            public org.joml.Vector3f modifyFogColor(
+                    net.minecraft.client.Camera camera,
+                    float partialTick,
+                    net.minecraft.client.multiplayer.ClientLevel level,
+                    int renderDistance,
+                    float darkenWorldAmount,
+                    org.joml.Vector3f fluidFogColor) {
+                // 雾用暗橙，跳进去满屏橙色（1.21.1 的签名是 Vector3f，不是 int）
+                return new org.joml.Vector3f(0.69F, 0.23F, 0.0F);
+            }
+        }, com.godsmith.registry.ModFluids.TRUE_FIRE_LAVA_TYPE);
+        Godsmith.LOGGER.info("[client] 真火熔岩流体外观已注册");
+    }
 }

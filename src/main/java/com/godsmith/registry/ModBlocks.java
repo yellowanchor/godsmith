@@ -82,4 +82,25 @@ public final class ModBlocks {
 
     public static final DeferredItem<BlockItem> MATERIAL_FURNACE_CORE_ITEM =
             ModItems.ITEMS.registerSimpleBlockItem("material_furnace_core", MATERIAL_FURNACE_CORE);
+
+    /**
+     * 真火熔岩（流体方块）。
+     * <p>
+     * 直接用原版 {@link net.minecraft.world.level.block.LiquidBlock}，属性照抄 {@code Blocks.LAVA}：
+     * 可替换、无碰撞、满亮度、液体、无掉落物。差别是强化版 —— 更烫、自带 15 亮度。
+     */
+    public static final DeferredBlock<net.minecraft.world.level.block.LiquidBlock> TRUE_FIRE_LAVA_BLOCK =
+            BLOCKS.register("true_fire_lava",
+                    () -> new net.minecraft.world.level.block.LiquidBlock(ModFluids.TRUE_FIRE_LAVA.get(),
+                            BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.FIRE)
+                            .replaceable()
+                            .noCollission()
+                            .randomTicks()
+                            .strength(100.0F)
+                            .lightLevel(state -> 15)
+                            .pushReaction(net.minecraft.world.level.material.PushReaction.DESTROY)
+                            .noLootTable()
+                            .liquid()
+                            .sound(SoundType.EMPTY)));
 }

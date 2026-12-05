@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "godsmith:item/true_fire_lava_bucket"
+  }
+}

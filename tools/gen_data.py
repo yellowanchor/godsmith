@@ -94,6 +94,10 @@ ZH = {
     "block.godsmith.material_furnace_core": "材料熔炉核心",
     "item.godsmith.true_fire_shard": "真火碎片",
     "block.godsmith.truefire_magma_block": "真火岩浆块",
+    "block.godsmith.true_fire_lava": "真火熔岩",
+    "fluid_type.godsmith.true_fire_lava": "真火熔岩",
+    "item.godsmith.true_fire_lava_bucket": "真火熔岩桶",
+    "item.godsmith.true_fire_lava_bucket.desc": "可作燃料（烧 10000 件）；也能倒出来当更烫的岩浆",
     "message.godsmith.anvil_placed": "已放上砧面（空手右键可取回）",
     "message.godsmith.anvil_full": "砧面已经摆满了",
     "message.godsmith.anvil_empty": "砧面上没有东西",
@@ -249,6 +253,10 @@ EN = {
     "block.godsmith.material_furnace_core": "Material Furnace Core",
     "item.godsmith.true_fire_shard": "True Fire Shard",
     "block.godsmith.truefire_magma_block": "Truefire Magma Block",
+    "block.godsmith.true_fire_lava": "True Fire Lava",
+    "fluid_type.godsmith.true_fire_lava": "True Fire Lava",
+    "item.godsmith.true_fire_lava_bucket": "True Fire Lava Bucket",
+    "item.godsmith.true_fire_lava_bucket.desc": "Fuel for 10000 items; pours as hotter lava",
     "message.godsmith.anvil_placed": "Placed on the anvil (empty hand to take back)",
     "message.godsmith.anvil_full": "The anvil is full",
     "message.godsmith.anvil_empty": "Nothing on the anvil",
@@ -335,7 +343,9 @@ ZH.update({
     "message.godsmith.furnace_input_full": "原料槽已满",
     "message.godsmith.furnace_casing_done": "外壳已经补齐，下一步在正面中层放铁栏杆、底层中心倒岩浆",
     "message.godsmith.furnace_need_casing": "先把外壳补齐，再倒岩浆",
+    "message.godsmith.furnace_need_true_fire": "四级熔炉要「真火熔岩」：用真火熔岩桶往燃料槽里倒",
     "message.godsmith.furnace_need_lava": "这一格是岩浆槽：手持岩浆桶右键往这里倒",
+    "message.godsmith.furnace_need_true_fire": "四级熔炉要真火熔岩：用真火熔岩桶往燃料槽里倒",
     "message.godsmith.furnace_need_bars": "正面中层要放铁栏杆（观察窗），其余缺格继续用外壳补齐",
     "message.godsmith.furnace_lava_done": "岩浆已就位，熔炉开始工作",
 })
@@ -347,6 +357,7 @@ EN.update({
     "message.godsmith.furnace_casing_done": "Casing complete - next place iron bars in the front middle, then pour lava",
     "message.godsmith.furnace_need_casing": "Complete the casing before pouring lava",
     "message.godsmith.furnace_need_lava": "This slot is the lava basin: right-click it with a full lava bucket",
+    "message.godsmith.furnace_need_true_fire": "Tier 4 furnace needs True Fire Lava: pour it with a True Fire Lava bucket",
     "message.godsmith.furnace_need_bars": "The front middle needs iron bars as a viewing window",
     "message.godsmith.furnace_lava_done": "Lava in place, furnace is running",
 })
@@ -833,4 +844,21 @@ dump(DATA / "minecraft/tags/block/mineable/pickaxe.json", {
                "godsmith:truefire_magma_block"],
 })
 
+# ---- 真火熔岩：流体方块 + 桶 ----
+# 流体方块不给方块模型，只给 particle 贴图（原版 block/lava.json 也是这么写的），
+# 真正的流动外观由 FluidRenderer 按 FluidType 的客户端扩展贴图来画
+dump(ASSETS / "blockstates/true_fire_lava.json",
+     {"variants": {"": {"model": "godsmith:block/true_fire_lava"}}})
+dump(ASSETS / "models/block/true_fire_lava.json",
+     {"textures": {"particle": "godsmith:block/true_fire_lava_still"}})
+dump(ASSETS / "models/item/true_fire_lava_bucket.json",
+     {"parent": "minecraft:item/generated",
+      "textures": {"layer0": "godsmith:item/true_fire_lava_bucket"}})
+
+# 燃料时长走 NeoForge 数据包数据图：2,000,000 刻 = 10000 件物品（原版岩浆桶 = 20000 刻 = 100 件）
+dump(DATA / "neoforge/data_maps/item/furnace_fuels.json", {
+    "values": {
+        "godsmith:true_fire_lava_bucket": {"burn_time": 2000000},
+    },
+})
 print("数据文件生成完毕")

@@ -36,17 +36,20 @@ public final class TruefireSelfTest {
     private static final long TICK_MAGMA = 340L;
     /** 催化剂槽自检的世界刻。 */
     private static final long TICK_CATALYST = 420L;
+    /** 真火熔岩流体自检的世界刻。 */
+    private static final long TICK_FLUID = 480L;
 
     private static boolean batchDone;
     private static boolean magmaDone;
     private static boolean catalystDone;
+    private static boolean fluidDone;
 
     private TruefireSelfTest() {
     }
 
     @SubscribeEvent
     public static void onTick(ServerTickEvent.Post event) {
-        if (!TestMode.isAutoSelfTest() || (batchDone && magmaDone && catalystDone)) {
+        if (!TestMode.isAutoSelfTest() || (batchDone && magmaDone && catalystDone && fluidDone)) {
             return;
         }
         ServerLevel level = event.getServer().overworld();
@@ -70,6 +73,10 @@ public final class TruefireSelfTest {
         if (!catalystDone && now >= TICK_CATALYST) {
             catalystDone = true;
             testCatalyst(level, player);
+        }
+        if (!fluidDone && now >= TICK_FLUID) {
+            fluidDone = true;
+            testFluid(level, player);
         }
     }
 
@@ -201,5 +208,41 @@ public final class TruefireSelfTest {
         TextColor color = shard.getHoverName().getStyle().getColor();
         Godsmith.LOGGER.info("[真火碎片] 名字={} 颜色={}（期望 FF8C1A / 16747546）",
                 shard.getHoverName().getString(), color == null ? "无" : String.format("#%06X", color.getValue()));
+    }
+
+    /**
+     * 真火熔岩自检：注册名、方块流体源、桶、燃料时长四件事。
+     * <p>
+     * 这里不真的「倒」流体（需要玩家手持 + 复杂上下文），而是直接放方块读 {@code FluidState}，
+     * 再读桶的燃料时长 —— 两项能覆盖「注册对了」「数据图生效了」这两个最容易静默失败的点。
+     */
+    private static void testFluid(ServerLevel level, ServerPlayer player) {
+        var key = net.minecraft.core.registries.BuiltInRegistries.FLUID.getKey(
+                com.godsmith.registry.ModFluids.TRUE_FIRE_LAVA.get());
+        Godsmith.LOGGER.info("[真火熔岩] 流体注册名={}", key);
+
+        BlockPos pos = player.blockPosition().offset(-6, 1, 0);
+        level.setBlockAndUpdate(pos, ModBlocks.TRUE_FIRE_LAVA_BLOCK.get().defaultBlockState());
+        var state = level.getBlockState(pos);
+        var fluid = state.getFluidState();
+        Godsmith.LOGGER.info("[真火熔岩] 放置后 方块={} 是流体源={} 流体类型={} 燃烧自燃={}",
+                state.getBlock(), fluid.isSource(),
+                net.minecraft.core.registries.BuiltInRegistries.FLUID.getKey(fluid.getType()),
+                level.getFluidState(pos).is(net.minecraft.tags.FluidTags.LAVA));
+
+        ItemStack bucket = new ItemStack(ModItems.TRUE_FIRE_LAVA_BUCKET.get());
+        int burn = bucket.getBurnTime(net.minecraft.world.item.crafting.RecipeType.SMELTING);
+        Godsmith.LOGGER.info("[真火熔岩] 桶={} 燃烧时长={} 刻（期望 2000000 = 10000 件）",
+                bucket.getHoverName().getString(), burn);
+        // 燃料等级门槛：一~三级只认岩浆、四级只认真火熔岩（倒错了桶会被拒绝且不消耗）
+        Godsmith.LOGGER.info("[真火熔岩] 燃料门槛 三级+岩浆={} 四级+岩浆={} 四级+真火熔岩={}",
+                com.godsmith.smith.FurnaceStructure.isFuelBlock(
+                        net.minecraft.world.level.block.Blocks.LAVA.defaultBlockState(), 3),
+                com.godsmith.smith.FurnaceStructure.isFuelBlock(
+                        net.minecraft.world.level.block.Blocks.LAVA.defaultBlockState(), 4),
+                com.godsmith.smith.FurnaceStructure.isFuelBlock(
+                        ModBlocks.TRUE_FIRE_LAVA_BLOCK.get().defaultBlockState(), 4));
+        // 清掉，别在玩家身边留一池真火熔岩
+        level.removeBlock(pos, false);
     }
 }

@@ -152,6 +152,18 @@ public final class ModItems {
      * 不吃时运、固定掉 1 个；用来合成真火岩浆块、四级炉的燃料「真火熔岩」。
      */
     /** 真火碎片的名字用亮橙色（#FF8C1A）：暖色一眼能认出「这是真火」，不必读字。 */
+    /**
+     * 真火熔岩桶：四级材料熔炉的燃料。
+     * <p>
+     * 燃烧时长不写在代码里，而是数据包数据图
+     * {@code data/neoforge/data_maps/item/furnace_fuels.json}（burn_time = 2,000,000 刻 = 10000 件物品），
+     * 改数值不用重新编译。
+     */
+    public static final DeferredItem<net.minecraft.world.item.BucketItem> TRUE_FIRE_LAVA_BUCKET =
+            ITEMS.registerItem("true_fire_lava_bucket",
+                    properties -> new net.minecraft.world.item.BucketItem(ModFluids.TRUE_FIRE_LAVA.get(), properties),
+                    new Item.Properties().stacksTo(1).craftRemainder(net.minecraft.world.item.Items.BUCKET));
+
     public static final DeferredItem<ColoredNameItem> TRUE_FIRE_SHARD =
             ITEMS.registerItem("true_fire_shard", properties -> new ColoredNameItem(0xFF8C1A, properties),
                     new Item.Properties().rarity(Rarity.EPIC));
