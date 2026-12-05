@@ -18,6 +18,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(HumanoidModel.class)
 public abstract class HumanoidModelMixin {
 
+    /** 诊断计数器：确认注入真的在改手臂角度。 */
+    private static int DIAG_COUNTER;
+
     static {
         com.godsmith.Godsmith.LOGGER.info("[mixin] HumanoidModelMixin 已应用");
     }
@@ -36,9 +39,17 @@ public abstract class HumanoidModelMixin {
         HumanoidModel<?> self = (HumanoidModel<?>) (Object) this;
         // 只改右臂：负 progress=抬锤（手臂向后上方翻起），正 progress=落锤（砸向台面）。
         // 不动 body/head——之前让躯干前倾，玩家会看到「半边身子也在动」。
+        // 注意方向：xRot 为正 = 手臂向后上方翻起（举到肩后），为负 = 向前下方砸。
+        // 之前写成负值抬锤，手臂是往前抬的，从背后看几乎看不到动作。
         float swing = Math.max(-1.0F, Math.min(progress, 1.0F));
-        self.rightArm.xRot = 0.35F + swing * 1.45F;
-        self.rightArm.yRot = -0.12F - swing * 0.20F;
-        self.rightArm.zRot = -0.06F;
+        self.rightArm.xRot = 0.45F - swing * 1.55F;
+        self.rightArm.yRot = -0.10F - swing * 0.15F;
+        self.rightArm.zRot = -0.05F;
+
+        // 临时诊断：每 4 帧打一条，确认注入真的改到了手臂角度
+        if (true) {
+            com.godsmith.Godsmith.LOGGER.info("[mixin-pose] progress={} xRot={}",
+                    String.format("%.2f", progress), String.format("%.2f", self.rightArm.xRot));
+        }
     }
 }
