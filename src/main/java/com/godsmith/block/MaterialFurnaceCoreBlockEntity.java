@@ -64,6 +64,13 @@ public class MaterialFurnaceCoreBlockEntity extends BlockEntity implements Conta
     /** 缓存「燃料源是否就位」，每 20 刻重算一次，避免每 tick 扫多方块。 */
     private boolean fueled;
 
+    /**
+     * 炉子里暂存的经验（像原版熔炉）：
+     * 烧完一批就累加，**不立刻给玩家**，等玩家从产物槽取走东西时才发。
+     * 好处是「谁取谁拿经验」，和原版手感一致。
+     */
+    private float storedExperience;
+
     /** 菜单同步用的只读数据槽。 */
     private final ContainerData data = new ContainerData() {
         @Override
@@ -112,6 +119,25 @@ public class MaterialFurnaceCoreBlockEntity extends BlockEntity implements Conta
     }
 
     /** 燃料源（岩浆 / 真火熔岩）是否就位。 */
+    /**
+     * 取走炉内已攒的整点经验，余数（0~0.99）留在炉子里等下次。
+     * 取产物时由菜单调用，避免 0.9 点这种零头被四舍五入吞掉。
+     */
+    public int takeExperience() {
+        int whole = (int) Math.floor(this.storedExperience);
+        if (whole <= 0) {
+            return 0;
+        }
+        this.storedExperience -= whole;
+        this.setChanged();
+        return whole;
+    }
+
+    /** 只读：当前攒了多少经验（自检用）。 */
+    public float getStoredExperience() {
+        return this.storedExperience;
+    }
+
     public boolean isFueled() {
         return this.fueled;
     }
@@ -169,6 +195,8 @@ public class MaterialFurnaceCoreBlockEntity extends BlockEntity implements Conta
         }
         this.progress = 0;
         input.shrink(batch);
+        // 经验按「每个原料」结算：配方里写 0.1 就是每个原料 0.1 点
+        this.storedExperience += (float) (recipe.experience() * batch);
         ItemStack made = recipe.result().copy();
         made.setCount(made.getCount() * batch);
         if (output.isEmpty()) {
@@ -335,6 +363,7 @@ public class MaterialFurnaceCoreBlockEntity extends BlockEntity implements Conta
         tag.putInt("Tier", this.tier);
         tag.putInt("Progress", this.progress);
         tag.putInt("TotalTicks", this.totalTicks);
+        tag.putFloat("StoredExperience", this.storedExperience);
         net.minecraft.world.ContainerHelper.saveAllItems(tag, this.items, registries);
     }
 
@@ -344,6 +373,7 @@ public class MaterialFurnaceCoreBlockEntity extends BlockEntity implements Conta
         this.tier = tag.getInt("Tier");
         this.progress = tag.getInt("Progress");
         this.totalTicks = tag.contains("TotalTicks") ? tag.getInt("TotalTicks") : MaterialFurnaceRecipe.DEFAULT_TICKS;
+        this.storedExperience = tag.getFloat("StoredExperience");
         this.items.clear();
         net.minecraft.world.ContainerHelper.loadAllItems(tag, this.items, registries);
     }

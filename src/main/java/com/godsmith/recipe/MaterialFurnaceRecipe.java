@@ -33,7 +33,8 @@ import net.minecraft.world.level.Level;
  *   "input":  { "item": "minecraft:raw_iron" },
  *   "result": { "id": "minecraft:iron_ingot", "count": 1 },
  *   "ticks":  200,
- *   "tier":   1
+ *   "tier":   1,
+ *   "experience": 0.1
  * }
  * }</pre>
  *
@@ -41,12 +42,17 @@ import net.minecraft.world.level.Level;
  * @param result 产出物品（带数量）
  * @param ticks  熔炼耗时（刻）；1 秒 = 20 刻
  * @param tier   需要的最低炉级（1~4）
+ * @param experience 每熔炼 1 个原料给的经验；像原版熔炉一样先存在炉里，取产物时才发给玩家。
+ *                   （原版铁矿 = 0.7，这里默认 0.1，可以通过配方 JSON 单独调，属于数值改动不进 Java）
  */
-public record MaterialFurnaceRecipe(Ingredient input, ItemStack result, int ticks, int tier)
+public record MaterialFurnaceRecipe(Ingredient input, ItemStack result, int ticks, int tier, double experience)
         implements Recipe<SingleRecipeInput> {
 
     /** 默认耗时：文档里定的是 200 刻（10 秒）。 */
     public static final int DEFAULT_TICKS = 200;
+
+    /** 默认每个原料给的经验：0.1（比原版铁矿 0.7 保守，因为我们是脚本化量产）。 */
+    public static final double DEFAULT_EXPERIENCE = 0.1D;
 
     /**
      * 存档/数据包用的编码器。
@@ -57,7 +63,9 @@ public record MaterialFurnaceRecipe(Ingredient input, ItemStack result, int tick
             ItemStack.CODEC.fieldOf("result").forGetter(MaterialFurnaceRecipe::result),
             com.mojang.serialization.Codec.INT.optionalFieldOf("ticks", DEFAULT_TICKS)
                     .forGetter(MaterialFurnaceRecipe::ticks),
-            com.mojang.serialization.Codec.INT.optionalFieldOf("tier", 1).forGetter(MaterialFurnaceRecipe::tier)
+            com.mojang.serialization.Codec.INT.optionalFieldOf("tier", 1).forGetter(MaterialFurnaceRecipe::tier),
+            com.mojang.serialization.Codec.DOUBLE.optionalFieldOf("experience", DEFAULT_EXPERIENCE)
+                    .forGetter(MaterialFurnaceRecipe::experience)
     ).apply(instance, MaterialFurnaceRecipe::new));
 
     /** 网络同步用的流编码器：客户端要能拿到配方做预览/查表。 */
@@ -67,6 +75,7 @@ public record MaterialFurnaceRecipe(Ingredient input, ItemStack result, int tick
                     ItemStack.STREAM_CODEC, MaterialFurnaceRecipe::result,
                     ByteBufCodecs.VAR_INT, MaterialFurnaceRecipe::ticks,
                     ByteBufCodecs.VAR_INT, MaterialFurnaceRecipe::tier,
+                    ByteBufCodecs.DOUBLE, MaterialFurnaceRecipe::experience,
                     MaterialFurnaceRecipe::new);
 
     @Override

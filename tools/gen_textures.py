@@ -724,14 +724,42 @@ def truefire_magma_block():
     save(img, "block/truefire_magma_block.png")
 
 
+ARROW_W, ARROW_H = 24, 16
+
+
+def _arrow_cells():
+    """
+    返回箭头图案的「内部格」与「描边格」，坐标是相对 24×16 小块的。
+
+    为什么要单独算一份：底图里的空箭头和贴在熔岩上的遮罩必须是**同一套几何**，
+    否则会出现「熔岩填到了箭头外面」或者「箭头只剩个模糊形状」。改形状只改这里。
+    """
+    interior = set()
+    for x in range(0, 14):                      # 箭杆
+        for y in range(5, 11):
+            interior.add((x, y))
+    for i in range(7):                          # 箭头（从 x=14 往右收拢）
+        for y in range(2 + i, 14 - i):
+            interior.add((14 + i, y))
+    border = set()
+    for (x, y) in list(interior):
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            cell = (x + dx, y + dy)
+            if cell not in interior and 0 <= cell[0] < ARROW_W and 0 <= cell[1] < ARROW_H:
+                border.add(cell)
+    return interior, border
+
+
 def material_furnace_gui():
     """
     材料熔炉界面底图（原料槽 / 产物槽 / 进度箭头）。
 
     坐标必须和 MaterialFurnaceMenu 对齐：
-      原料槽 (56,35) 产物槽 (116,35) 进度箭头 (79,37) 24x16
-      玩家背包 3x9 从 (8,84) 起、快捷栏 (8,142)
-    箭头「已填充」版本画在 (79,166) 处，Screen 按进度裁剪那一段盖上来。
+      原料槽 (56,35)、产物槽 (116,35)、进度箭头 (79,37) 24x16
+      玩家背包 3x9 起 (8,84)、快捷栏 (8,142)
+    另外在 (79,182)/(79,186) 画进度条槽与填充，在 (79,190) 画**箭头遮罩**：
+    遮罩里箭头内部透明、描边深灰、其余是面板底色，
+    Screen 先铺原版熔岩动画、再盖这张遮罩，就得到「箭头形状的流动岩浆」。
     """
     w, h = 176, 166
     canvas = 256
@@ -754,34 +782,26 @@ def material_furnace_gui():
     slot(56, 35)
     slot(116, 35)
 
-    def arrow(oy, bar_color, head_color):
-        """
-        画一支朝右的箭头（**只朝右，不带任何反向小箭头**）。
-        oy=0 是面板里的空箭头；oy=129 是 (79,166) 处的岩浆箭头。
-        """
-        x0, y0 = 79, 37 + oy
-        d.rectangle([x0, y0 + 5, x0 + 13, y0 + 10], fill=bar_color)     # 箭杆（5 行厚）
-        for i in range(7):                                               # 箭头三角
-            d.line([(x0 + 14 + i, y0 + 2 + i), (x0 + 14 + i, y0 + 13 - i)], fill=head_color)
+    interior, border = _arrow_cells()
+    arrow_x, arrow_y = 79, 37
 
-    arrow(0, slot_fill, slot_fill)                    # 底图：未接燃料源的空箭头
-    arrow(129, (240, 150, 40, 255), (255, 202, 96, 255))   # 燃料源已接入：岩浆色箭头
+    # 底图里的空箭头：内部灰、描边更深（接上燃料源后会被熔岩 + 遮罩盖住）
+    for (x, y) in interior:
+        img.putpixel((arrow_x + x, arrow_y + y), slot_fill)
+    for (x, y) in border:
+        img.putpixel((arrow_x + x, arrow_y + y), slot_shadow)
 
-    # 箭头遮罩：箭头内部全透明、外部填面板底色 —— 界面上先在箭头矩形里铺原版熔岩动画，
-    # 再把这张遮罩盖上去，就能得到「箭头形状里的动态熔岩」（存于底图 (79,190)）
-    mask = Image.new("RGBA", (24, 16), bg)
-    hole = Image.new("L", (24, 16), 0)
-    hd = ImageDraw.Draw(hole)
-    hd.rectangle([0, 5, 13, 10], fill=255)
-    for i in range(7):
-        hd.line([(14 + i, 2 + i), (14 + i, 13 - i)], fill=255)
-    for y in range(16):
-        for x in range(24):
-            if hole.getpixel((x, y)) > 0:
-                mask.putpixel((x, y), (0, 0, 0, 0))
-    img.paste(mask, (79, 190))
+    # 箭头遮罩（24×16）放在 (79,190)：内部透明（露出熔岩）、描边深灰、其余面板底色
+    for y in range(ARROW_H):
+        for x in range(ARROW_W):
+            if (x, y) in interior:
+                img.putpixel((79 + x, 190 + y), (0, 0, 0, 0))
+            elif (x, y) in border:
+                img.putpixel((79 + x, 190 + y), slot_shadow)
+            else:
+                img.putpixel((79 + x, 190 + y), bg)
 
-    # 进度条：槽（深灰）与填充（岩浆橙），画在 (79,182) / (79,186)
+    # 进度条：槽在 (79,182)，填充在 (79,186)，界面上落在箭头正下方
     d.rectangle([79, 182, 102, 184], fill=slot_shadow)
     d.rectangle([80, 183, 101, 183], fill=(40, 40, 40, 255))
     d.rectangle([79, 186, 102, 188], fill=(244, 160, 48, 255))

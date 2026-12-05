@@ -93,6 +93,12 @@ public final class TruefireSelfTest {
         int left = furnace.getItem(MaterialFurnaceCoreBlockEntity.SLOT_INPUT).getCount();
         Godsmith.LOGGER.info("[批量熔炼] 投入=64 粗铁 周期={} 刻｜产出={}×{}｜剩余原料={}",
                 total, out.getCount(), out.isEmpty() ? "空" : out.getHoverName().getString(), left);
+        // 经验：64 个原料 × 0.1 = 6.4 点，应该先存着、取产物时才给
+        float stored = furnace.getStoredExperience();
+        int whole = furnace.takeExperience();
+        float rest = furnace.getStoredExperience();
+        Godsmith.LOGGER.info("[批量熔炼] 炉内经验={} → 取出整点={} → 余数={}（期望 6.4 / 6 / 0.4）",
+                stored, whole, rest);
         if (out.getCount() != 64 || left != 0) {
             Godsmith.LOGGER.warn("[批量熔炼] 与期望不符（期望 64×铁锭、剩余 0）");
         }

@@ -59,11 +59,23 @@ public class MaterialFurnaceMenu extends AbstractContainerMenu {
                 return container.canPlaceItem(SLOT_INPUT, stack);
             }
         });
-        // 产物槽：只出不进
+        // 产物槽：只出不进；取走时把炉内攒的经验结算给玩家（和原版熔炉一致）
         this.addSlot(new Slot(container, SLOT_OUTPUT, 116, 35) {
             @Override
             public boolean mayPlace(ItemStack stack) {
                 return false;
+            }
+
+            @Override
+            public void onTake(Player player, ItemStack stack) {
+                // 服务端才有真正的方块实体；客户端这里是 SimpleContainer，不进这个分支
+                if (container instanceof MaterialFurnaceCoreBlockEntity furnace) {
+                    int experience = furnace.takeExperience();
+                    if (experience > 0) {
+                        player.giveExperiencePoints(experience);
+                    }
+                }
+                super.onTake(player, stack);
             }
         });
 
