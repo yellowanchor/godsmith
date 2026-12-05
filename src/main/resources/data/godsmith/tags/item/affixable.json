@@ -60,6 +60,11 @@
     "minecraft:shield",
     "minecraft:elytra",
     "minecraft:mace",
-    "godsmith:forging_hammer"
+    "godsmith:forging_hammer",
+    "godsmith:masterwork_everfrost",
+    "godsmith:masterwork_emberheart",
+    "godsmith:masterwork_earthroot",
+    "godsmith:masterwork_windstride",
+    "godsmith:masterwork_mountain"
   ]
 }

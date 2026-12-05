@@ -2,8 +2,12 @@ package com.godsmith.registry;
 
 import com.godsmith.Godsmith;
 import com.godsmith.item.ForgingHammerItem;
+import com.godsmith.item.MasterworkArmorItem;
+import com.godsmith.item.MasterworkWeaponItem;
 import com.godsmith.item.ReinforcementStoneItem;
 import com.godsmith.item.StoneTier;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.ArmorMaterials;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Rarity;
 import net.neoforged.neoforge.registries.DeferredItem;
@@ -64,4 +68,68 @@ public final class ModItems {
                             .stacksTo(1)
                             .rarity(Rarity.UNCOMMON)
                             .attributes(ForgingHammerItem.createAttributes()));
+
+    /*
+     * ---------------- 匠心之作：四件护甲 + 一把武器 ----------------
+     *
+     * 定位：独立装备（不吃通用品质档位），数值写死、名字固定金色。
+     * 四件护甲穿满触发「匠心·躯」，再手持匠心武器触发「匠心·大成」
+     * （判定在 com.godsmith.smith.SetBonusService，标签 #godsmith:masterwork_armor / masterwork_weapon）。
+     *
+     * 材质借用原版下界合金：它只负责装备音效、附魔能力、耐久倍率与「穿戴时的外观」；
+     * 真正的护甲/韧性/击退抗/额外生命都写进属性组件（MasterworkArmorItem.buildAttributes）。
+     * 自定义穿戴贴图（textures/models/armor/*）留到美术批次，届时换掉材质即可。
+     */
+
+    /** 匠心·霜寂（头盔）：护甲 16 / 韧性 6 / 击退抗 0.3。 */
+    public static final DeferredItem<MasterworkArmorItem> MASTERWORK_EVERFROST =
+            ITEMS.registerItem("masterwork_everfrost",
+                    properties -> new MasterworkArmorItem(ArmorMaterials.NETHERITE, ArmorItem.Type.HELMET,
+                            properties
+                                    .durability(ArmorItem.Type.HELMET.getDurability(37))
+                                    .rarity(Rarity.EPIC)
+                                    .attributes(MasterworkArmorItem.buildAttributes(
+                                            ArmorItem.Type.HELMET, 16.0, 6.0, 0.3, 0.0, 0.0))),
+                    new Item.Properties());
+
+    /** 匠心·熔心（胸甲）：护甲 24 / 韧性 8 / 击退抗 0.3。 */
+    public static final DeferredItem<MasterworkArmorItem> MASTERWORK_EMBERHEART =
+            ITEMS.registerItem("masterwork_emberheart",
+                    properties -> new MasterworkArmorItem(ArmorMaterials.NETHERITE, ArmorItem.Type.CHESTPLATE,
+                            properties
+                                    .durability(ArmorItem.Type.CHESTPLATE.getDurability(37))
+                                    .rarity(Rarity.EPIC)
+                                    .attributes(MasterworkArmorItem.buildAttributes(
+                                            ArmorItem.Type.CHESTPLATE, 24.0, 8.0, 0.3, 0.0, 0.0))),
+                    new Item.Properties());
+
+    /** 匠心·地脉（护腿）：护甲 20 / 韧性 6 / 击退抗 0.3 / 最大生命 +6 / 移速 +3%（套装主动效果在 SetBonusService）。 */
+    public static final DeferredItem<MasterworkArmorItem> MASTERWORK_EARTHROOT =
+            ITEMS.registerItem("masterwork_earthroot",
+                    properties -> new MasterworkArmorItem(ArmorMaterials.NETHERITE, ArmorItem.Type.LEGGINGS,
+                            properties
+                                    .durability(ArmorItem.Type.LEGGINGS.getDurability(37))
+                                    .rarity(Rarity.EPIC)
+                                    .attributes(MasterworkArmorItem.buildAttributes(
+                                            ArmorItem.Type.LEGGINGS, 20.0, 6.0, 0.3, 6.0, 0.003))),
+                    new Item.Properties());
+
+    /** 匠心·疾风（靴子）：护甲 14 / 韧性 5 / 击退抗 0.2 / 移速 +5%。 */
+    public static final DeferredItem<MasterworkArmorItem> MASTERWORK_WINDSTRIDE =
+            ITEMS.registerItem("masterwork_windstride",
+                    properties -> new MasterworkArmorItem(ArmorMaterials.NETHERITE, ArmorItem.Type.BOOTS,
+                            properties
+                                    .durability(ArmorItem.Type.BOOTS.getDurability(37))
+                                    .rarity(Rarity.EPIC)
+                                    .attributes(MasterworkArmorItem.buildAttributes(
+                                            ArmorItem.Type.BOOTS, 14.0, 5.0, 0.2, 0.0, 0.005))),
+                    new Item.Properties());
+
+    /** 匠心·山岳（大锤）：伤害 12.0 / 攻速 -3.2，是第二档共鸣的「钥匙」。 */
+    public static final DeferredItem<MasterworkWeaponItem> MASTERWORK_MOUNTAIN =
+            ITEMS.registerItem("masterwork_mountain", MasterworkWeaponItem::new,
+                    new Item.Properties()
+                            .stacksTo(1)
+                            .rarity(Rarity.EPIC)
+                            .attributes(MasterworkWeaponItem.createAttributes()));
 }

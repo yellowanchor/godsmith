@@ -174,6 +174,14 @@ EN = {
     "item.godsmith.forging_hammer": "Forging Hammer",
     "item.godsmith.protection_charm": "Protection Charm",
     "tooltip.godsmith.protection_charm": "Saves your gear from breaking once on a failed refinement (consumed)",
+    "item.godsmith.masterwork_everfrost": "Masterwork: Everfrost",
+    "item.godsmith.masterwork_emberheart": "Masterwork: Emberheart",
+    "item.godsmith.masterwork_earthroot": "Masterwork: Earthroot",
+    "item.godsmith.masterwork_windstride": "Masterwork: Windstride",
+    "item.godsmith.masterwork_mountain": "Masterwork: Mountain",
+    "tooltip.godsmith.masterwork": "Masterwork",
+    "tooltip.godsmith.masterwork_set": "Four armor pieces trigger Masterwork Body; add a masterwork weapon for Masterwork Ascension",
+    "tooltip.godsmith.masterwork_weapon_hint": "Hold it while wearing all four masterwork armor pieces to trigger Masterwork Ascension",
     "tooltip.godsmith.forging_hammer": "A heavy forging tool, slower than a sword",
     "tooltip.godsmith.refinement": "Refinement Level +%s",
     "tooltip.godsmith.affix_header": "Affixes:",
@@ -296,8 +304,10 @@ dump(ASSETS / "lang/en_us.json", EN)
 
 # ---------------------------------------------------------------- 物品模型
 # 锻造锤是 3D 元素模型，由 tools/gen_hammer_model.py 生成，这里不能覆盖它
+MASTERWORK_ITEMS = ("masterwork_everfrost", "masterwork_emberheart", "masterwork_earthroot",
+                    "masterwork_windstride", "masterwork_mountain")
 for item in ("stone_inferior", "stone_common", "stone_superior", "stone_exquisite", "stone_ultimate",
-             "affix_template", "protection_charm"):
+             "affix_template", "protection_charm") + MASTERWORK_ITEMS:
     dump(ASSETS / f"models/item/{item}.json", {
         "parent": "minecraft:item/generated",
         "textures": {"layer0": f"godsmith:item/{item}"},
@@ -386,11 +396,19 @@ TOOLS = [
 MATERIALS = ["leather", "chainmail", "iron", "golden", "diamond", "netherite"]
 ARMOR = [f"{m}_{slot}" for m in MATERIALS
          for slot in ("helmet", "chestplate", "leggings", "boots")]
+# 匠心套装标签：SetBonusService 靠这两个标签判定共鸣档位，加新匠心装备只要往这里加一行
+MASTERWORK_ARMOR = [f"godsmith:{n}" for n in (
+    "masterwork_everfrost", "masterwork_emberheart", "masterwork_earthroot", "masterwork_windstride",
+)]
+MASTERWORK_WEAPON = ["godsmith:masterwork_mountain"]
+dump(DATA / "godsmith/tags/item/masterwork_armor.json", {"values": MASTERWORK_ARMOR})
+dump(DATA / "godsmith/tags/item/masterwork_weapon.json", {"values": MASTERWORK_WEAPON})
+
 AFFIXABLE = ["minecraft:" + n for n in SWORDS + TOOLS + ARMOR] + [
     "minecraft:bow", "minecraft:crossbow", "minecraft:trident", "minecraft:shield", "minecraft:elytra",
     "minecraft:mace",              # 原版重锤
     "godsmith:forging_hammer",     # 神匠锻造锤（手写在本模组命名空间里）
-]
+] + MASTERWORK_ARMOR + MASTERWORK_WEAPON   # 匠心五件套同样可以附词条
 dump(DATA / "godsmith/tags/item/affixable.json", {"values": AFFIXABLE})
 
 dump(DATA / "godsmith/tags/item/affix_catalysts.json", {

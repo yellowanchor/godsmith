@@ -2,6 +2,8 @@ package com.godsmith.command;
 
 import com.godsmith.Godsmith;
 import com.godsmith.affix.AffixManager;
+import com.godsmith.registry.ModItems;
+import com.godsmith.smith.SetBonusService;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import net.minecraft.commands.CommandSourceStack;
@@ -10,6 +12,10 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
@@ -70,7 +76,15 @@ public final class GodsmithCommands {
                                         .executes(context -> setHammerTheme(context.getSource(), -1)))
                                 .then(Commands.argument("theme", IntegerArgumentType.integer(0, 7))
                                         .executes(context -> setHammerTheme(context.getSource(),
-                                                IntegerArgumentType.getInteger(context, "theme"))))));
+                                                IntegerArgumentType.getInteger(context, "theme")))))
+                        // 套装共鸣：自动穿上四件匠心护甲 + 手持匠心·山岳，立刻自检一次
+                        .then(Commands.literal("masterwork")
+                                .requires(source -> source.hasPermission(2))
+                                .executes(context -> tryMasterwork(context.getSource())))
+                        // 打印当前共鸣状态（等级 / 飞行 / 药水 / 最大生命）
+                        .then(Commands.literal("setbonus")
+                                .requires(source -> source.hasPermission(0))
+                                .executes(context -> reportSetBonus(context.getSource()))));
 
         // 测试模式才注册 /gs（热重载等开发期命令）；正式环境里这条命令不存在。
         if (com.godsmith.test.TestMode.isEnabled()) {
@@ -213,5 +227,60 @@ public final class GodsmithCommands {
                     : String.format("#%06X", line.getStyle().getColor().getValue());
             source.sendSuccess(() -> Component.literal("[自检] tooltip: " + line.getString() + "  [" + color + "]"), false);
         }
+    }
+
+    /**
+     * 套装共鸣自检：把四件匠心护甲直接穿到玩家身上、手里换成匠心·山岳，
+     * 然后立刻调一次 {@link SetBonusService#refresh} 并打印结果。
+     * <p>
+     * 为什么要穿到身上而不是塞背包：共鸣是按「穿戴的装备」判定的，
+     * 塞进背包等于没穿，测不出东西。
+     */
+    private static int tryMasterwork(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+
+        // 四件护甲：按槽位写死，免得玩家自己拖半天
+        player.setItemSlot(EquipmentSlot.HEAD, new ItemStack(ModItems.MASTERWORK_EVERFROST.get()));
+        player.setItemSlot(EquipmentSlot.CHEST, new ItemStack(ModItems.MASTERWORK_EMBERHEART.get()));
+        player.setItemSlot(EquipmentSlot.LEGS, new ItemStack(ModItems.MASTERWORK_EARTHROOT.get()));
+        player.setItemSlot(EquipmentSlot.FEET, new ItemStack(ModItems.MASTERWORK_WINDSTRIDE.get()));
+        // 武器：放主手（第二档共鸣的钥匙）
+        player.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(ModItems.MASTERWORK_MOUNTAIN.get()));
+
+        // 命令里手动跑一次，界面立刻就该有变化（正常是每 10 刻由 tick 事件跑）
+        SetBonusService.refresh(player);
+
+        source.sendSuccess(() -> Component.literal(
+                "[套装] 已穿上四件匠心护甲 + 手持匠心·山岳，当前档位=" + SetBonusService.tierOf(player)), false);
+        reportSetBonus(source);
+        return Command.SINGLE_SUCCESS;
+    }
+
+    /**
+     * 打印套装共鸣的实时状态：档位、最大生命、飞行能力、两项药水效果。
+     * <p>
+     * 这段输出就是「进游戏验证」的证据来源：它走的是玩家真实属性与能力，不是内部变量。
+     */
+    private static int reportSetBonus(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        int tier = SetBonusService.tierOf(player);
+        double maxHealth = player.getAttributeValue(Attributes.MAX_HEALTH);
+        double armor = player.getAttributeValue(Attributes.ARMOR);
+        String mayfly = player.getAbilities().mayfly + "/飞行中=" + player.getAbilities().flying;
+        String regen = describe(player.getEffect(MobEffects.REGENERATION));
+        String resistance = describe(player.getEffect(MobEffects.DAMAGE_RESISTANCE));
+
+        source.sendSuccess(() -> Component.literal("[套装] 档位=" + tier
+                + " 护甲=" + armor
+                + " 最大生命=" + maxHealth
+                + " mayfly=" + mayfly
+                + " 生命恢复=" + regen
+                + " 抗性提升=" + resistance), false);
+        return Command.SINGLE_SUCCESS;
+    }
+
+    /** 把药水效果格式化成「等级/剩余刻」，没有就给 none。 */
+    private static String describe(MobEffectInstance effect) {
+        return effect == null ? "none" : (effect.getAmplifier() + 1) + "级/" + effect.getDuration() + "刻";
     }
 }

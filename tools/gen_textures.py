@@ -138,6 +138,124 @@ def protection_charm():
     save(img, "item/protection_charm.png")
 
 
+
+# ---------------------------------------------------------------- 匠心套装（5 件）
+
+def _palette(base, shade, light, accent, dark):
+    """四色一组 + 一个更暗的收边色，按 docs/贴图规范.md 的 4-6 色约束。"""
+    return {"b": base, "s": shade, "l": light, "a": accent, "d": dark}
+
+
+def shape(img, rows, palette):
+    """按 (y, x0, x1, key) 画横条；x1 含端点。只画不透明像素，不描边。"""
+    px = img.load()
+    for y, x0, x1, key in rows:
+        color = palette[key]
+        for x in range(x0, x1 + 1):
+            px[x, y] = color + (255,)
+
+
+def masterwork_items():
+    """匠心五件套的物品图标。
+
+    造型思路：护甲四件用「一眼能认出部位」的轮廓（头盔穹顶+面罩缝、
+    胸甲肩线、护腿双腿、靴子双足），武器用「方头大锤」呼应锻造锤但更厚重。
+    受光统一在左上：亮部在左上边缘，暗部在右下边缘，最暗色只用在内部结构缝。
+    """
+
+    # ---- 匠心·霜寂（头盔）：冰蓝 + 青色符文 ----
+    frost = _palette((184, 220, 230), (127, 168, 184), (230, 246, 250), (79, 224, 224), (90, 122, 136))
+    img = new_image()
+    rows = [
+        (2, 5, 10, "l"), (3, 4, 11, "l"), (4, 3, 12, "b"), (5, 3, 12, "b"),
+        (6, 3, 12, "b"), (7, 3, 12, "b"), (8, 3, 12, "b"), (9, 3, 12, "b"),
+        (10, 4, 11, "s"), (11, 4, 11, "s"),
+    ]
+    shape(img, rows, frost)
+    # 面罩缝：整块挖空，露出内部暗色而不是纯黑
+    shape(img, [(6, 5, 10, "d"), (7, 5, 10, "d")], frost)
+    # 青色符文（眉心一颗 + 两侧点缀）
+    shape(img, [(4, 7, 8, "a")], frost)
+    shape(img, [(9, 4, 4, "a"), (9, 11, 11, "a")], frost)
+    save(img, "item/masterwork_everfrost.png")
+
+    # ---- 匠心·熔心（胸甲）：暗红熔铁 + 金色镶边 ----
+    ember = _palette((138, 58, 42), (94, 36, 24), (201, 98, 47), (255, 194, 75), (58, 22, 16))
+    img = new_image()
+    rows = [
+        (2, 3, 5, "l"), (2, 10, 12, "l"),          # 肩甲
+        (3, 2, 5, "b"), (3, 10, 13, "b"),
+        (4, 4, 11, "b"), (5, 4, 11, "b"), (6, 4, 11, "b"),
+        (7, 4, 11, "b"), (8, 4, 11, "b"), (9, 5, 10, "b"),
+        (10, 5, 10, "s"), (11, 6, 9, "s"),
+    ]
+    shape(img, rows, ember)
+    # 胸口中线 + 熔心纹：用亮部与金色做结构，不用黑边
+    shape(img, [(4, 7, 8, "l")], ember)
+    shape(img, [(5, 7, 8, "a"), (6, 7, 8, "a")], ember)
+    shape(img, [(7, 5, 10, "d")], ember)
+    save(img, "item/masterwork_emberheart.png")
+
+    # ---- 匠心·地脉（护腿）：土岩棕绿 + 金色束带 ----
+    earth = _palette((107, 90, 58), (74, 62, 40), (156, 138, 94), (216, 174, 60), (46, 39, 24))
+    img = new_image()
+    rows = [
+        (2, 4, 11, "l"), (3, 4, 11, "b"), (4, 4, 11, "b"),
+        (5, 4, 6, "b"), (5, 9, 11, "b"),
+        (6, 4, 6, "b"), (6, 9, 11, "b"),
+        (7, 4, 6, "b"), (7, 9, 11, "b"),
+        (8, 4, 6, "s"), (8, 9, 11, "s"),
+        (9, 4, 6, "s"), (9, 9, 11, "s"),
+        (10, 5, 6, "s"), (10, 9, 10, "s"),
+    ]
+    shape(img, rows, earth)
+    # 腰带（金色）+ 两侧高光
+    shape(img, [(4, 4, 11, "a")], earth)
+    shape(img, [(2, 4, 5, "l"), (2, 10, 11, "l")], earth)
+    save(img, "item/masterwork_earthroot.png")
+
+    # ---- 匠心·疾风（靴子）：青灰皮甲 + 青色风纹 ----
+    storm = _palette((58, 74, 90), (38, 50, 62), (106, 140, 160), (79, 224, 224), (22, 32, 40))
+    img = new_image()
+    rows = [
+        (4, 4, 5, "l"), (4, 9, 10, "l"),
+        (5, 4, 6, "b"), (5, 9, 11, "b"),
+        (6, 4, 6, "b"), (6, 9, 11, "b"),
+        (7, 4, 6, "b"), (7, 9, 11, "b"),
+        (8, 3, 7, "b"), (8, 8, 12, "b"),
+        (9, 3, 7, "s"), (9, 8, 12, "s"),
+        (10, 3, 7, "s"), (10, 8, 12, "s"),
+    ]
+    shape(img, rows, storm)
+    # 风纹：脚踝处一条青色横纹，鞋底用最暗色收边
+    shape(img, [(7, 4, 6, "a"), (7, 9, 11, "a")], storm)
+    shape(img, [(11, 3, 7, "d"), (11, 8, 12, "d")], storm)
+    save(img, "item/masterwork_windstride.png")
+
+    # ---- 匠心·山岳（大锤）：钢头 + 木柄 + 金箍 ----
+    steel = _palette((90, 95, 107), (58, 62, 72), (142, 150, 166), (216, 174, 60), (40, 44, 52))
+    img = new_image()
+    # 锤头（左侧方形块）
+    shape(img, [(3, 1, 7, "l"), (4, 1, 7, "b"), (5, 1, 7, "b"), (6, 1, 7, "b"),
+                (7, 1, 7, "b"), (8, 1, 7, "s")], steel)
+    # 锤头右端竖面（立体感：亮在左、暗在右）
+    shape(img, [(3, 6, 7, "s"), (8, 1, 2, "s")], steel)
+    # 木柄（右上到左下斜向）用 wood 调色板单独一套
+    wood = _palette((156, 107, 56), (110, 74, 38), (196, 146, 92), (216, 174, 60), (72, 48, 24))
+    px = img.load()
+    for i in range(9):
+        x = 7 + i // 2
+        y = 8 + i
+        if y < 16 and x < 16:
+            px[x, y] = wood["b"] + (255,)
+            if x + 1 < 16:
+                px[x + 1, y] = wood["s"] + (255,)
+    # 金箍（柄根与柄尾）
+    shape(img, [(9, 8, 10, "a")], wood)
+    px[12, 15] = wood["a"] + (255,)
+    save(img, "item/masterwork_mountain.png")
+
+
 def enhancement_table_top():
     """强化台顶面：深色石面 + 金属环 + 中央青色符文。"""
     img = new_image()
@@ -310,6 +428,7 @@ def main():
     forging_hammer()
     affix_template()
     protection_charm()
+    masterwork_items()
     enhancement_table_top()
     enhancement_table_side()
     enhancement_table_bottom()

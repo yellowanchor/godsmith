@@ -34,6 +34,11 @@ public final class GodsmithConfig {
     /* ---------------- 锻造锤 ---------------- */
     public static final ModConfigSpec.BooleanValue HAMMER_SOULBOUND;
 
+    /* ---------------- 匠心套装共鸣 ---------------- */
+    public static final ModConfigSpec.BooleanValue SET_BONUS_ENABLED;
+    public static final ModConfigSpec.BooleanValue SET_BONUS_CREATIVE_FLIGHT;
+    public static final ModConfigSpec.IntValue SET_BONUS_REGEN_TICKS;
+
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
 
@@ -78,6 +83,19 @@ public final class GodsmithConfig {
         HAMMER_SOULBOUND = b
                 .comment("是否启用灵魂绑定（关掉后锤子会正常掉落）")
                 .define("soulbound", true);
+        b.pop();
+
+        b.comment("匠心套装共鸣（docs/内容清单.md §五·B）").push("setBonus");
+        SET_BONUS_ENABLED = b
+                .comment("总开关：关掉后即使穿满一套也没有任何共鸣效果")
+                .define("enabled", true);
+        SET_BONUS_CREATIVE_FLIGHT = b
+                .comment("第二档「匠心·大成」是否给创造飞行",
+                        "整合包作者如果觉得飞行太强，可以关掉它、只保留生命恢复 II + 抗性 II")
+                .define("creativeFlight", true);
+        SET_BONUS_REGEN_TICKS = b
+                .comment("第一档「匠心·躯」生命恢复 I 的回血间隔（tick），50 = 每 2.5 秒回 1 点")
+                .defineInRange("regenTicks", 50, 10, 400);
         b.pop();
 
         SPEC = b.build();

@@ -37,6 +37,12 @@ public final class ModCreativeTabs {
                             output.accept(hammer);
                         }
                         output.accept(ModItems.PROTECTION_CHARM.get());
+                        // 匠心套装：4 件护甲 + 1 件武器，方便直接穿上测共鸣
+                        output.accept(ModItems.MASTERWORK_EVERFROST.get());
+                        output.accept(ModItems.MASTERWORK_EMBERHEART.get());
+                        output.accept(ModItems.MASTERWORK_EARTHROOT.get());
+                        output.accept(ModItems.MASTERWORK_WINDSTRIDE.get());
+                        output.accept(ModItems.MASTERWORK_MOUNTAIN.get());
                     })
                     .build());
 
