@@ -14,6 +14,12 @@ public final class ModCreativeTabs {
     private ModCreativeTabs() {
     }
 
+    /*
+     * 【类说明】创造模式物品栏分页。
+     * displayItems 里一个个 accept 的物品才会出现在「神匠」页签里；
+     * 新加物品时记得也在这里加一行，否则创造模式找不到（合成表仍然可用）。
+     */
+
     public static final DeferredRegister<CreativeModeTab> TABS =
             DeferredRegister.create(Registries.CREATIVE_MODE_TAB, Godsmith.MODID);
 

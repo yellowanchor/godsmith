@@ -21,6 +21,12 @@ public final class ModDataComponents {
     private ModDataComponents() {
     }
 
+    /*
+     * 【类说明】自定义数据组件。
+     * 1.20.5 之后物品不再用 NBT 存自定义数据，改成「组件」：每个组件有类型、编解码器和同步方式。
+     * 这里定义的 6 个组件就是本模组全部的物品状态，全部随物品保存/同步/掉落。
+     */
+
     public static final DeferredRegister.DataComponents DATA_COMPONENTS =
             DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, Godsmith.MODID);
 
@@ -51,9 +57,33 @@ public final class ModDataComponents {
                             .cacheEncoding());
 
     /**
-     * 待随机词条数量。锻造模板配方只写这个标记（结果确定），
-     * 真正掷骰子放在物品被取出的那一刻由服务端完成，避免客户端预览和实际结果不一致。
+     * 词条重铸前的备份。锻造台重铸失败时用它把原词条还回去，
+     * 避免「失败 = 词条被清空」这种过于惩罚的结果。
      */
+    public static final Supplier<DataComponentType<List<ResourceLocation>>> AFFIX_BACKUP =
+            DATA_COMPONENTS.registerComponentType("affix_backup",
+                    builder -> builder.persistent(ResourceLocation.CODEC.listOf())
+                            .networkSynchronized(ResourceLocation.STREAM_CODEC.apply(ByteBufCodecs.list()))
+                            .cacheEncoding());
+
+    /**
+     * 「进背包自动附词条」是否已经处理过。
+     * <p>
+     * 没有这个标记的话，抽到 0 条词条的物品下次扫描还会再试，等于每 tick 重掷，词条会越滚越多。
+     */
+    public static final Supplier<DataComponentType<Boolean>> AFFIX_SCANNED =
+            DATA_COMPONENTS.registerComponentType("affix_scanned",
+                    builder -> builder.persistent(Codec.BOOL)
+                            .networkSynchronized(ByteBufCodecs.BOOL)
+                            .cacheEncoding());
+
+    /**
+     * 「等待服务端掷骰」标记。
+     * <p>
+     * 锻造台配方在客户端也会被调用（算预览），但客户端没有可靠随机数，
+     * 所以配方只打这个标记，真正的掷骰推迟到物品进入玩家背包时执行。
+     */
+
     public static final Supplier<DataComponentType<Integer>> PENDING_AFFIX_ROLL =
             DATA_COMPONENTS.registerComponentType("pending_affix_roll",
                     builder -> builder.persistent(Codec.INT)

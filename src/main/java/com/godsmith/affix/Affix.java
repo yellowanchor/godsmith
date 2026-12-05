@@ -16,6 +16,13 @@ import java.util.List;
  * @param modifiers 属性加成列表
  */
 public record Affix(String name, AffixRarity rarity, AffixTarget target, List<AffixModifier> modifiers) {
+    /*
+     * 【类说明】词条定义。
+     * 这是一个 record（不可变数据类），字段顺序就是 JSON 的字段：
+     *   name / rarity / target / modifiers
+     * CODEC 负责把 JSON 解析成对象；target 用 optionalFieldOf 是为了让老数据包不写也能用。
+     */
+
     public static final Codec<Affix> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.STRING.fieldOf("name").forGetter(Affix::name),
             AffixRarity.CODEC.fieldOf("rarity").forGetter(Affix::rarity),

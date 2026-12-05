@@ -1,0 +1,11 @@
+{
+  "name": "affix.godsmith.luck",
+  "rarity": "epic",
+  "target": "any",
+  "modifiers": [
+    {
+      "attribute": "minecraft:generic.luck",
+      "amount": 2.0
+    }
+  ]
+}

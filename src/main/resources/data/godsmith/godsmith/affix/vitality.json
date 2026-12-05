@@ -1,0 +1,11 @@
+{
+  "name": "affix.godsmith.vitality",
+  "rarity": "rare",
+  "target": "armor",
+  "modifiers": [
+    {
+      "attribute": "minecraft:generic.max_health",
+      "amount": 4.0
+    }
+  ]
+}

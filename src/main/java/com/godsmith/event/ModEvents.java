@@ -3,12 +3,19 @@ package com.godsmith.event;
 import com.godsmith.Godsmith;
 import com.godsmith.affix.Affix;
 import com.godsmith.affix.AffixManager;
+import com.godsmith.registry.ModDataComponents;
+import com.godsmith.menu.GodsmithSmithingMenu;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.util.TriState;
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.registries.DataPackRegistryEvent;
@@ -20,9 +27,9 @@ import java.util.List;
  * <p>
  * 这里干三件事：
  * <ol>
- *   <li>工作台合成完成 → 有概率给成品附 1 条词条；</li>
- *   <li>每 10 tick 扫一遍背包，把锻造台产物上的「待掷骰」结算成真词条；</li>
- *   <li>鼠标悬停时显示强化等级和词条。</li>
+ *   <li>每 10 tick 扫一遍背包：没有词条的装备自动随机附 1~3 条（天生词条）；</li>
+ *   <li>同一轮扫描里把锻造台产物上的「待掷骰」结算成真词条（带成功率）；</li>
+ *   <li>鼠标悬停时显示词条与强化等级。</li>
  * </ol>
  */
 @EventBusSubscriber(modid = Godsmith.MODID)
@@ -34,7 +41,7 @@ public final class ModEvents {
      * 把「词条」注册成一个数据包注册表。
      * <p>
      * 不做这一步的话 data/godsmith/affix/*.json 不会被读取——1.21 的数据驱动注册表必须在这里显式登记。
-     * 第三个参数是网络同步用的 StreamCodec，客户端要靠它拿到同款词条表。
+     * 第三个参数是网络同步用的 Codec，客户端要靠它拿到同款词条表。
      */
     @SubscribeEvent
     public static void onNewDataPackRegistry(DataPackRegistryEvent.NewRegistry event) {
@@ -49,55 +56,116 @@ public final class ModEvents {
         Godsmith.LOGGER.info("已加载 {} 条词条", count);
     }
 
-    /** 合成台取出成品时触发（只有工作台的 ResultSlot 会发这个事件）。 */
-    @SubscribeEvent
-    public static void onItemCrafted(PlayerEvent.ItemCraftedEvent event) {
-        Player player = event.getEntity();
-        if (player.level().isClientSide) {
-            return;
-        }
-        ItemStack crafted = event.getCrafting();
-        if (!AffixManager.canRollAffixes(crafted)) {
-            return;
-        }
-        if (player.getRandom().nextFloat() >= AffixManager.CRAFT_AFFIX_CHANCE) {
-            return;
-        }
-        AffixManager.rollAffixesInto(crafted, player.level().registryAccess(), player.getRandom(), 1);
-        AffixManager.refreshAttributes(crafted, player.level().registryAccess());
-    }
-
-    /** 定期结算待掷骰的物品（锻造台产物被拿走之后可能会在背包、手里、快捷栏）。 */
+    /**
+     * 定期扫描玩家身上的物品。
+     * <p>
+     * 两件事共用一次遍历：先结算锻造台的待掷骰标记，再给「还没有词条」的装备附上天生词条。
+     * 之所以按 tick 扫描而不是监听合成事件：物品来源太多（工作台、箱子、怪物掉落、/give），
+     * 统一按「进了背包就算数」处理最省心，也正好符合需求。
+     */
     @SubscribeEvent
     public static void onPlayerTick(PlayerTickEvent.Post event) {
         Player player = event.getEntity();
         if (player.level().isClientSide || player.tickCount % 10 != 0) {
             return;
         }
-        boolean changed = resolve(player.getInventory().items, player);
-        changed |= resolve(player.getInventory().armor, player);
-        changed |= resolve(player.getInventory().offhand, player);
+        boolean changed = process(player.getInventory().items, player);
+        changed |= process(player.getInventory().armor, player);
+        changed |= process(player.getInventory().offhand, player);
+        changed |= processOne(player.containerMenu.getCarried(), player);
         if (changed) {
             player.getInventory().setChanged();
+            // 组件是原地改的，必须让菜单把槽位重新同步给客户端，否则客户端看到的还是旧物品
+            player.containerMenu.broadcastChanges();
+            player.inventoryMenu.broadcastChanges();
         }
     }
 
-    private static boolean resolve(List<ItemStack> stacks, Player player) {
+/** 扫一组槽位，返回是否真有物品被改动（用来决定要不要同步背包）。 */
+    private static boolean process(List<ItemStack> stacks, Player player) {
         boolean changed = false;
         for (ItemStack stack : stacks) {
-            if (AffixManager.resolvePending(stack, player.level())) {
+            if (processOne(stack, player)) {
                 changed = true;
             }
-        }
-        if (AffixManager.resolvePending(player.containerMenu.getCarried(), player.level())) {
-            changed = true;
         }
         return changed;
     }
 
-    /** 物品悬停提示：追加强化等级与词条。 */
+/** 处理单个槽位：先结算锻造台的待掷骰，再补「天生词条」。 */
+    private static boolean processOne(ItemStack stack, Player player) {
+        if (stack.isEmpty()) {
+            return false;
+        }
+        boolean changed = resolvePending(stack, player);
+        changed |= applyInitial(stack, player);
+        return changed;
+    }
+
+    /** 结算锻造台产物上的「待掷骰」标记，并按结果给玩家一句提示。 */
+    private static boolean resolvePending(ItemStack stack, Player player) {
+        if (!stack.has(ModDataComponents.PENDING_AFFIX_ROLL.get())) {
+            return false;
+        }
+        int before = AffixManager.getAffixes(stack).size();
+        if (!AffixManager.resolvePending(stack, player.level())) {
+            return false;
+        }
+        if (AffixManager.getAffixes(stack).size() == before) {
+            player.displayClientMessage(Component.translatable("message.godsmith.affix_failed"), true);
+        } else {
+            player.displayClientMessage(Component.translatable("message.godsmith.affix_success"), true);
+        }
+        return true;
+    }
+
+    /** 还没有词条的装备，第一次进背包时随机附 1~3 条。 */
+    private static boolean applyInitial(ItemStack stack, Player player) {
+        if (!AffixManager.isAffixable(stack)
+                || stack.getOrDefault(ModDataComponents.AFFIX_SCANNED.get(), false)
+                || !AffixManager.getAffixes(stack).isEmpty()) {
+            return false;
+        }
+        boolean changed = AffixManager.applyInitialAffixes(stack, player.level().registryAccess(), player.getRandom());
+        if (changed) {
+            player.displayClientMessage(Component.translatable("message.godsmith.affix_gained",
+                    AffixManager.getAffixes(stack).size()), true);
+        }
+        return changed;
+    }
+
+    /** 物品悬停提示：追加词条与强化等级。 */
     @SubscribeEvent
     public static void onItemTooltip(ItemTooltipEvent event) {
         AffixManager.appendTooltip(event.getItemStack(), event.getContext().registries(), event.getToolTip());
     }
+
+    /**
+     * 右键原版锻造台时，改开神匠版锻造台菜单。
+     * <p>
+     * 目的：原版锻造台取物会一次扣掉模板、装备、催化剂三格各 1 个；
+     * 换成 {@link GodsmithSmithingMenu} 后，神匠模板配方只扣模板（装备以新词条的形式回到手里），
+     * 催化剂暂时不消耗。其它配方（原版盔甲纹饰）行为不变。
+     * <p>
+     * 潜行右键不拦截，避免影响「对着锻造台放方块」之类的操作。
+     */
+    @SubscribeEvent
+    public static void onRightClickSmithingTable(PlayerInteractEvent.RightClickBlock event) {
+        if (event.getEntity().isShiftKeyDown()) {
+            return;
+        }
+        if (!event.getLevel().getBlockState(event.getPos()).is(Blocks.SMITHING_TABLE)) {
+            return;
+        }
+        event.setUseBlock(TriState.FALSE);
+        event.setUseItem(TriState.FALSE);
+        if (!event.getLevel().isClientSide) {
+            Player player = event.getEntity();
+            player.openMenu(new SimpleMenuProvider(
+                    (windowId, inventory, p) -> new GodsmithSmithingMenu(windowId, inventory,
+                            ContainerLevelAccess.create(event.getLevel(), event.getPos())),
+                    Component.translatable("container.godsmith.smithing_table")));
+        }
+    }
+
 }

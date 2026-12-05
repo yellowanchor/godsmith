@@ -2,9 +2,14 @@ package com.godsmith.command;
 
 import com.godsmith.Godsmith;
 import com.godsmith.affix.AffixManager;
+import com.godsmith.menu.EnhancementMenu;
 import com.mojang.brigadier.Command;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -33,23 +38,71 @@ public final class GodsmithCommands {
     }
 
     @SubscribeEvent
+/** 注册 /godsmith 命令树：test（自检）、give（发测试装备）、menu（开强化台）。 */
     public static void onRegisterCommands(RegisterCommandsEvent event) {
         event.getDispatcher().register(
                 Commands.literal("godsmith")
                         .then(Commands.literal("test")
                                 .requires(source -> source.hasPermission(2))
-                                .executes(context -> selfTest(context.getSource()))));
+                                .executes(context -> selfTest(context.getSource())))
+                        .then(Commands.literal("menu")
+                                .requires(source -> source.hasPermission(2))
+                                .executes(context -> openMenu(context.getSource())))
+                        .then(Commands.literal("give")
+                                .requires(source -> source.hasPermission(2))
+                                .executes(context -> giveTestItem(context.getSource()))));
     }
 
+    /**
+     * 开发期取物：直接拿到一把「锋利 + 迅捷，强化 +2」的下界合金剑。
+     * <p>
+     * 用户手测词条/强化效果时不用靠随机概率碰运气，一条命令就能看到最终长什么样。
+     */
+    private static int giveTestItem(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        ItemStack sword = new ItemStack(Items.NETHERITE_SWORD);
+        AffixManager.addAffix(sword, Godsmith.id("sharp"));
+        AffixManager.addAffix(sword, Godsmith.id("swift"));
+        AffixManager.setRefinement(sword, 2);
+        AffixManager.refreshAttributes(sword, player.level().registryAccess());
+        if (!player.getInventory().add(sword)) {
+            player.drop(sword, false);
+        }
+        player.displayClientMessage(Component.translatable("command.godsmith.give"), false);
+        return Command.SINGLE_SUCCESS;
+    }
+
+    /**
+     * 开发期快捷入口：不开方块也能拉出强化台界面，方便快速检查 GUI 排版与成品槽预览。
+     * 用的是菜单自带的临时容器（不落盘），只用于调试。
+     */
+    private static int openMenu(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        SimpleContainer container = new SimpleContainer(3);
+        player.openMenu(new SimpleMenuProvider(
+                (windowId, inventory, p) -> new EnhancementMenu(windowId, inventory, container, ContainerLevelAccess.NULL, true),
+                Component.translatable("container.godsmith.enhancement_table")));
+        return Command.SINGLE_SUCCESS;
+    }
+
+/** 自检主流程：造一把剑和一件胸甲，各跑一遍「掷词条 + 强化 + 重算属性 + tooltip」。 */
     private static int selfTest(CommandSourceStack source) {
         ServerLevel level = source.getLevel();
 
         // 剑（weapon 类）和胸甲（armor 类）各测一遍，确认词条按 target 过滤
         testOne(source, level, new ItemStack(Items.DIAMOND_SWORD));
         testOne(source, level, new ItemStack(Items.DIAMOND_CHESTPLATE));
+        // 空词条装备走「进背包自动附词条」的入口，确认能一口气掷出 1~3 条
+        ItemStack fresh = new ItemStack(Items.DIAMOND_HELMET);
+        boolean applied = AffixManager.applyInitialAffixes(fresh, level.registryAccess(), level.getRandom());
+        source.sendSuccess(() -> Component.literal(
+                "[自检] 天生词条 applied=" + applied
+                        + " 词条=" + AffixManager.getAffixes(fresh)
+                        + " 护甲值=" + AffixManager.getRefinement(fresh)), false);
         return Command.SINGLE_SUCCESS;
     }
 
+/** 对单个物品跑自检，并把属性组件与 tooltip 打印到日志。 */
     private static void testOne(CommandSourceStack source, ServerLevel level, ItemStack stack) {
         // 先掷两条词条，再强化到 2 级，最后统一重算属性
         AffixManager.rollAffixesInto(stack, level.registryAccess(), level.getRandom(), 2);
@@ -73,10 +126,15 @@ public final class GodsmithCommands {
             }
         }
 
+        // 模拟游戏里悬停：第一行永远是物品名，后面才是词条与强化等级
         List<Component> tooltip = new ArrayList<>();
+        tooltip.add(stack.getHoverName());
         AffixManager.appendTooltip(stack, level.registryAccess(), tooltip);
         for (Component line : tooltip) {
-            source.sendSuccess(() -> Component.literal("[自检] tooltip: " + line.getString()), false);
+            String color = line.getStyle().getColor() == null
+                    ? "default"
+                    : String.format("#%06X", line.getStyle().getColor().getValue());
+            source.sendSuccess(() -> Component.literal("[自检] tooltip: " + line.getString() + "  [" + color + "]"), false);
         }
     }
 }

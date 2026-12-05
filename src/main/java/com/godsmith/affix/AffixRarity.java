@@ -16,6 +16,12 @@ public enum AffixRarity implements StringRepresentable {
     RARE("rare", 0x55FFFF, 35),
     EPIC("epic", 0xCC66FF, 10);
 
+    /*
+     * 【类说明】词条稀有度。
+     * 三个枚举值自带上限权重（COMMON 100 / RARE 35 / EPIC 10），
+     * 掷词条时按权重加权抽取，改数值就能调平衡，不用改代码逻辑。
+     */
+
     public static final Codec<AffixRarity> CODEC = StringRepresentable.fromEnum(AffixRarity::values);
     public static final StreamCodec<ByteBuf, AffixRarity> STREAM_CODEC = ByteBufCodecs.VAR_INT
             .map(id -> values()[Math.floorMod(id, values().length)], AffixRarity::ordinal);

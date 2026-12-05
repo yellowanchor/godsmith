@@ -32,9 +32,16 @@ import java.util.List;
  * 原始值第一次修改前存进 BASE_ATTRIBUTES 组件，这样反复强化不会叠加出错。
  */
 public final class AffixManager {
+/** 纯工具类：全部方法都是 static，不允许实例化。 */
     private AffixManager() {
     }
 
+/**
+     * 词条注册表键。
+     * <p>
+     * 数据包里的 JSON 必须放在 {@code data/<包命名空间>/godsmith/affix/} 下——注意是「双层」命名空间，
+     * 只写 {@code data/godsmith/affix/} 会静默不加载（不报错，但词条表是空的）。
+     */
     public static final ResourceKey<Registry<Affix>> REGISTRY_KEY =
             ResourceKey.createRegistryKey(Godsmith.id("affix"));
 
@@ -42,7 +49,10 @@ public final class AffixManager {
     public static final double REFINEMENT_BONUS_PER_LEVEL = 0.08D;
 
     /** 强化上限。 */
-    public static final int MAX_REFINEMENT = 5;
+    public static final int MAX_REFINEMENT = 20;
+
+    /** 名字不染色时的返回值。 */
+    public static final int COLOR_DEFAULT = -1;
 
     /** 一件装备最多能带几条词条。 */
     public static final int MAX_AFFIXES = 3;
@@ -50,23 +60,54 @@ public final class AffixManager {
     /** 工作台合成时附词条的概率（0.35 = 35%）。 */
     public static final float CRAFT_AFFIX_CHANCE = 0.35F;
 
+    /** 锻造台用模板刷新词条的成功率（0.8 = 80%），失败只消耗材料、不加词条。 */
+    public static final float SMITHING_AFFIX_CHANCE = 0.8F;
+
     /** 可附词条的物品标签，数据包 data/godsmith/tags/item/affixable.json。 */
     public static final TagKey<Item> AFFIXABLE = ItemTags.create(Godsmith.id("affixable"));
 
+    /**
+     * 强化等级对应的名字颜色（RGB）。0 级不染色。
+     * <p>
+     * 1-4 绿、5-9 蓝、10-15 紫、16-18 橙、18 以上红——和用户给的分档一致。
+     */
+    public static int nameColor(int level) {
+        if (level <= 0) {
+            return COLOR_DEFAULT;
+        }
+        if (level <= 4) {
+            return 0x55FF55;
+        }
+        if (level <= 9) {
+            return 0x5555FF;
+        }
+        if (level <= 15) {
+            return 0xFF55FF;
+        }
+        if (level <= 18) {
+            return 0xFFAA00;
+        }
+        return 0xFF5555;
+    }
+
     // ---------------------------------------------------------------- 读写
 
+/** 读强化等级，没有强化过就是 0。 */
     public static int getRefinement(ItemStack stack) {
         return stack.getOrDefault(ModDataComponents.REFINEMENT.get(), 0);
     }
 
+/** 写强化等级；<=0 时直接移除组件，省得背包里一堆「+0」。 */
     public static void setRefinement(ItemStack stack, int level) {
         stack.set(ModDataComponents.REFINEMENT.get(), Math.max(0, level));
     }
 
+/** 读词条 ID 列表，没附过词条返回空列表。 */
     public static List<ResourceLocation> getAffixes(ItemStack stack) {
         return stack.getOrDefault(ModDataComponents.AFFIXES.get(), List.of());
     }
 
+/** 写词条列表；空列表就移除组件。 */
     public static void setAffixes(ItemStack stack, List<ResourceLocation> affixes) {
         if (affixes.isEmpty()) {
             stack.remove(ModDataComponents.AFFIXES.get());
@@ -75,6 +116,7 @@ public final class AffixManager {
         }
     }
 
+/** 追加一条词条（去重、最多 MAX_AFFIXES 条），满员或重复返回 false。 */
     public static void addAffix(ItemStack stack, ResourceLocation affix) {
         if (getAffixes(stack).contains(affix)) {
             return;
@@ -84,6 +126,7 @@ public final class AffixManager {
         setAffixes(stack, list);
     }
 
+/** 这件物品是否已经带了这条词条。 */
     public static boolean hasAffix(ItemStack stack, ResourceLocation affix) {
         return getAffixes(stack).contains(affix);
     }
@@ -121,33 +164,83 @@ public final class AffixManager {
     }
 
     /**
-     * 服务端结算「待掷骰」标记：真正抽词条并清掉标记。
+     * 物品刚进玩家背包时的「天生词条」：没有词条且没处理过的装备，随机附 1~3 条。
+     * <p>
+     * 用 {@code AFFIX_SCANNED} 标记只处理一次，避免反复重掷。
      *
-     * @return 是否真的结算了东西（用来决定要不要刷新容器）
+     * @return 是否真的改动过物品（用来决定要不要同步给客户端）
+     */
+    public static boolean applyInitialAffixes(ItemStack stack, HolderLookup.Provider registries, RandomSource random) {
+        if (!isAffixable(stack)
+                || stack.getOrDefault(ModDataComponents.AFFIX_SCANNED.get(), false)
+                || !getAffixes(stack).isEmpty()) {
+            return false;
+        }
+        stack.set(ModDataComponents.AFFIX_SCANNED.get(), true);
+        int count = 1 + random.nextInt(MAX_AFFIXES);
+        rollAffixesInto(stack, registries, random, count);
+        return true;
+    }
+
+    /**
+     * 服务端结算「待掷骰」标记：真正抽词条并清掉标记。
+     * <p>
+     * 这里带成功率：失败把 {@code AFFIX_BACKUP} 里的原词条还回去，
+     * 只消耗模板与材料，装备本身不损坏。
+     *
+     * @return 是否真的结算了东西（用来决定要不要刷新容器/发提示）
      */
     public static boolean resolvePending(ItemStack stack, net.minecraft.world.level.Level level) {
         if (level.isClientSide || !stack.has(ModDataComponents.PENDING_AFFIX_ROLL.get())) {
             return false;
         }
         stack.remove(ModDataComponents.PENDING_AFFIX_ROLL.get());
+        List<ResourceLocation> backup = stack.getOrDefault(ModDataComponents.AFFIX_BACKUP.get(), List.of());
+        stack.remove(ModDataComponents.AFFIX_BACKUP.get());
         if (!isAffixable(stack)) {
             return true;
         }
-        rollAffixesInto(stack, level.registryAccess(), level.getRandom(), 1);
+        if (level.getRandom().nextFloat() >= SMITHING_AFFIX_CHANCE) {
+            // 失败：把重铸前的词条还回去
+            setAffixes(stack, backup);
+            refreshAttributes(stack, level.registryAccess());
+            return true;
+        }
+        rollAffixesInto(stack, level.registryAccess(), level.getRandom(), 1 + level.getRandom().nextInt(MAX_AFFIXES));
         return true;
     }
 
-    /** 往 tooltip 里追加「强化等级 + 词条 + 待掷骰提示」。 */
+    /**
+     * 往 tooltip 里按「词条 → 强化等级」的顺序追加信息，样式对齐用户要求：
+     * <pre>
+     * 下界合金剑
+     * 锋利 +2.0
+     * 强化 +3
+     * </pre>
+     */
     public static void appendTooltip(ItemStack stack, HolderLookup.Provider registries, java.util.List<Component> tooltip) {
         int level = getRefinement(stack);
-        if (level > 0) {
-            tooltip.add(Component.translatable("tooltip.godsmith.refinement", level)
-                    .withStyle(ChatFormatting.AQUA));
+        int color = nameColor(level);
+
+        // 1) 物品名那一行：按强化等级染色，并在名字后面接上「强化等级 +N」
+        if (!tooltip.isEmpty()) {
+            Component name = tooltip.get(0);
+            if (color != COLOR_DEFAULT) {
+                name = name.copy().withStyle(style -> style.withColor(color));
+            }
+            if (level > 0) {
+                name = name.copy()
+                        .append(Component.literal(" "))
+                        .append(Component.translatable("tooltip.godsmith.refinement", level)
+                                .withStyle(style -> style.withColor(color == COLOR_DEFAULT ? 0xAAAAAA : color)));
+            }
+            tooltip.set(0, name);
         }
 
+        // 2) 词条：紧贴名字下方
+        java.util.List<Component> affixLines = new java.util.ArrayList<>();
         java.util.List<ResourceLocation> affixes = getAffixes(stack);
         if (!affixes.isEmpty()) {
-            tooltip.add(Component.translatable("tooltip.godsmith.affix_header").withStyle(ChatFormatting.DARK_GRAY));
             HolderLookup.RegistryLookup<Affix> lookup = registries.lookupOrThrow(REGISTRY_KEY);
             for (ResourceLocation id : affixes) {
                 Affix affix = lookup.get(ResourceKey.create(REGISTRY_KEY, id))
@@ -156,27 +249,38 @@ public final class AffixManager {
                 if (affix == null) {
                     continue;
                 }
-                tooltip.add(affix.displayName());
-                for (AffixModifier modifier : affix.modifiers()) {
-                    tooltip.add(Component.translatable("tooltip.godsmith.affix_line",
-                                    formatAmount(modifier.amount()),
-                                    Component.translatable(modifier.attributeKey()))
-                            .withStyle(ChatFormatting.GRAY));
+                // 第一条加成和词条名写在同一行：「锋利 +2」
+                if (!affix.modifiers().isEmpty()) {
+                    AffixModifier first = affix.modifiers().get(0);
+                    affixLines.add(Component.translatable("tooltip.godsmith.affix_line",
+                                    affix.displayName(), formatAmount(first.amount()))
+                            .withStyle(ChatFormatting.AQUA));
+                    for (int i = 1; i < affix.modifiers().size(); i++) {
+                        AffixModifier extra = affix.modifiers().get(i);
+                        affixLines.add(Component.translatable("tooltip.godsmith.affix_extra",
+                                        formatAmount(extra.amount()),
+                                        Component.translatable(extra.attributeKey()))
+                                .withStyle(ChatFormatting.GRAY));
+                    }
+                } else {
+                    affixLines.add(affix.displayName());
                 }
             }
         }
+        // 名字行存在时词条插在它下面；某些调用方（如 /godsmith test）传进来的是空列表
+        tooltip.addAll(tooltip.isEmpty() ? 0 : 1, affixLines);
 
         if (stack.has(ModDataComponents.PENDING_AFFIX_ROLL.get())) {
             tooltip.add(Component.translatable("tooltip.godsmith.pending").withStyle(ChatFormatting.GOLD));
         }
     }
 
-    /**
-     * 把数值格式化成适合 tooltip 的写法。
-     * <p>
-     * 小数值（移速、攻速这类）必须保留两位小数，否则 0.04 会显示成 +0.0，看着像没生效。
-     */
+/** 显示用数字：整数不带小数点，小数保留两位（0.04 不能显示成 +0.0）。 */
     private static String formatAmount(double amount) {
+        // 整数（攻击力 2.0、护甲 3.0）显示成 +2、+3；小数（移速 0.04）保留两位
+        if (Math.abs(amount - Math.rint(amount)) < 1.0E-9D) {
+            return String.format("%+.0f", amount);
+        }
         if (Math.abs(amount) >= 1.0D) {
             return String.format("%+.1f", amount);
         }
@@ -193,6 +297,7 @@ public final class AffixManager {
      * @param stack 词条要落上去的物品（用来判断护甲/武器）
      * @param count 想抽几个，词条池不够时返回全部
      */
+/** 按稀有度权重抽 count 条不重复的词条写进物品（不重算属性，由调用方决定）。 */
     public static List<ResourceLocation> rollAffixes(ItemStack stack, HolderLookup.Provider registries,
                                                      RandomSource random, int count) {
         List<Holder.Reference<Affix>> pool = new ArrayList<>();
@@ -226,10 +331,18 @@ public final class AffixManager {
     /**
      * 重新计算物品的属性修饰符：原始值 + 强化加成 + 全部词条。
      */
+/**
+     * 重算属性组件：先取「原始属性快照」，再叠加强化与词条。
+     * <p>
+     * 必须先有快照再算，否则每次刷新都在上一次结果上继续加，数值会指数膨胀。
+     */
     public static void refreshAttributes(ItemStack stack, HolderLookup.Provider registries) {
         ItemAttributeModifiers base = stack.get(ModDataComponents.BASE_ATTRIBUTES.get());
         if (base == null) {
-            base = stack.getOrDefault(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.EMPTY);
+            // 注意：这里必须用 getAttributeModifiers() 而不是读 ATTRIBUTE_MODIFIERS 组件。
+            // 原版护甲的属性不在组件里（组件为空，靠 Item#getDefaultAttributeModifiers 现给），
+            // 直接读组件会拿到 EMPTY，导致护甲的强化/词条把自己的护甲值覆盖没了。
+            base = stack.getAttributeModifiers();
             stack.set(ModDataComponents.BASE_ATTRIBUTES.get(), base);
         }
 
@@ -238,14 +351,27 @@ public final class AffixManager {
             builder.add(entry.attribute(), entry.modifier(), entry.slot());
         }
 
-        // 强化：按原始值乘算，所以用 ADD_MULTIPLIED_BASE 就不需要知道原始数值是多少
+        // 强化：按「这件装备自己的攻击/护甲数值」乘算，再以 ADD_VALUE 加上去。
+        // 不能用 ADD_MULTIPLIED_BASE —— 那个乘的是玩家的基础攻击力（1.0），
+        // 强化 5 级也才 +0.4，工具提示里几乎看不出来（用户实测反馈过这个问题）。
         int level = getRefinement(stack);
         if (level > 0) {
             Holder<Attribute> attribute = isArmor(stack) ? Attributes.ARMOR : Attributes.ATTACK_DAMAGE;
+            double ownValue = 0.0D;
+            for (ItemAttributeModifiers.Entry entry : base.modifiers()) {
+                if (entry.attribute().value() == attribute.value()
+                        && entry.modifier().operation() == AttributeModifier.Operation.ADD_VALUE) {
+                    ownValue += entry.modifier().amount();
+                }
+            }
+            if (ownValue <= 0.0D) {
+                // 没有对应属性的装备（比如护甲以外的杂项）退化成固定 1 点收益
+                ownValue = 1.0D;
+            }
             AttributeModifier modifier = new AttributeModifier(
                     Godsmith.id("refinement"),
-                    REFINEMENT_BONUS_PER_LEVEL * level,
-                    AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+                    ownValue * REFINEMENT_BONUS_PER_LEVEL * level,
+                    AttributeModifier.Operation.ADD_VALUE);
             builder.add(attribute, modifier, EquipmentSlotGroup.ANY);
         }
 

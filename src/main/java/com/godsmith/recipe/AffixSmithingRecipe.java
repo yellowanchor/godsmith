@@ -15,6 +15,7 @@ import net.minecraft.world.item.crafting.SmithingRecipe;
 import net.minecraft.world.item.crafting.SmithingRecipeInput;
 import net.minecraft.world.level.Level;
 
+import java.util.List;
 import java.util.stream.Stream;
 
 /**
@@ -26,10 +27,12 @@ import java.util.stream.Stream;
  * 真正的随机抽取放在服务端把物品交到玩家手里的那一刻（见 ModEvents）。
  */
 public class AffixSmithingRecipe implements SmithingRecipe {
+/** 三个原料：模板、被重铸的装备、催化材料。 */
     private final Ingredient template;
     private final Ingredient base;
     private final Ingredient addition;
 
+/** 由 JSON 反序列化时传进来的三原料。 */
     public AffixSmithingRecipe(Ingredient template, Ingredient base, Ingredient addition) {
         this.template = template;
         this.base = base;
@@ -37,22 +40,31 @@ public class AffixSmithingRecipe implements SmithingRecipe {
     }
 
     @Override
+/** 只比对三个原料，不做任何「会随物品状态变化」的判断（原版取物时会二次调用它）。 */
     public boolean matches(SmithingRecipeInput input, Level level) {
+        // 注意：这里只判断材料，不判断「装备还能不能吃词条」。
+        // 原版锻造台取物时会再次调用 matches 做校验，条件越多越容易出现
+        // 「显示有结果但点不动、只能 shift 点」的诡异情况，所以把限制挪到 assemble 里。
         return this.template.test(input.template())
                 && this.base.test(input.base())
-                && this.addition.test(input.addition())
-                && AffixManager.canRollAffixes(input.base());
+                && this.addition.test(input.addition());
     }
 
     @Override
+/** 生成「待掷骰」副本：先备份旧词条再清空，真正掷骰留到服务端结算。 */
     public ItemStack assemble(SmithingRecipeInput input, HolderLookup.Provider registries) {
         ItemStack result = input.base().copyWithCount(1);
-        // 1 表示「这次只附 1 条词条」，具体抽哪条由服务端决定
+        // 重铸：先把旧词条备份起来并清空，真正掷骰交给服务端（见 AffixManager#resolvePending）。
+        // 失败会把备份原样还回去，所以这里清空是安全的。
+        result.set(ModDataComponents.AFFIX_BACKUP.get(), AffixManager.getAffixes(input.base()));
+        AffixManager.setAffixes(result, List.of());
+        result.set(ModDataComponents.AFFIX_SCANNED.get(), true);
         result.set(ModDataComponents.PENDING_AFFIX_ROLL.get(), 1);
         return result;
     }
 
     @Override
+/** 界面预览用的占位结果：拿到手之前是空的。 */
     public ItemStack getResultItem(HolderLookup.Provider registries) {
         return ItemStack.EMPTY;
     }

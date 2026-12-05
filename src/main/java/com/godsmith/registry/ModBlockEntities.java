@@ -13,6 +13,12 @@ public final class ModBlockEntities {
     private ModBlockEntities() {
     }
 
+    /*
+     * 【类说明】方块实体注册表。
+     * 方块实体（BlockEntity）是「方块身上的数据容器」，强化台的 3 个槽位就存在这里。
+     * Builder.of(构造器, 方块...) 把方块类型和实体类型绑定起来。
+     */
+
     public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES =
             DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, Godsmith.MODID);
 

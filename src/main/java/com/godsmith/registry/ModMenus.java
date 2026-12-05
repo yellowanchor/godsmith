@@ -14,6 +14,12 @@ public final class ModMenus {
     private ModMenus() {
     }
 
+    /*
+     * 【类说明】菜单类型注册表。
+     * 菜单 = 服务端的槽位逻辑 + 客户端的界面。这里登记「一个菜单 id」，
+     * 客户端靠它找到 EnhancementTableScreen 来画界面。
+     */
+
     public static final DeferredRegister<MenuType<?>> MENUS =
             DeferredRegister.create(Registries.MENU, Godsmith.MODID);
 

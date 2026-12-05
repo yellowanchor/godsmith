@@ -13,6 +13,11 @@ public final class ModRecipes {
     private ModRecipes() {
     }
 
+    /*
+     * 【类说明】配方序列化器注册表。
+     * 只有自定义配方类型才需要注册；配方数据本身仍然写在 data/<ns>/recipe/*.json 里。
+     */
+
     public static final DeferredRegister<RecipeSerializer<?>> SERIALIZERS =
             DeferredRegister.create(Registries.RECIPE_SERIALIZER, Godsmith.MODID);
 

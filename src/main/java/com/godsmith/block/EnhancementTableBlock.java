@@ -20,6 +20,12 @@ import org.jetbrains.annotations.Nullable;
 
 /** 强化台方块：右键打开强化界面。 */
 public class EnhancementTableBlock extends BaseEntityBlock {
+    /*
+     * 【类说明】强化台方块。
+     * 继承 BaseEntityBlock 是因为它要带方块实体（存 3 个槽位）；方块本身只负责
+     * 「右键开界面」和「被拆掉时把里面的东西吐出来」两件事。
+     */
+
     public static final MapCodec<EnhancementTableBlock> CODEC = simpleCodec(EnhancementTableBlock::new);
 
     public EnhancementTableBlock(Properties properties) {
@@ -37,6 +43,8 @@ public class EnhancementTableBlock extends BaseEntityBlock {
     }
 
     @Override
+    /** 每个强化台方块位置对应一个方块实体实例，槽位数据就存在里面。 */
+
     public @Nullable BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new EnhancementTableBlockEntity(pos, state);
     }
@@ -46,7 +54,7 @@ public class EnhancementTableBlock extends BaseEntityBlock {
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof EnhancementTableBlockEntity table) {
             MenuProvider provider = new SimpleMenuProvider(
                     (windowId, inventory, p) -> new EnhancementMenu(windowId, inventory, table,
-                            ContainerLevelAccess.create(level, pos)),
+                            ContainerLevelAccess.create(level, pos), false),
                     Component.translatable("container.godsmith.enhancement_table"));
             player.openMenu(provider);
         }
@@ -54,6 +62,11 @@ public class EnhancementTableBlock extends BaseEntityBlock {
     }
 
     @Override
+    /**
+     * 方块被拆/被替换时调用。
+     * 必须判断 block != newState.block：否则「同一方块换状态」（比如放水）也会掉落内容物，造成刷物品。
+     */
+
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         if (state.getBlock() != newState.getBlock()
                 && level.getBlockEntity(pos) instanceof EnhancementTableBlockEntity table) {

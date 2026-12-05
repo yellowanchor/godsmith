@@ -13,6 +13,12 @@ public final class ClientSetup {
     private ClientSetup() {
     }
 
+    /*
+     * 【类说明】客户端注册入口。
+     * 注意 value = Dist.CLIENT：这个类在专用服务端根本不会被加载，
+     * 所以里面可以直接引用 Screen 这类客户端专属类而不会崩服务端。
+     */
+
     @SubscribeEvent
     public static void onRegisterScreens(RegisterMenuScreensEvent event) {
         event.register(ModMenus.ENHANCEMENT_TABLE.get(), EnhancementTableScreen::new);

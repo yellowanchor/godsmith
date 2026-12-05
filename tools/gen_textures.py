@@ -10,7 +10,9 @@
     python tools/gen_textures.py
 
 注意：这里只是占位美术，正式美术后续用 Blockbench 流程替换，文件名保持不变即可。
-"""
+
+
+贴图风格统一按 docs/贴图规范.md：16x16、无抗锯齿、无黑描边、4-6 色、左上受光。"""
 
 from pathlib import Path
 
@@ -104,6 +106,36 @@ def affix_template():
     save(img, "item/affix_template.png")
 
 
+def protection_charm():
+    """保护护符：青铜圆牌 + 青色宝石 + 短链子，读起来像「护身符」。"""
+    img = new_image()
+    d = ImageDraw.Draw(img)
+    bronze = (196, 132, 62)
+    bronze_dark = (120, 74, 30)
+    bronze_light = (246, 200, 128)
+    gem = (96, 224, 236)
+    gem_dark = (36, 150, 176)
+    gem_light = (198, 250, 255)
+
+    # 圆牌：8x8 的圆角方块
+    d.rectangle([4, 6, 11, 13], fill=bronze)
+    for x, y in ((3, 7), (3, 8), (3, 9), (3, 10), (3, 11), (3, 12),
+                 (12, 7), (12, 8), (12, 9), (12, 10), (12, 11), (12, 12),
+                 (4, 5), (5, 5), (6, 5), (7, 5), (8, 5), (9, 5), (10, 5), (11, 5),
+                 (4, 14), (5, 14), (6, 14), (7, 14), (8, 14), (9, 14), (10, 14), (11, 14)):
+        d.point([(x, y)], fill=bronze)
+    # 左上受光
+    d.line([(4, 6), (6, 6), (4, 8)], fill=bronze_light)
+    d.line([(11, 13), (9, 13), (11, 11)], fill=bronze_dark)
+    # 中央宝石
+    d.rectangle([7, 8, 9, 11], fill=gem)
+    d.point([(8, 8), (7, 8)], fill=gem_light)
+    d.point([(8, 11), (9, 11)], fill=gem_dark)
+    # 顶上的挂环
+    d.point([(7, 3), (8, 3), (7, 4), (8, 4)], fill=bronze_dark)
+    save(img, "item/protection_charm.png")
+
+
 def enhancement_table_top():
     """强化台顶面：深色石面 + 金属环 + 中央青色符文。"""
     img = new_image()
@@ -165,14 +197,19 @@ def enhancement_table_bottom():
 
 def enhancement_table_gui():
     """
-    强化台界面底图（176x166，原版容器标准尺寸）。
+    强化台界面底图。
 
-    槽位坐标必须和 EnhancementMenu 里定义的坐标一致：
+    注意：画布必须是 256x256，面板只占左上角 176x166 —— 这是原版 GUI 的约定。
+    因为 GuiGraphics.blit(纹理, x, y, u, v, w, h) 内部按「纹理宽高 = 256x256」换算 UV，
+    底图若真是 176x166，就会被按 256 采样而整体错位（缩放 + 偏移）。
+
+    可见面板 176x166；槽位坐标必须和 EnhancementMenu 里定义的坐标一致：
       输入装备 (44,30) 材料 (71,30) 箭头 (95,31) 输出 (134,30)
       玩家背包 3 行 x=8,y=84；快捷栏 x=8,y=142
     """
     w, h = 176, 166
-    img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    canvas = 256
+    img = Image.new("RGBA", (canvas, canvas), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     bg = (198, 198, 198, 255)
     light, dark = (255, 255, 255, 255), (85, 85, 85, 255)
@@ -191,6 +228,7 @@ def enhancement_table_gui():
         d.rectangle([x, y, x + 15, y + 15], fill=slot_fill)
 
     # 两个输入槽 + 输出槽
+    slot(17, 30)  # 保护护符
     slot(44, 30)
     slot(71, 30)
     slot(134, 30)
@@ -244,6 +282,7 @@ def main():
     reinforcement_stone()
     forging_hammer()
     affix_template()
+    protection_charm()
     enhancement_table_top()
     enhancement_table_side()
     enhancement_table_bottom()

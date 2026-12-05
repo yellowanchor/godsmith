@@ -18,6 +18,8 @@ public enum AffixTarget implements StringRepresentable {
     /** 只给非护甲（剑/斧/镐/锹/锄……）。 */
     WEAPON("weapon");
 
+    /** 枚举的编解码器：JSON 里写 "any" / "armor" / "weapon" 就能对应上。 */
+
     public static final Codec<AffixTarget> CODEC = StringRepresentable.fromEnum(AffixTarget::values);
 
     private final String name;

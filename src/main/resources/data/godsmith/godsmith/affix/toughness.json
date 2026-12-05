@@ -1,0 +1,11 @@
+{
+  "name": "affix.godsmith.toughness",
+  "rarity": "common",
+  "target": "armor",
+  "modifiers": [
+    {
+      "attribute": "minecraft:generic.armor_toughness",
+      "amount": 2.0
+    }
+  ]
+}

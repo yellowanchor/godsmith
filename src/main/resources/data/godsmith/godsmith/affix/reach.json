@@ -1,0 +1,11 @@
+{
+  "name": "affix.godsmith.reach",
+  "rarity": "rare",
+  "target": "any",
+  "modifiers": [
+    {
+      "attribute": "minecraft:player.entity_interaction_range",
+      "amount": 0.5
+    }
+  ]
+}

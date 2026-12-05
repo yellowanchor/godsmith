@@ -22,8 +22,20 @@ import org.slf4j.LoggerFactory;
  */
 @Mod(Godsmith.MODID)
 public class Godsmith {
+    /*
+     * 【这个类是干什么的】
+     * 模组入口。Forge/NeoForge 只认这一个带 @Mod 的类，构造方法在游戏启动时被调用一次，
+     * 我们把所有 DeferredRegister 挂到 mod 事件总线上，之后注册表才会真正往游戏里写东西。
+     *
+     * 【为什么顺序重要】
+     * 先 BLOCKS 再 ITEMS：注册方块时 Neoforge 会顺手生成对应的 BlockItem，
+     * 如果顺序反了，方块物品就会漏注册（表现为「方块放得下但物品栏里没有」）。
+     */
+
     public static final String MODID = "godsmith";
     public static final Logger LOGGER = LoggerFactory.getLogger("Godsmith");
+
+    /** 模组构造：每个 DeferredRegister 都要在这里 register 一次，否则整个模块的物品/方块都不会出现。 */
 
     public Godsmith(IEventBus modBus, ModContainer container) {
         ModBlocks.BLOCKS.register(modBus);
@@ -36,6 +48,11 @@ public class Godsmith {
 
         LOGGER.info("神匠 Godsmith 已加载");
     }
+
+    /*
+     * 拼 id 的小工具。写死 "godsmith:" 前缀很容易打错，统一走这里：
+     * Godsmith.id("affix/sharp") → godsmith:affix/sharp
+     */
 
     /** 拼一个本 mod 的命名空间 id，例如 id("affix/sharp")。 */
     public static ResourceLocation id(String path) {

@@ -25,6 +25,10 @@ neoForge {
     runs {
         client {
             client()
+            // 开发便利：-PquickPlay="New World" 直接进指定存档
+            if (project.hasProperty('quickPlay')) {
+                programArguments.addAll '--quickPlaySingleplayer', project.property('quickPlay').toString()
+            }
         }
         server {
             server()
