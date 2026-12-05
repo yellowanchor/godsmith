@@ -6,11 +6,13 @@
     每个面 UV 指向对应小块，效果接近原版工具。
 
 产物：
-    assets/godsmith/textures/item/forging_hammer_3d.png   64x64 图集（4x4 个 16px 小块）
+    assets/godsmith/textures/item/forging_hammer_3d.png   32x32 图集（4x4 个 8px 小块，原版颗粒度）
     assets/godsmith/models/item/forging_hammer.json       带 elements 的 3D 模型
     build/preview/forging_hammer_3d.png                   离线等距预览（只为自查，不进游戏）
 """
 from pathlib import Path
+
+import random
 
 from PIL import Image
 
@@ -38,17 +40,13 @@ C = {
     "rune_dark": (0x1F, 0x8A, 0x8A),
 }
 
-TILE = 16  # 每个小块 16x16 像素
+TILE = 8  # 每个小块 8x8 像素：图集 32x32，颗粒度和原版物品贴图一致
 ATLAS_COLS = 4
-ATLAS_SIZE = TILE * ATLAS_COLS  # 64
+ATLAS_SIZE = TILE * ATLAS_COLS  # 32
 
 
 def new_tile():
     return Image.new("RGBA", (TILE, TILE), (0, 0, 0, 0))
-
-
-def fill(img, color):
-    img.paste(Image.new("RGBA", img.size, C[color] + (255,)), (0, 0))
 
 
 def put(img, x, y, color):
@@ -62,122 +60,116 @@ def rect(img, x0, y0, x1, y1, color):
             put(img, x, y, color)
 
 
-# ---------------------------------------------------------------- 各个小块
+def grain(img, shades, weights, seed):
+    """用同一色系的近色随机铺，制造材质颗粒感（避免整片同色）。"""
+    rnd = random.Random(seed)
+    for y in range(TILE):
+        for x in range(TILE):
+            put(img, x, y, rnd.choices(shades, weights)[0])
+
+
+def bevel(img, hi, mid, dark):
+    """左上受光、右下压暗的 1 像素倒角。"""
+    rect(img, 0, 0, TILE - 1, 0, hi)
+    rect(img, 0, 0, 0, TILE - 1, hi)
+    rect(img, 0, TILE - 1, TILE - 1, TILE - 1, dark)
+    rect(img, TILE - 1, 0, TILE - 1, TILE - 1, mid)
+
+
+# ---------------------------------------------------------------- 各个小块（8x8）
 def tile_iron():
-    """锤头侧面：上下倒角 + 四角铆钉 + 横向锻打痕。"""
+    """锤头侧面：近色颗粒 + 倒角 + 四角铆钉 + 两道锻痕。"""
     img = new_tile()
-    fill(img, "iron")
-    rect(img, 0, 0, 15, 0, "iron_hi")       # 上沿高光
-    rect(img, 0, 15, 15, 15, "iron_dark")   # 下沿暗部
-    rect(img, 0, 0, 0, 15, "iron_hi")       # 左沿高光
-    rect(img, 15, 0, 15, 15, "iron_mid")    # 右沿渐暗
-    for x in range(2, 15, 4):               # 锻打留下的横向细纹
-        put(img, x, 5, "iron_mid")
-        put(img, x + 1, 9, "iron_mid")
-    for cx, cy in ((3, 3), (11, 3), (3, 11), (11, 11)):  # 铆钉
-        rect(img, cx, cy, cx + 1, cy + 1, "iron_hi")
+    grain(img, ["iron", "iron_mid", "iron_hi"], [6, 3, 2], 11)
+    bevel(img, "iron_hi", "iron_mid", "iron_dark")
+    for cx, cy in ((1, 1), (5, 1), (1, 5), (5, 5)):
+        put(img, cx, cy, "iron_hi")
         put(img, cx + 1, cy + 1, "iron_dark")
+    put(img, 2, 3, "iron_mid")
+    put(img, 3, 3, "iron_mid")
+    put(img, 4, 5, "iron_mid")
+    put(img, 5, 5, "iron_mid")
     return img
 
 
 def tile_rune():
-    """锤面：倒角 + 青色符文，符文带暗色描边，像原版附魔符号。"""
+    """锤面：近色颗粒 + 内凹边框 + 青色符文（带暗绿描边）。"""
     img = new_tile()
-    fill(img, "iron_mid")
-    rect(img, 0, 0, 15, 0, "iron_hi")
-    rect(img, 0, 0, 0, 15, "iron_hi")
-    rect(img, 0, 15, 15, 15, "shadow")
-    rect(img, 15, 0, 15, 15, "iron_dark")
-    rect(img, 1, 1, 14, 14, "iron")
-    # 符文：竖笔 + 两道横笔 + 底部小勾
-    rect(img, 8, 4, 9, 12, "rune_dark")
-    rect(img, 7, 4, 8, 11, "rune")
-    rect(img, 4, 6, 11, 7, "rune_dark")
-    rect(img, 3, 6, 10, 6, "rune")
-    rect(img, 4, 10, 10, 11, "rune_dark")
-    rect(img, 4, 9, 9, 10, "rune")
-    rect(img, 6, 12, 9, 13, "rune_dark")
-    rect(img, 6, 12, 8, 12, "rune")
+    grain(img, ["iron_mid", "iron", "iron_dark"], [5, 3, 2], 12)
+    rect(img, 0, 0, TILE - 1, 0, "shadow")
+    rect(img, 0, 0, 0, TILE - 1, "shadow")
+    rect(img, 0, TILE - 1, TILE - 1, TILE - 1, "iron_dark")
+    rect(img, TILE - 1, 0, TILE - 1, TILE - 1, "iron_dark")
+    rect(img, 1, 1, 6, 1, "iron_hi")
+    rect(img, 1, 1, 1, 6, "iron_hi")
+    # 符文：十字带勾
+    rect(img, 3, 2, 4, 6, "rune_dark")
+    rect(img, 2, 4, 6, 4, "rune_dark")
+    rect(img, 3, 3, 3, 5, "rune")
+    rect(img, 3, 4, 5, 4, "rune")
+    put(img, 4, 6, "rune")
     return img
 
 
 def tile_iron_top():
-    """锤头顶面：更亮的钢色 + 交叉磨痕。"""
+    """锤头顶面：更亮的近色颗粒 + 交叉磨痕，像被反复敲打过的钢面。"""
     img = new_tile()
-    fill(img, "iron_hi")
-    for y in range(0, TILE, 2):
-        for x in range(0, TILE, 2):
-            if (x + y) % 8 == 0:
-                put(img, x, y, "iron")
-                put(img, x + 1, y, "iron")
-    rect(img, 0, 0, 15, 0, "iron_hi")
-    rect(img, 0, 15, 15, 15, "iron_mid")
-    rect(img, 15, 0, 15, 15, "iron_mid")
-    for i in range(2, 14, 4):
+    grain(img, ["iron_hi", "iron", "iron_mid"], [5, 3, 2], 13)
+    bevel(img, "iron_hi", "iron", "iron_mid")
+    for i in (1, 3, 5):
         put(img, i, i, "iron_mid")
-        put(img, 15 - i, i, "iron")
-    return img
-
-
-def tile_wood():
-    """木柄侧面：竖向木纹 + 一个木节 + 两侧压暗。"""
-    img = new_tile()
-    fill(img, "wood")
-    for x in range(TILE):
-        shade = (x * 5) % 3
-        color = "wood_hi" if shade == 0 else ("wood_dark" if shade == 2 else "wood")
-        rect(img, x, 1, x, 14, color)
-    rect(img, 0, 0, 0, 15, "wood_dark")
-    rect(img, 15, 0, 15, 15, "wood_dark")
-    rect(img, 0, 0, 15, 0, "wood_hi")
-    rect(img, 0, 15, 15, 15, "wood_dark")
-    # 木节
-    rect(img, 6, 5, 9, 8, "wood_dark")
-    rect(img, 7, 6, 8, 7, "shadow")
-    put(img, 6, 4, "wood_hi")
-    return img
-
-
-def tile_grip():
-    """握把：斜向缠皮，明暗交替。"""
-    img = new_tile()
-    fill(img, "grip")
-    for y in range(TILE):
-        for x in range(TILE):
-            band = (x - y) % 6
-            if band in (0, 1):
-                put(img, x, y, "grip_hi")
-            elif band == 2:
-                put(img, x, y, "shadow")
-    rect(img, 0, 0, 0, 15, "shadow")
-    rect(img, 15, 0, 15, 15, "shadow")
-    return img
-
-
-def tile_gold():
-    """金箍：上下压边 + 中间亮线 + 左亮右暗。"""
-    img = new_tile()
-    fill(img, "gold")
-    rect(img, 0, 0, 15, 0, "gold_hi")
-    rect(img, 0, 1, 15, 1, "gold_hi")
-    rect(img, 0, 14, 15, 15, "gold_dark")
-    rect(img, 0, 0, 0, 15, "gold_hi")
-    rect(img, 15, 0, 15, 15, "gold_dark")
-    for x in range(2, 15, 3):
-        put(img, x, 7, "gold_hi")
-        put(img, x + 1, 8, "gold_dark")
+        put(img, TILE - 1 - i, i, "iron")
+    put(img, 2, 4, "iron_mid")
     return img
 
 
 def tile_steel():
-    """打击面：镜面高光块，体现被砸亮的金属。"""
+    """打击面：整块被砸亮的镜面，亮部用近白、暗部用铁灰。"""
     img = new_tile()
-    fill(img, "iron_hi")
-    rect(img, 0, 0, 15, 1, (0xEF, 0xEF, 0xF4) if False else "iron_hi")
-    rect(img, 0, 14, 15, 15, "iron_mid")
-    rect(img, 14, 0, 15, 15, "iron_mid")
-    for i in range(0, TILE, 3):
-        rect(img, i, i, i + 1, i, "iron_mid")
+    grain(img, ["iron_hi", "iron", "iron_mid"], [7, 3, 1], 14)
+    rect(img, 0, 0, TILE - 1, 0, "iron_hi")
+    rect(img, 0, 0, 0, TILE - 1, "iron_hi")
+    rect(img, 0, TILE - 1, TILE - 1, TILE - 1, "iron_mid")
+    for i in range(TILE):
+        if i % 3 == 0:
+            put(img, i, TILE - 1 - i, "iron")
+    return img
+
+
+def tile_wood():
+    """木柄：竖向木纹（三种近色交替）+ 一个木节 + 上下压暗。"""
+    img = new_tile()
+    for x in range(TILE):
+        shade = ("wood_hi", "wood", "wood", "wood_dark")[(x * 3 + 1) % 4]
+        rect(img, x, 0, x, TILE - 1, shade)
+    rect(img, 3, 3, 4, 4, "wood_dark")
+    put(img, 3, 3, "shadow")
+    rect(img, 0, 0, TILE - 1, 0, "wood_hi")
+    rect(img, 0, TILE - 1, TILE - 1, TILE - 1, "shadow")
+    return img
+
+
+def tile_grip():
+    """握把：斜向缠皮，明暗交替，两端压暗。"""
+    img = new_tile()
+    for y in range(TILE):
+        for x in range(TILE):
+            band = (x + y) % 4
+            color = "grip_hi" if band == 0 else ("grip" if band in (1, 2) else "shadow")
+            put(img, x, y, color)
+    rect(img, 0, 0, 0, TILE - 1, "shadow")
+    rect(img, TILE - 1, 0, TILE - 1, TILE - 1, "shadow")
+    return img
+
+
+def tile_gold():
+    """金箍：近色颗粒 + 上下压边 + 竖向高光。"""
+    img = new_tile()
+    grain(img, ["gold", "gold_hi", "gold_dark"], [5, 2, 2], 15)
+    rect(img, 0, 0, TILE - 1, 0, "gold_hi")
+    rect(img, 0, TILE - 1, TILE - 1, TILE - 1, "gold_dark")
+    rect(img, 1, 1, 1, 5, "gold_hi")
+    rect(img, 5, 1, 5, 5, "gold_dark")
     return img
 
 
