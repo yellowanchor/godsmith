@@ -60,6 +60,8 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.STONE_EXQUISITE.get());
                         output.accept(ModItems.STONE_ULTIMATE.get());
                         output.accept(ModItems.AFFIX_TEMPLATE.get());
+                        output.accept(ModItems.WORD_SPIRIT.get());
+                        output.accept(ModItems.SLAG.get());
                     })
                     .build());
 

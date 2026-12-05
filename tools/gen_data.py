@@ -36,6 +36,10 @@ ZH = {
     "item.godsmith.affix_template": "神匠锻造模板",
     "item.godsmith.forging_hammer": "锻造锤",
     "item.godsmith.protection_charm": "保护护符",
+    "item.godsmith.word_spirit": "言灵",
+    "tooltip.godsmith.word_spirit": "词条强化材料：让特殊词条再长一级",
+    "item.godsmith.slag": "炉渣",
+    "tooltip.godsmith.slag": "回炉失败的产物：能吃，也能当骨粉直接催熟作物",
     "tooltip.godsmith.protection_charm": "强化失败时替装备挡下一次碎裂（消耗 1 个）",
     "tooltip.godsmith.forging_hammer": "沉重的锻打工具，挥起来比剑慢",
     "tooltip.godsmith.refinement": "强化等级 +%s",
@@ -173,6 +177,10 @@ EN = {
     "item.godsmith.affix_template": "Godsmith Affix Template",
     "item.godsmith.forging_hammer": "Forging Hammer",
     "item.godsmith.protection_charm": "Protection Charm",
+    "item.godsmith.word_spirit": "Word Spirit",
+    "tooltip.godsmith.word_spirit": "Upgrade material for special affixes",
+    "item.godsmith.slag": "Slag",
+    "tooltip.godsmith.slag": "Refining failure: edible, and works as instant bone meal",
     "tooltip.godsmith.protection_charm": "Saves your gear from breaking once on a failed refinement (consumed)",
     "item.godsmith.masterwork_everfrost": "Masterwork: Everfrost",
     "item.godsmith.masterwork_emberheart": "Masterwork: Emberheart",
@@ -307,7 +315,7 @@ dump(ASSETS / "lang/en_us.json", EN)
 MASTERWORK_ITEMS = ("masterwork_everfrost", "masterwork_emberheart", "masterwork_earthroot",
                     "masterwork_windstride", "masterwork_mountain")
 for item in ("stone_inferior", "stone_common", "stone_superior", "stone_exquisite", "stone_ultimate",
-             "affix_template", "protection_charm") + MASTERWORK_ITEMS:
+             "affix_template", "protection_charm", "word_spirit", "slag") + MASTERWORK_ITEMS:
     dump(ASSETS / f"models/item/{item}.json", {
         "parent": "minecraft:item/generated",
         "textures": {"layer0": f"godsmith:item/{item}"},

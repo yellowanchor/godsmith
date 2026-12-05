@@ -3,10 +3,12 @@ package com.godsmith.registry;
 import com.godsmith.Godsmith;
 import com.godsmith.affix.AffixCodexTable;
 import com.godsmith.item.AffixCodexItem;
+import com.godsmith.item.DescribedItem;
 import com.godsmith.item.ForgingHammerItem;
 import com.godsmith.item.MasterworkArmorItem;
 import com.godsmith.item.MasterworkWeaponItem;
 import com.godsmith.item.ReinforcementStoneItem;
+import com.godsmith.item.SlagItem;
 import com.godsmith.item.StoneTier;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ArmorMaterials;
@@ -137,6 +139,33 @@ public final class ModItems {
                             .stacksTo(1)
                             .rarity(Rarity.EPIC)
                             .attributes(MasterworkWeaponItem.createAttributes()));
+
+    /** 言灵：词条强化材料（原「词条精华」，用户 2026-12-05 改名为言灵）。 */
+    public static final DeferredItem<DescribedItem> WORD_SPIRIT =
+            ITEMS.registerItem("word_spirit",
+                    properties -> new DescribedItem("tooltip.godsmith.word_spirit", properties),
+                    new Item.Properties().rarity(Rarity.RARE));
+
+    /**
+     * 炉渣：回炉失败的产物。能吃（10 饱食 + 中毒/头晕/失明），也能当骨粉直接催熟作物。
+     * <p>
+     * 饱食度 10、饱和度系数 0.6 由 {@code slag.foodNutrition} 决定的设计值写死在这里——
+     * 食物组件是「物品创建时」的常量，config 值改不了它；要可调就得整件物品重建，
+     * 所以这两个数只在文档里标为定稿值。
+     */
+    public static final DeferredItem<SlagItem> SLAG =
+            ITEMS.registerItem("slag", SlagItem::new, new Item.Properties()
+                    .rarity(Rarity.UNCOMMON)
+                    .food(new net.minecraft.world.food.FoodProperties.Builder()
+                            .nutrition(10)
+                            .saturationModifier(0.6F)
+                            .effect(new net.minecraft.world.effect.MobEffectInstance(
+                                    net.minecraft.world.effect.MobEffects.POISON, 600, 0), 1.0F)
+                            .effect(new net.minecraft.world.effect.MobEffectInstance(
+                                    net.minecraft.world.effect.MobEffects.CONFUSION, 600, 0), 1.0F)
+                            .effect(new net.minecraft.world.effect.MobEffectInstance(
+                                    net.minecraft.world.effect.MobEffects.BLINDNESS, 200, 0), 1.0F)
+                            .build()));
 
     /*
      * 32 个书灵（每种词条一个）。
