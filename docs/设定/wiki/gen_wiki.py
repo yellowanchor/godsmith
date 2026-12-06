@@ -229,13 +229,14 @@ PLACEHOLDER = (
 )
 
 # ---------- 条目 ----------
-def card(name, desc, tags=(), meta="", kind="item", ident=None, tier=None, note=""):
+def card(name, desc, tags=(), meta="", kind="item", ident=None, tier=None, note="", glyph=None):
     # 标签去重且保持顺序：「天地造物」可能既是品级又是分组标签，不该出现两枚
     uniq = []
     for tg in tags:
         if tg and tg not in uniq:
             uniq.append(tg)
-    return dict(name=name, desc=desc, tags=uniq, meta=meta, kind=kind, ident=ident, tier=tier, note=note)
+    return dict(name=name, desc=desc, tags=uniq, meta=meta, kind=kind, ident=ident, tier=tier,
+                note=note, glyph=glyph)
 
 def mat_card(ident, extra_tags=(), desc=None, name=None):
     p = profiles.get(ident, {})
@@ -254,25 +255,25 @@ def mat_card(ident, extra_tags=(), desc=None, name=None):
     return c
 
 # ===== 一、世界观 =====
-W = [
+NAMES = [
     card("金属有记性", "熔炼让它忘掉「矿石」，只留下「我是铁」；锻造让它记住形状。这个世界里，金属会记得自己被怎么打过。",
          ["总纲", "世界律"], meta="docs/设定集.md §一"),
     card("记痕与习性（词条）", "每一锤是一句问话。问出来的痕迹冷却后就长成习性——界面上，它叫词条。同一句问话在别的金属上长不成一样的东西。",
-         ["词条", "记性"], meta="§三·A"),
+         ["词条", "记性"], meta="§三·A", glyph="痕"),
     card("忘铁（炉渣）", "忘过头的金属：什么都记得一点，什么都做不成。所以匠人不埋它——撒在田里它还记得自己是矿，烧进砖里它记得自己被烧过。",
          ["炉渣", "催熟", "耐火砖"], kind="item", ident="slag", meta="§三·B"),
     card("初忆（天地造物）", "还没被问过的金属。熔炉问它「你想成为什么」，它答不出——所以不可熔炼、不吃时运、不能替代。一块只够回答一次。",
          ["天地造物", "16 种"], kind="item", ident="palm_star", meta="§三·C"),
     card("七位半成品", "世界只试过一次把自己锻成一件器物：试了七次，七次都停在半成品上。它们不结盟，也不需要——它们本来就是同一个东西。",
-         ["Boss", "七稿"], meta="docs/设定/boss.md"),
+         ["Boss", "七稿"], meta="docs/设定/boss.md", glyph="稿"),
     card("三层世界", "下界是炉膛，还在烧；主世界（含深板岩）是砧面，挨锤的地方；末地是冷壳——铸件外面那层硬壳，轻、空。越往下越热，越往上越薄。",
-         ["地理"], meta="docs/设定/geography.md"),
+         ["地理"], meta="docs/设定/geography.md", glyph="层"),
     card("七处工地", "竞技场不是七个群系，是七处工地。世界每换一次地方开工，就在那儿留一座台面：一处只生成一次，全部在出生点外一万格之内。",
-         ["竞技场", "唯一", "≤10000 格"], meta="boss.md §五 / geography.md §七"),
+         ["竞技场", "唯一", "≤10000 格"], meta="boss.md §五 / geography.md §七", glyph="场"),
     card("言灵与书灵", "言灵是金属自己说出的那句话；书灵是前人写下的一句话——一页一句，直接附一条词条。一个在里，一个在外，成对。",
          ["词条强化", "书灵"], kind="item", ident="word_spirit", meta="§三·A·5–6"),
     card("天工录", "人类世界给方块世界的一份资助：方法、火和锤。署宋应星（笔）、祝融（火）、欧冶子（锤）；执笔抄的是「抄言灵的人」。",
-         ["教程书", "资助"], meta="docs/设定/tian-gong-lu.md"),
+         ["教程书", "资助"], meta="docs/设定/tian-gong-lu.md", glyph="录"),
 ]
 
 # ===== 二、装备 =====
@@ -435,17 +436,62 @@ BOSSES = [
 
 SECTIONS = []
 
-def add(sid, title, sub, cards):
-    SECTIONS.append(dict(id=sid, title=title, sub=sub, cards=[c for c in cards if c]))
+def add(sid, title, sub, cards=None, article=None, hero=None):
+    """article 非空 = 图文长文分区（不渲染卡片网格）；hero = (图片路径, 图注)。"""
+    SECTIONS.append(dict(id=sid, title=title, sub=sub,
+                         cards=[c for c in (cards or []) if c],
+                         article=article, hero=hero))
 
-add("world", "世界观", "一条世界律：金属有记性。其余全从它推出来。", W)
+NAMES.append(card("装备品质七档",
+                   "劣质 → 普通 → 耐用 → 优品 → 精良 → 史诗 → 传说。品质只决定两件事：容得下几条习性（词条）、保底从哪一档起。",
+                   ["品质", "保底"], meta="§三·A·2–3", glyph="档"))
+NAMES.append(card("灵铸",
+                   "匠人自己把一句问话写进金属里——它答得出、也答得贵，所以灵铸出来的东西天生带一条特殊词条。",
+                   ["词条", "来源"], meta="§三·A·3", glyph="铸"))
+
+WORLD_ARTICLE = [
+    '<p class="lead">这个世界是一件<b>被打过</b>的东西。不是被造成的，是被打过的——所以它身上到处是锤印，'
+    '而且它记得每一锤。你要做的事，说到底是接着往下问。</p>',
+
+    '<h3>一条律：金属有记性</h3>',
+    '<p>熔炼让它忘掉「矿石」，只留下「我是铁」；锻造让它记住形状——每一锤是一句问话，问出来的痕迹冷却后就长成'
+    '<b>习性</b>，界面上叫它<b>词条</b>。所以同一句问话，在铁上和在铜上长不出一样的东西。'
+    '回炉是反过来的：请它忘掉形状。忘得掉就出精料，忘过头就成了<b>忘铁</b>——匠人不埋它，'
+    '撒在田里它还记得自己是矿，烧进砖里它记得自己被烧过。</p>',
+
+    '<h3>七稿：世界试过一次，没成</h3>',
+    '<p>世界只试过一次把自己锻成一件器物，试了七次，七次都停在半成品上。'
+    '越晚的那一稿越接近完成，所以也越强——从守着一扇自己锁上的门的<b>锈蚀守卫</b>，到连「没答完」也装了进去的'
+    '<b>虚空吞噬者</b>。它们彼此不结盟，也不需要：它们本来就是同一个东西的七份草稿。</p>',
+
+    '<h3>三层：炉膛、砧面、冷壳</h3>',
+    '<p>下界是<b>炉膛</b>，还在烧；主世界（含深板岩）是<b>砧面</b>，挨锤的地方；末地是<b>冷壳</b>，铸件外面那层硬壳，'
+    '轻、空。越往下越热，越往上越薄——最下面是炉，最上面是壳。你的炉子要砌在砧面上：'
+    '在炉膛里砌炉，等于把问题问进火里，炉膛会替金属回答；冷壳根本不升温。四级炉子一级比一级更深地从炉膛取石，'
+    '所以每换一级就得重砌一座，而不是往上叠。</p>',
+
+    '<h3>初忆与回声</h3>',
+    '<p>天地造物是还没被问过的金属，学界叫它<b>初忆</b>：熔炉问它「你想成为什么」，它答不出，所以不可熔炼、'
+    '不吃时运。它贵不贵不看硬度，只看还能不能拿到第二份——拿完就没有的（世界结出来的、七位半成品怀里抱着的）'
+    '最贵；会被世界再结出来的叫<b>回声</b>（下界之星、龙蛋），答得快、能量产，所以便宜。</p>',
+
+    '<h3>匠人：接下去问的人</h3>',
+    '<p>金属自己说出口的那句话叫<b>言灵</b>，回炉成功时匠人把它抄下来；前人写下的那一句话叫<b>书灵</b>，'
+    '一页一句，直接附一条词条。一个在里，一个在外，成对。而《天工录》不是谁写的秘籍，'
+    '是人间对方块世界的一份<b>资助</b>——资助的是方法、火，和「该长成什么样」。</p>',
+
+    '<div class="pull">「忘铁不埋，埋在炉边。」</div>',
+]
+
+add("world", "世界观",
+    "一张剖面图，一段整体描述。要查具体的词、器物、工序，去「名词」区。",
+    article=WORLD_ARTICLE, hero=("img/world_layers.png", "三层世界剖面：上面是冷壳，中间是砧面，下面是还在烧的炉膛。"))
+add("names", "名词", "世界律、器物与工序的名字——正文里第一次出现的词都收在这里。", cards=NAMES)
 
 gear = [card(t("item.godsmith.forging_hammer", "锻造锤"),
-             "落锤即问话。锤的次数、落点与时机，决定金属往哪个方向长。"
-             "图标是按模型 JSON 等轴测渲染的立体造型；45 个等级/强化变体共用同一套几何，只换调色板。",
-             ["工具"], kind="item", ident="forging_hammer"),
-        card("装备品质七档", "劣质 → 普通 → 耐用 → 优品 → 精良 → 史诗 → 传说。品质只决定两件事：容得下几条习性（词条）、保底从哪一档起。",
-             ["品质", "保底"], meta="§三·A·2–3")]
+              "落锤即问话。锤的次数、落点与时机，决定金属往哪个方向长。"
+              "图标是按模型 JSON 等轴测渲染的立体造型；45 个等级/强化变体共用同一套几何，只换调色板。",
+              ["工具"], kind="item", ident="forging_hammer")]
 gear += [card(nm, d, ["匠心之作", mat], kind="item", ident=i) for i, nm, mat, d in MASTERWORK]
 gear += [card(nm, d, ["书灵", w], kind="item", ident=i) for i, nm, w, d in CODEX]
 gear += [card(nm, d, tags, kind="block", ident=i) for i, nm, d, tags in MACHINE]
@@ -498,11 +544,18 @@ def chip(text, cls=""):
     return '<span class="chip %s">%s</span>' % (cls, esc(text))
 
 def render_card(c):
-    inner = ico_inner(c["kind"], c["ident"])
+    if not c["ident"]:
+        # 概念卡没有贴图，用一枚字牌当图标（比「占位图」像设计、也一眼分得清名词与实物）
+        g = c.get("glyph") or (c["name"][0] if c["name"] else "?")
+        inner = '<span class="term">%s</span>' % esc(g)
+    else:
+        inner = ico_inner(c["kind"], c["ident"])
     tier_cls = " tier-" + c["tier"] if c["tier"] else ""
     tcol = (' style="--tc:%s"' % TIERS[c["tier"]][1]) if c["tier"] in TIERS else ""
     chips = "".join(chip(x, "tier" if x in [v[0] for v in TIERS.values()] else "") for x in c["tags"])
-    if "image/svg+xml" in inner:
+    if not c["ident"]:
+        pass
+    elif "image/svg+xml" in inner:
         chips = '<span class="chip ph">占位图</span>' + chips
     elif c["ident"] and c["ident"] in RENDERED:
         chips = '<span class="chip d3d">3D 模型</span>' + chips
@@ -539,11 +592,22 @@ for sec in SECTIONS:
         kept.append(c)
     sec["cards"] = kept
 
-nav = "".join('<a href="#%s">%s<i>%d</i></a>' % (s["id"], esc(s["title"]), len(s["cards"])) for s in SECTIONS)
+nav = "".join('<a href="#%s">%s%s</a>' % (s["id"], esc(s["title"]),
+                     "" if s.get("article") else "<i>%d</i>" % len(s["cards"])) for s in SECTIONS)
 body = []
 for s in SECTIONS:
-    body.append('<section id="%s"><header class="sec"><h2>%s</h2><p>%s</p></header><div class="grid">%s</div></section>'
-                % (s["id"], esc(s["title"]), esc(s["sub"]), "".join(render_card(c) for c in s["cards"])))
+    head = '<header class="sec"><h2>%s</h2><p>%s</p></header>' % (esc(s["title"]), esc(s["sub"]))
+    if s.get("article"):
+        src, cap = s["hero"]
+        hero = ('<figure class="hero"><img src="%s" alt="%s"><figcaption>%s</figcaption></figure>'
+                % (_data_uri(ROOT / "docs/设定/wiki" / src), esc(cap), esc(cap)))
+        plain = re.sub(r"<[^>]+>", " ", "".join(s["article"]))
+        body.append('<section id="%s" class="art" data-s="%s">%s%s<div class="prose">%s</div></section>'
+                    % (s["id"], esc(s["title"] + " " + s["sub"] + " " + plain), head, hero,
+                       "".join(s["article"])))
+    else:
+        body.append('<section id="%s">%s<div class="grid">%s</div></section>'
+                    % (s["id"], head, "".join(render_card(c) for c in s["cards"])))
 
 HTML = """<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8">
@@ -623,6 +687,26 @@ header.sec h2:after{content:"";display:block;height:2px;margin-top:8px;
 header.sec p{margin:10px 0 20px;color:var(--dim2);font-size:13px}
 
 /* ===== 卡片 ===== */
+/* ===== 世界观长文 ===== */
+figure.hero{margin:0 0 34px;border:1px solid var(--line);background:#0b0908;position:relative;overflow:hidden}
+figure.hero img{display:block;width:100%;height:auto}
+figure.hero:after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 110px #000000d0;pointer-events:none}
+figure.hero figcaption{padding:10px 16px;font-size:12.5px;color:var(--dim2);border-top:1px solid var(--line);letter-spacing:.05em}
+.prose{max-width:78ch;margin:0 auto}
+.prose p{margin:0 0 22px;font-size:16.5px;line-height:1.95;color:#e9d6be}
+.prose p.lead{font-size:18.5px;color:#f9ead6}
+.prose h3{margin:34px 0 14px;font-size:15px;letter-spacing:.16em;color:var(--lava);font-weight:600}
+.prose h3:before{content:"§ ";color:var(--line2)}
+.prose b{color:#ffcf9a;font-weight:600}
+.prose .pull{margin:40px auto 6px;max-width:52ch;text-align:center;font-size:19px;letter-spacing:.08em;
+  color:#ffcf9a;padding:20px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+
+.term{display:flex;align-items:center;justify-content:center;width:48px;height:48px;
+  font-size:26px;line-height:1;color:#ffcf9a;letter-spacing:0;
+  background:radial-gradient(circle at 50% 45%,#5a2a10 0%,#2a1810 62%,#1b120d 100%);
+  border:1px solid #6b4a33;box-shadow:inset 0 0 0 1px #00000060,inset 0 -6px 12px #00000055;
+  font-family:"Songti SC","SimSun","Noto Serif SC",serif}
+
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
 .card{display:flex;gap:14px;padding:14px;border:1px solid var(--line);border-radius:3px;
   background:linear-gradient(160deg,var(--panel2),#1c1510 65%);
@@ -699,7 +783,11 @@ function apply(){
     const hit=!k||(c.dataset.s||'').toLowerCase().includes(k);
     c.style.display=hit?'':'none';if(hit)n++;
   });
-  secs.forEach(s=>{const vis=[...s.querySelectorAll('.card')].some(c=>c.style.display!=='none');
+  secs.forEach(s=>{
+    if(s.classList.contains('art')){
+      s.style.display=(!k||(s.dataset.s||'').toLowerCase().includes(k))?'':'none';return;
+    }
+    const vis=[...s.querySelectorAll('.card')].some(c=>c.style.display!=='none');
     s.style.display=vis?'':'none';});
   cnt.textContent=k?(n+' / '+cards.length+' 条'):(cards.length+' 条');
 }
