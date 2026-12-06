@@ -1,16 +1,16 @@
 {
   "variants": {
-    "axis=y": {
-      "model": "godsmith:block/rusted_chain"
-    },
     "axis=x": {
-      "model": "godsmith:block/rusted_chain",
-      "x": 90
-    },
-    "axis=z": {
-      "model": "godsmith:block/rusted_chain",
+      "model": "minecraft:block/chain",
       "x": 90,
       "y": 90
+    },
+    "axis=y": {
+      "model": "minecraft:block/chain"
+    },
+    "axis=z": {
+      "model": "minecraft:block/chain",
+      "x": 90
     }
   }
 }

@@ -676,6 +676,13 @@ def make_decor_textures() -> dict[str, Image.Image]:
     return out
 
 
+def vanilla_model(name: str) -> dict:
+    """从原版资源 jar 里读一个 block 模型 JSON（用来复刻 chain 这种复杂几何）。"""
+    with zipfile.ZipFile(CLIENT_JAR) as jar:
+        data = jar.read(f"assets/minecraft/models/block/{name}.json")
+    return json.loads(data.decode("utf-8"))
+
+
 def vanilla_blockstate(name: str) -> dict:
     """从原版资源 jar 读 blockstate 模板（不打网络、不手抄旋转表）。"""
     with zipfile.ZipFile(CLIENT_JAR) as jar:
@@ -1195,16 +1202,91 @@ def _pipe_texture(main, light, rnd: random.Random) -> Image.Image:
 
 
 def _grate_texture(main, dark, rnd: random.Random) -> Image.Image:
-    """铁格栅：方格镂空（透明孔），孔之间是金属条。"""
+    """铁格栅：整齐的方孔 + 孔内壁阴影 + 金属条高光。背景透明（cutout）。"""
     img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    for gy in range(0, 16, 5):
+        for gx in range(0, 16, 5):
+            for y in range(gy, min(gy + 5, 16)):
+                for x in range(gx, min(gx + 5, 16)):
+                    lx, ly = x - gx, y - gy
+                    # 5×5 一格：中间 3×3 是孔，四周 1px 是金属条
+                    if 1 <= lx <= 3 and 1 <= ly <= 3:
+                        continue
+                    if lx == 0 or ly == 0:
+                        color = _mix(main, (255, 255, 255), 0.22)   # 左上受光
+                    elif lx == 4 or ly == 4:
+                        color = _shade(dark, 1.05)                  # 右下背光
+                    else:
+                        color = main
+                    img.putpixel((x, y), color + (255,))
+            # 孔的内壁：上/左暗、下/右亮，看起来是"有厚度"的镂空
+            for i in range(1, 4):
+                if gx + 1 < 16 and gy + i < 16:
+                    img.putpixel((gx + 1, gy + i), _shade(dark, 0.8) + (255,))
+                if gx + 4 < 16 and gy + i < 16:
+                    img.putpixel((gx + 4, gy + i), _shade(main, 0.9) + (255,))
+            for i in range(1, 4):
+                if gy + 1 < 16 and gx + i < 16:
+                    img.putpixel((gx + i, gy + 1), _shade(dark, 0.85) + (255,))
+                if gy + 4 < 16 and gx + i < 16:
+                    img.putpixel((gx + i, gy + 4), _shade(main, 0.95) + (255,))
+    return img
+
+
+def _pipe_texture(main, light, rnd: random.Random) -> Image.Image:
+    """铜管侧面：竖向拉丝 + 两道箍，左右两侧各 2px 暗边，保证相邻管拼接不出竖缝。"""
+    img = _img()
+    for y in range(16):
+        base = main
+        if y in (1, 2, 13, 14):
+            base = _mix(main, light, 0.45)          # 箍
+        for x in range(16):
+            jitter = 0.05 * math.sin(x * 0.7 + y * 0.35)
+            img.putpixel((x, y), _shade(base, 1.0 + jitter) + (255,))
+    for x in (0, 1, 14, 15):
+        for y in range(16):
+            img.putpixel((x, y), _shade(main, 0.82 + 0.04 * (x in (0, 15))) + (255,))
+    return img
+
+
+def _pipe_top(main, light, rnd: random.Random) -> Image.Image:
+    """铜管端面：同心环（内孔 + 三圈铜壁），与侧面的箍在亮度上对齐，拼起来不像"两截"。"""
+    img = _img()
     for y in range(16):
         for x in range(16):
-            in_hole = (3 <= x % 7 <= 5) and (3 <= y % 7 <= 5)
-            if in_hole:
-                continue
-            edge = x in (0, 15) or y in (0, 15) or (x % 7 == 0) or (y % 7 == 0)
-            color = dark if edge else main
-            img.putpixel((x, y), color + (255,))
+            d = math.hypot(x - 7.5, y - 7.5)
+            if d <= 2.2:
+                img.putpixel((x, y), _shade(main, 0.55) + (255,))       # 内孔暗
+            elif d <= 3.4:
+                img.putpixel((x, y), _shade(main, 0.78) + (255,))
+            elif d <= 7.6:
+                tone = _mix(main, light, 0.30 if (x + y) % 7 < 3 else 0.10)
+                img.putpixel((x, y), _shade(tone, 1.0 + 0.05 * math.sin(d * 2.0)) + (255,))
+            else:
+                img.putpixel((x, y), _shade(main, 0.85) + (255,))
+    for i in range(16):
+        img.putpixel((i, 0), _shade(main, 0.7) + (255,))
+        img.putpixel((0, i), _shade(main, 0.7) + (255,))
+    return img
+
+
+def _basin_texture(stone, water, rnd: random.Random) -> Image.Image:
+    """淬火池：外圈石沿（受光/背光）+ 内壁一圈暗影 + 水面。石与水之间要有过渡，不能一刀切。"""
+    img = _img()
+    for y in range(16):
+        for x in range(16):
+            if x < 2 or x > 13 or y < 2 or y > 13:
+                # 石沿：左上亮、右下暗
+                shade = 1.06 if (x + y) < 16 else 0.9
+                img.putpixel((x, y), _shade(stone, shade * rnd.uniform(0.97, 1.03)) + (255,))
+            elif x in (2, 13) or y in (2, 13):
+                img.putpixel((x, y), _shade(stone, 0.72) + (255,))      # 池壁阴影
+            else:
+                depth = math.hypot(x - 7.5, y - 7.5) / 6.0
+                color = _mix(_mix(stone, water, 0.35), water, min(1.0, depth * 1.4))
+                img.putpixel((x, y), color + (255,))
+    for x in range(4, 12):
+        img.putpixel((x, 4), _shade(water, 1.35) + (255,))              # 水面高光条
     return img
 
 
@@ -1288,7 +1370,7 @@ def _decor_textures() -> dict[str, Image.Image]:
             img = _chain_texture(main, second, rnd)
         elif kind == "pillar":
             img = _pipe_texture(main, second, rnd)
-            out[did + "_top"] = _pipe_texture(main, second, _rng("decor_top", did))
+            out[did + "_top"] = _pipe_top(main, second, _rng("decor_top", did))
         elif kind == "grate":
             img = _grate_texture(main, second, rnd)
         elif kind == "fence":
@@ -1326,9 +1408,12 @@ def _decor_model(did: str) -> dict:
     zh, en, kind, main, second, light = DECOR_SPECS[did]
     tex = f"godsmith:block/{did}"
     if kind == "chain":
-        return {"render_type": "minecraft:cutout",
-                "parent": "minecraft:block/cube_column",
-                "textures": {"side": tex, "end": f"godsmith:block/{did}"}}
+        # 直接复刻原版 chain 的几何：两条 45° 旋转的薄片，纵向贯穿整格
+        model = vanilla_model("chain")
+        model = retarget(model, {"minecraft:block/chain": f"godsmith:block/{did}"})
+        model["textures"] = {"particle": tex, "all": tex}
+        model["render_type"] = "minecraft:cutout"
+        return model
     if kind == "pillar":
         return {"parent": "minecraft:block/cube_column",
                 "textures": {"side": tex, "end": f"godsmith:block/{did}_top"}}
@@ -1338,7 +1423,6 @@ def _decor_model(did: str) -> dict:
     if kind == "plate":
         return {"parent": "minecraft:block/cube_all", "textures": {"all": tex}}
     if kind == "stand":
-        # 模具架 / 铁砧座：两根立柱 + 一层横板，包围盒比整格小
         return {"render_type": "minecraft:cutout", "textures": {"particle": tex, "all": tex},
                 "elements": [
                     {"from": [1, 0, 1], "to": [3, 14, 3], "faces": {f: {"uv": [0, 0, 16, 16], "texture": "#all"} for f in ("north", "east", "south", "west", "up", "down")}},
@@ -1347,8 +1431,21 @@ def _decor_model(did: str) -> dict:
                     {"from": [13, 0, 13], "to": [15, 14, 15], "faces": {f: {"uv": [0, 0, 16, 16], "texture": "#all"} for f in ("north", "east", "south", "west", "up", "down")}},
                     {"from": [1, 11, 1], "to": [15, 13, 15], "faces": {f: {"uv": [0, 0, 16, 16], "texture": "#all"} for f in ("north", "east", "south", "west", "up", "down")}},
                 ]}
-    # low：半高方块，模型还是整块（碰撞矮），顶面单独画
-    return {"parent": "minecraft:block/cube_all", "textures": {"all": tex}}
+    # low：真正的矮方块 —— 模型只到 height 像素，侧面 UV 按高度裁（顶部占 1/4，余下是侧面）
+    height = DECOR_HEIGHTS.get(did, 8.0)
+    v_side = min(16.0, round(height))          # 侧面在贴图里占多少行
+    return {"textures": {"particle": tex, "side": tex, "top": tex, "bottom": tex},
+            "elements": [{
+                "from": [0, 0, 0], "to": [16, height, 16],
+                "faces": {
+                    "north": {"uv": [0, 16 - v_side, 16, 16], "texture": "#side"},
+                    "south": {"uv": [0, 16 - v_side, 16, 16], "texture": "#side"},
+                    "east": {"uv": [0, 16 - v_side, 16, 16], "texture": "#side"},
+                    "west": {"uv": [0, 16 - v_side, 16, 16], "texture": "#side"},
+                    "up": {"uv": [0, 0, 16, 16], "texture": "#top"},
+                    "down": {"uv": [0, 0, 16, 16], "texture": "#bottom"},
+                },
+            }]}
 
 
 def gen_decor_batch5() -> list[str]:
@@ -1368,15 +1465,19 @@ def gen_decor_batch5() -> list[str]:
                 dump(ASSETS / f"models/block/{did}{suffix}.json",
                      {"parent": parent, "textures": {"texture": f"godsmith:block/{did}"}})
             dump(ASSETS / f"models/item/{did}.json", {"parent": f"godsmith:block/{did}_inventory"})
+            mapping = {
+                "minecraft:block/oak_fence_post": f"godsmith:block/{did}_post",
+                "minecraft:block/oak_fence_side": f"godsmith:block/{did}_side",
+                "minecraft:block/oak_fence_inventory": f"godsmith:block/{did}_inventory",
+            }
+            dump(ASSETS / f"blockstates/{did}.json", retarget(vanilla_blockstate("oak_fence"), mapping))
+        elif kind == "chain":
+            # 原版 chain 的旋转不是 x:90/y:90，直接抄它的 blockstate 再换模型名
+            dump(ASSETS / f"models/item/{did}.json", {"parent": "minecraft:item/generated",
+                                                      "textures": {"layer0": f"godsmith:block/{did}"}})
             dump(ASSETS / f"blockstates/{did}.json",
-                 {"multipart": [
-                     {"apply": {"model": f"godsmith:block/{did}_post"}},
-                     {"when": {"north": "true"}, "apply": {"model": f"godsmith:block/{did}_side", "uvlock": True}},
-                     {"when": {"east": "true"}, "apply": {"model": f"godsmith:block/{did}_side", "y": 90, "uvlock": True}},
-                     {"when": {"south": "true"}, "apply": {"model": f"godsmith:block/{did}_side", "y": 180, "uvlock": True}},
-                     {"when": {"west": "true"}, "apply": {"model": f"godsmith:block/{did}_side", "y": 270, "uvlock": True}},
-                 ]})
-        elif kind in ("chain", "pillar"):
+                 retarget(vanilla_blockstate("chain"), {"minecraft:block/chain": f"godsmith:block/{did}"}))
+        elif kind == "pillar":
             dump(ASSETS / f"models/item/{did}.json", {"parent": f"godsmith:block/{did}"})
             variants = {}
             for axis, rot in (("y", {}), ("x", {"x": 90}), ("z", {"x": 90, "y": 90})):
@@ -1401,6 +1502,9 @@ def gen_decor_batch5() -> list[str]:
     merge_tag_file("minecraft/tags/block/mineable/pickaxe.json", stone_ids)
     merge_tag_file("minecraft/tags/block/mineable/axe.json",
                    [f"godsmith:{d}" for d in ("bone_fence", "mold_rack")])
+    # FenceBlock#isSameFence 判的是 BlockTags.FENCES；缺这条，骨栅栏谁也不连
+    merge_tag_file("minecraft/tags/block/fences.json", ["godsmith:bone_fence"])
+    merge_tag_file("minecraft/tags/item/fences.json", ["godsmith:bone_fence"])
     return ids
 
 

@@ -141,6 +141,24 @@ public final class BlockSetSelfTest {
         Godsmith.LOGGER.info("[M2B] natural result ok={} total={}", ok, total);
     }
 
+    /** 骨栅栏连接检查：放两段相邻，读 blockstate 的 east 属性是否为 true。 */
+    private static void checkFence(ServerLevel level, BlockPos base) {
+        Block fence = ModBlocks.DECOR_BLOCKS.get("bone_fence").get();
+        BlockPos a = base.offset(-4, 1, 8);
+        BlockPos b = a.east();
+        level.setBlockAndUpdate(a, fence.defaultBlockState());
+        level.setBlockAndUpdate(b, fence.defaultBlockState());
+        // 邻居变化后要让它重算连接（setBlockAndUpdate 会调 updateShape，这里再读一次状态）
+        var stateA = level.getBlockState(a);
+        boolean tagged = stateA.is(net.minecraft.tags.BlockTags.FENCES);
+        boolean east = stateA.hasProperty(net.minecraft.world.level.block.FenceBlock.EAST)
+                && stateA.getValue(net.minecraft.world.level.block.FenceBlock.EAST);
+        Godsmith.LOGGER.info("[M2B] fence tagged={} connected_east={} state={}", tagged, east, stateA);
+        level.setBlockAndUpdate(a, Blocks.AIR.defaultBlockState());
+        level.setBlockAndUpdate(b, Blocks.AIR.defaultBlockState());
+        Godsmith.LOGGER.info("[M2B] fence result ok={}", tagged && east);
+    }
+
     private static Map<String, DeferredBlock<? extends Block>> blocks() {
         Map<String, DeferredBlock<? extends Block>> map = new LinkedHashMap<>();
         // 家族方块统一走 ModBlocks.FAMILY_BLOCKS（9 家族 × 14 形状），自检不再逐条复制清单
@@ -196,6 +214,7 @@ public final class BlockSetSelfTest {
 
         checkShapeClasses();
         checkNatural(level, player, base);
+        checkFence(level, base);
         checkLampsAndAltar(level, player, base);
         checkConnections(level, player, base);
     }

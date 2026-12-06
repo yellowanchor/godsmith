@@ -2,46 +2,46 @@
   "multipart": [
     {
       "apply": {
-        "model": "godsmith:block/bone_fence_post"
+        "model": "minecraft:block/oak_fence_post"
       }
     },
     {
+      "apply": {
+        "model": "minecraft:block/oak_fence_side",
+        "uvlock": true
+      },
       "when": {
         "north": "true"
-      },
-      "apply": {
-        "model": "godsmith:block/bone_fence_side",
-        "uvlock": true
       }
     },
     {
+      "apply": {
+        "model": "minecraft:block/oak_fence_side",
+        "uvlock": true,
+        "y": 90
+      },
       "when": {
         "east": "true"
-      },
-      "apply": {
-        "model": "godsmith:block/bone_fence_side",
-        "y": 90,
-        "uvlock": true
       }
     },
     {
+      "apply": {
+        "model": "minecraft:block/oak_fence_side",
+        "uvlock": true,
+        "y": 180
+      },
       "when": {
         "south": "true"
-      },
-      "apply": {
-        "model": "godsmith:block/bone_fence_side",
-        "y": 180,
-        "uvlock": true
       }
     },
     {
+      "apply": {
+        "model": "minecraft:block/oak_fence_side",
+        "uvlock": true,
+        "y": 270
+      },
       "when": {
         "west": "true"
-      },
-      "apply": {
-        "model": "godsmith:block/bone_fence_side",
-        "y": 270,
-        "uvlock": true
       }
     }
   ]
