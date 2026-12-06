@@ -10,6 +10,7 @@
 import base64
 import io
 import json
+import zipfile
 import re
 from pathlib import Path
 
@@ -112,47 +113,107 @@ def _data_uri(path):
     return _png_uri(_median_frame(path))
 
 
-# 贴图解析：3D 预渲染 > 物品贴图 > 方块贴图 > 方块分面贴图
-def _texture_path(kind, ident):
-    if not ident:
+# 贴图解析顺序：3D 预渲染 > 模组物品贴图 > 模组方块贴图 > 方块分面贴图 > **原版 jar**
+# 原版贴图（下界之星、龙蛋、钻石、煤炭…）不在模组资源里，从
+# build/moddev/artifacts/*client-extra*.jar 取；没有这个 jar 时自动跳过、退回占位符。
+_VANILLA = None
+
+
+def _vanilla_zip():
+    global _VANILLA
+    if _VANILLA is None:
+        cands = sorted((ROOT / "build/moddev/artifacts").glob("*client-extra*.jar"))
+        _VANILLA = zipfile.ZipFile(cands[0]) if cands else False
+    return _VANILLA or None
+
+
+def _vanilla_entry(names):
+    """在客户 jar 里找 assets/minecraft/textures/{item,block}/<name>.png。"""
+    z = _vanilla_zip()
+    if not z:
         return None
-    if kind == "item":
-        rp = RENDER / (ident + ".png")
-        if rp.is_file():
-            return rp
-    for n in (ident, ident + "_side", ident + "_front", ident + "_top", ident + "_bottom"):
-        if kind == "item":
-            p = TEX / "item" / (n + ".png")
-            if p.is_file():
+    have = set(z.namelist())
+    for n in names:
+        for sub in ("item", "block"):
+            p = "assets/minecraft/textures/%s/%s.png" % (sub, n)
+            if p in have:
                 return p
-        p = TEX / "block" / (n + ".png")
-        if p.is_file():
-            return p
     return None
 
 
+def _vanilla_image(entry):
+    from PIL import Image
+    return Image.open(io.BytesIO(_vanilla_zip().read(entry))).convert("RGBA")
+
+
+def _frames_of_image(im):
+    w, h = im.size
+    if h > w and h % w == 0:
+        return im, h // w
+    return im, 1
+
+
+def _median_of_image(im):
+    """整图里挑「与首帧差异居中」的那一帧（原版也有动画贴图，别让它们只显示第一帧）。"""
+    im2, n = _frames_of_image(im)
+    if n == 1:
+        return im2
+    w = im2.width
+    frames = [im2.crop((0, i * w, w, (i + 1) * w)) for i in range(n)]
+    base = frames[0].tobytes()
+    scored = sorted(((sum(abs(a - b) for a, b in zip(f.tobytes(), base)), i) for i, f in enumerate(frames)))
+    return frames[scored[len(scored) // 2][1]]
+
+
+def _resolve(kind, ident):
+    """返回 (来源, 引用)：('render', Path) / ('file', Path) / ('vanilla', 条目名) / (None, None)。"""
+    if not ident:
+        return None, None
+    if kind == "item":
+        rp = RENDER / (ident + ".png")
+        if rp.is_file():
+            return "render", rp
+    names = [ident, ident + "_side", ident + "_front", ident + "_top", ident + "_bottom"]
+    for n in names:
+        if kind == "item":
+            p = TEX / "item" / (n + ".png")
+            if p.is_file():
+                return "file", p
+        p = TEX / "block" / (n + ".png")
+        if p.is_file():
+            return "file", p
+    entry = _vanilla_entry(names)
+    if entry:
+        return "vanilla", entry
+    return None, None
+
+
 def has_icon(kind, ident):
-    return _texture_path(kind, ident) is not None
+    src, _ = _resolve(kind, ident)
+    return src is not None
 
 
 def ico_inner(kind, ident):
     """返回 .ico 里的 HTML：3D 渲染图 / 动态竖条 / 静态图 / 占位符。"""
-    path = _texture_path(kind, ident)
-    if path is None:
+    src, ref = _resolve(kind, ident)
+    if src is None:
         return '<img src="%s" alt="" loading="lazy">' % PLACEHOLDER
-    if path.parent.name == "render":
+    if src == "render":
         RENDERED.append(ident)
-        return '<img class="smooth" src="%s" alt="" loading="lazy">' % _data_uri(path)
-    im, n = _frames_of(path)
-    ticks = _frametime_ticks(path) if n > 1 else 0
+        return '<img class="smooth" src="%s" alt="" loading="lazy">' % _data_uri(ref)
+    if src == "vanilla":
+        # 原版贴图直接出单帧（多数是静态图；遇到原版动画贴图也取中位帧，不会只显示第一帧）
+        return '<img src="%s" alt="" loading="lazy">' % _png_uri(_median_of_image(_vanilla_image(ref)))
+    im, n = _frames_of(ref)
+    ticks = _frametime_ticks(ref) if n > 1 else 0
     if n > 1 and ticks:
         dur = n * ticks / 20.0
-        mid = _median_index(path)
+        mid = _median_index(ref)
         ANIMATED.append(ident)
         return ('<span class="spr" style="--n:%d;--dur:%.2fs;--mid:%d" title="动画贴图 %d 帧">'
                 '<img src="%s" alt=""><i class="frm">动</i></span>'
                 % (n, dur, mid, n, _png_uri(im)))
-    return '<img src="%s" alt="" loading="lazy">' % _data_uri(path)
+    return '<img src="%s" alt="" loading="lazy">' % _data_uri(ref)
 
 
 
@@ -223,7 +284,7 @@ MASTERWORK = [
     ("masterwork_thunder", "匠心·雷狱", "雷霆之核", "雷暴天被引雷针凝住的一瞬。它不是闪电，是闪电的形状。"),
     ("masterwork_moonslash", "匠心·斩月", "掌中星辰", "末地冷壳上碎出来、还在往外飘的渣。握在手里仍在缓慢上浮。"),
     ("masterwork_mountain", "匠心·山岳", "原初金属", "还没被问过、也没有形状可以给的那块铁。直接保底传说。"),
-    ("masterwork_dragon", "匠心·龙魂", "龙蛋", "还在长的那块初忆——所以它最强，也最不肯配合。"),
+    ("masterwork_dragon", "匠心·龙魂", "龙蛋", "用一块回声打出来的剑：它记得所有被问过的问题，所以样样都会一点，没有一样是新的。"),
     ("masterwork_godsight", "匠心·神射", "智慧核心", "第二稿装满了「怎么造」，装不下一句「造什么」。它给出的答案是一支终于不是它缩小版的箭。"),
     ("masterwork_emberheart", "匠心·熔心", "熔心赤核", "第四稿烧不完，所以从来没有成形。穿上它的人替它挨了那一锤。"),
     ("masterwork_everfrost", "匠心·霜寂", "永冻晶核", "第三稿把自己的那一瞬冻住了，连自己一起。它的遗产只能是「不让时间碰到我」——只能戴在头上。"),
@@ -394,7 +455,25 @@ mats = [mat_card(i, ["金属·主轴"]) for i in MAIN_METALS]
 mats += [mat_card(i, ["金属·传说", "山铜 + " + c]) for i, c in LEGENDARY]
 mats += [mat_card(i, ["金属·扩展"]) for i in EXT_METALS]
 mats += [mat_card(i, ["原始矿"]) for i in RAW]
-mats += [mat_card(i, ["天地造物", "初忆"], desc=d) for i, d in WORLD]
+# 天地造物 12 件的名字：abyss_eye 等 10 件还没有 item.godsmith.* 名字键（M2-C 实装时补），
+# nether_star / dragon_egg 走原版键，但原版 lang 不在本地 jar 里，所以这里统一写死中文名。
+WORLD_NAMES = {
+    "nether_star": "下界之星", "dragon_egg": "龙蛋", "abyss_eye": "深渊之瞳",
+    "time_sand": "时之砂", "thunder_core": "雷霆之核", "ancient_gear": "远古齿轮",
+    "wisdom_core": "智慧核心", "everfrost": "永冻晶核", "emberheart": "熔心赤核",
+    "abyssal_heart": "深海之心", "storm_feather": "风暴之羽", "void_core": "虚空之核",
+}
+# 能被世界反复结出来的两块 = 「回声」：答得快、能量产，所以最不值钱（设定集 §三·C·3·补）
+ECHO = {"nether_star", "dragon_egg"}
+WORLD_DESC = {
+    "dragon_egg": "一块回声：末影龙每被打死一次，世界就再结一颗。答得快，也只够答一次——所以它不是最贵的那块。",
+    "nether_star": "被凋灵拿去当心脏烧过一遍；凋灵还能再召唤，所以它也是回声。答案是别人答过的，只剩残缺的记性。",
+}
+world_cards = []
+for i, d in WORLD:
+    tags = ["天地造物", "初忆"] + (["回声 · 能再结"] if i in ECHO else ["不可复制"])
+    world_cards.append(mat_card(i, tags, desc=WORLD_DESC.get(i, d), name=WORLD_NAMES.get(i)))
+mats += world_cards
 mats += [card(nm, d, ["辅料"], kind="item", ident=i) for i, nm, d in EXTRA]
 add("material", "材料", "品级与特性直接取自游戏数据（material 注册表），描述与 tooltip 同源。", mats)
 
