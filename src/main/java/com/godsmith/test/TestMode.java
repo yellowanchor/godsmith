@@ -40,6 +40,13 @@ public final class TestMode {
      */
     private static volatile boolean autoSelfTest = detectAutoSelfTest();
 
+    static {
+        // 每次启动都打一行，避免「到底有没有开自检」靠猜（排查过两次均因日志里没有这一行）。
+        // 只用 ASCII：控制台编码会把中文写成 U+FFFD，中文日志靠 grep 是找不到的。
+        Godsmith.LOGGER.info("[test] testMode={} autoSelfTest={} (flag: -Dgodsmith.selftest / GODSMITH_SELFTEST)",
+                ENABLED ? "ON" : "OFF", ENABLED && autoSelfTest ? "ON" : "OFF");
+    }
+
     private TestMode() {
     }
 
