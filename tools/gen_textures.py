@@ -1258,60 +1258,61 @@ def palm_star():
 
 VEIN_FRAMES = 12
 
+# 地脉之核的宝石轮廓：桌面上窄、腰线最宽、底部收成一个尖（第 2~12 行，单位像素）。
+# 用「每行半宽」直接写死，比极坐标公式好控，16×16 下能一眼认出是宝石而不是硬币。
+_VEIN_HALF_WIDTH = {1: 2, 2: 3, 3: 4, 4: 5, 5: 6, 6: 6, 7: 6, 8: 5, 9: 4, 10: 3, 11: 2, 12: 1}
+
 
 def _vein_mask():
-    """
-    地脉之核的晶核轮廓：极坐标下的「歪菱形」（|nx|+|ny| + 小扰动）。
-    外圈 r∈(1.0, 1.3] 是深棕描边，再外面完全透明。
-    """
-    mask = []
-    for y in range(16):
-        row = []
-        for x in range(16):
-            nx, ny = (x - 7.5) / 5.4, (y - 7.5) / 6.2
-            r = abs(nx) + abs(ny) + 0.06 * math.sin(x * 1.9 + y * 1.3)
-            if r > 1.30:
-                row.append("out")
-            elif r > 1.0:
-                row.append("rim")
+    """返回 "out"（透明）/ "rim"（描边）/ "gem"（宝石体）。"""
+    mask = [["out"] * 16 for _ in range(16)]
+    for y, half in _VEIN_HALF_WIDTH.items():
+        x0 = int(round(7.5 - half - 0.5))
+        x1 = int(round(7.5 + half - 0.5))
+        for x in range(max(0, x0 - 1), min(16, x1 + 2)):
+            if x < x0 or x > x1:
+                mask[y][x] = "rim"
             else:
-                row.append("gem")
-        mask.append(row)
+                mask[y][x] = "gem"
     return mask
 
 
 def earth_vein():
     """
-    地脉之核（物品，12 帧动画）：琥珀色晶核 + 从核心向外裂开的地裂。
+    地脉之核（物品，12 帧动画）：宝石造型 + 正中一个深洞 + 裂缝开合。
 
-    动效是「地裂随呼吸开合」：
-      1) 三条裂缝从中心向外生长/回缩（长度 2~4 格），缝里渗出地脉绿光；
-      2) 晶核整体亮度轻微呼吸；
-      3) 两条裂缝的尽头各有一颗绿色脉光，按相反相位明灭。
+    造型 = 上窄桌面 / 两侧腰线 / 底部收尖（见 _VEIN_HALF_WIDTH），像素尺度下比八边形更像宝石。
+    深度感靠三件事，缺一个就变「甜甜圈」：
+      1) 洞里三档递进的黑（洞壁 30,20,10 → 洞底 14,10,7 → 正中心 6,5,4）；
+      2) 洞壁右下侧有一条被光照到的亮弧（128,86,38），左上侧留暗；
+      3) 洞底透出一点地脉绿，按相位明灭，暗示「洞里还有东西」。
+    裂缝只有三条（左上 / 右上 / 正下），每条 2~3 格、带一侧亮边，长度随相位伸缩。
     """
     mask = _vein_mask()
-    core = (255, 236, 170)
-    mid = (226, 172, 66)
-    edge = (150, 98, 42)
-    rim = (58, 40, 24)
-    crack = (44, 28, 14)
-    vein_green = (128, 232, 128)
-    # 四条裂缝的走向写死成「单位步序列」：从核心往四个斜方向各开一条，
-    # 每步只走一格、偶尔拐弯，看起来才是石头裂开的缝，而不是一条几何直线。
-    # 每帧只改「长到第几格」，走向始终一致（不然会像虫子爬）。
-    rays = [
-        [(-1, 0), (-1, 0), (-1, -1), (0, -1), (0, -1), (-1, -1)],   # 左偏上
-        [(1, 0), (1, 0), (1, 1), (0, 1), (0, 1), (1, 1)],           # 右偏下
-        [(0, -1), (0, -1), (-1, -1), (-1, 0), (-1, 0), (-1, -1)],   # 上偏左
-        [(0, 1), (0, 1), (1, 1), (1, 0), (1, 0), (1, 1)],           # 下偏右
-    ]
+    hi = (255, 226, 150)
+    mid = (222, 162, 58)
+    dark = (140, 88, 30)
+    rim = (52, 34, 18)
+    wall_lit = (132, 90, 40)
+    wall_dark = (40, 26, 12)
+    hole_1 = (30, 20, 10)
+    hole_2 = (14, 10, 7)
+    hole_3 = (6, 5, 4)
+    crack = (26, 16, 8)
+    crack_lit = (255, 200, 118)
+    vein_green = (140, 240, 146)
 
+    cx, cy = 7.5, 6.8            # 洞心略偏上，桌面那一片才留得下切面
+    rays = [(-1, -1), (1, -1), (0, 1)]
     frames = []
     for frame in range(VEIN_FRAMES):
         img = new_image()
         px = img.load()
         phase = frame / VEIN_FRAMES * math.tau
-        breathe = 0.94 + 0.12 * (0.5 + 0.5 * math.cos(phase))
+        pulse = 0.5 + 0.5 * math.cos(phase)
+        hole_r = 1.80 + 0.28 * pulse
+        breathe = 0.95 + 0.07 * pulse
+
         for y in range(16):
             for x in range(16):
                 kind = mask[y][x]
@@ -1320,52 +1321,66 @@ def earth_vein():
                 if kind == "rim":
                     px[x, y] = rim + (255,)
                     continue
-                nx, ny = abs((x - 7.5) / 5.4), abs((y - 7.5) / 6.2)
-                r = nx + ny
-                if r < 0.42:
-                    px[x, y] = _scaled(core, breathe) + (255,)
-                elif r < 0.78:
-                    px[x, y] = _scaled(mid, breathe) + (255,)
+                dx, dy = x - cx, y - cy
+                dist = math.hypot(dx, dy)
+                if dist <= hole_r and not (abs(dx) >= 1.4 and abs(dy) >= 1.4):
+                    # 洞腔：正圆，越靠中心越黑（三档），洞底不留任何高光，才是「看不到底」
+                    t = dist / hole_r
+                    if t < 0.45:
+                        px[x, y] = hole_3 + (255,)
+                    elif t < 0.80:
+                        px[x, y] = hole_2 + (255,)
+                    else:
+                        px[x, y] = hole_1 + (255,)
+                    continue
+                if dist <= hole_r + 0.75:
+                    # 洞口的「石口」：左上侧背光压暗、右下侧受光提亮，
+                    # 这一圈是宝石表面被掏空的厚壁，亮暗和洞腔内部相反才对（光从左上打来）
+                    px[x, y] = (wall_dark if dx + dy < 0 else wall_lit) + (255,)
+                    continue
+                # 宝石切面：左侧偏亮、右侧偏暗、下半越往下越暗（幅度都压小，避免一半黑一半黄）
+                if y <= 4:
+                    tone = hi
+                elif y >= 9:
+                    tone = _mix_rgb(mid, dark, min(1.0, (y - 8) / 3.0) * 0.55)
+                elif x <= 7:
+                    tone = _mix_rgb(mid, hi, 0.30)
                 else:
-                    px[x, y] = _scaled(edge, breathe) + (255,)
-        # 裂缝分两遍画：
-        #   第一遍只算「哪些格子是裂缝」，把它们画成深色实缝（先画完，避免被邻居的光盖掉）；
-        #   第二遍给裂缝四邻的晶核混一点点地脉绿，做出「缝壁渗出光」的效果。
-        # 这样缝本身始终是暗线，看起来才是石头裂开，而不是一片绿斑。
+                    tone = _mix_rgb(mid, dark, 0.30)
+                # 切面线：桌面下沿一条亮线 + 正中一道竖向棱，
+                # 让平面的梯形看起来是「被打磨过的几个切面」而不是一块铜牌
+                if y == 3:
+                    tone = _mix_rgb(tone, hi, 0.55)
+                elif x == 7 and 4 <= y <= 8:
+                    tone = _mix_rgb(tone, hi, 0.22)
+                px[x, y] = _scaled(tone, breathe) + (255,)
+
+        # 裂缝：从洞口外圈起步，沿三个方向各 2~3 格；先算格子再统一画（免得起点的亮边被后画的暗线盖掉）
         crack_cells = set()
-        tips = []
-        for index, steps in enumerate(rays):
-            grow = 0.5 - 0.5 * math.cos(phase + index * 1.6)      # 0~1 呼吸
-            length = 2 + int(round(grow * (len(steps) - 2)))
-            x, y = 7, 7
-            for step in range(length):
-                dx, dy = steps[step]
-                x += dx
-                y += dy
-                if not (0 <= x < 16 and 0 <= y < 16) or mask[y][x] == "out":
+        for index, (sx, sy) in enumerate(rays):
+            grow = 0.5 - 0.5 * math.cos(phase + index * 1.5)
+            length = 2 + int(round(grow))
+            x, y = int(round(cx)), int(round(cy))
+            for _ in range(length):
+                x += sx
+                y += sy
+                if not (0 <= x < 16 and 0 <= y < 16) or mask[y][x] != "gem":
                     break
+                if math.hypot(x - cx, y - cy) <= hole_r + 1.1:
+                    continue
                 crack_cells.add((x, y))
-                if step < 2 and 0 <= x + 1 < 16 and mask[y][x + 1] != "out":
-                    crack_cells.add((x + 1, y))   # 靠近核心的两格加粗成 2px，缝根才像被撑开的裂口
-            tips.append((x, y, index, grow))
         for (x, y) in crack_cells:
             px[x, y] = crack + (255,)
-        for (x, y) in crack_cells:
-            for gx, gy in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1)):
-                nx_, ny_ = x + gx, y + gy
-                if (nx_, ny_) in crack_cells:
-                    continue
-                if 0 <= nx_ < 16 and 0 <= ny_ < 16 and mask[ny_][nx_] != "out":
-                    px[nx_, ny_] = _mix_rgb(px[nx_, ny_][:3], vein_green, 0.06) + (255,)
-        # 缝尖的脉光：能量沿裂缝流到尽头时最亮
-        for (x, y, index, grow) in tips:
-            if not (0 <= x < 16 and 0 <= y < 16) or mask[y][x] == "out":
-                continue
-            lit = math.sin(phase * 2 + index * 1.7) > -0.1
-            if lit and (x, y) not in crack_cells:
-                px[x, y] = vein_green + (255,)
-            elif lit:
-                px[x, y] = _mix_rgb(_mix_rgb(vein_green, mid, 0.35), crack, 0.30 + 0.30 * (1 - grow)) + (255,)
+            lx, ly = x - 1, y - 1
+            if 0 <= lx < 16 and 0 <= ly < 16 and mask[ly][lx] == "gem" and (lx, ly) not in crack_cells:
+                px[lx, ly] = _mix_rgb(crack_lit, mid, 0.45) + (255,)
+
+        # 洞底地脉微光：明暗交替，制造「洞里还有活的东西」的暗示
+        glow = 0.5 + 0.5 * math.sin(phase * 2)
+        if glow > 0.30:
+            px[7, 8] = _mix_rgb(hole_2, vein_green, 0.16 + 0.30 * glow) + (255,)
+            if glow > 0.72:
+                px[8, 8] = _mix_rgb(hole_1, vein_green, 0.12 + 0.22 * glow) + (255,)
 
         frames.append(img)
     save_animated(frames, "item/earth_vein.png", frametime=3)
