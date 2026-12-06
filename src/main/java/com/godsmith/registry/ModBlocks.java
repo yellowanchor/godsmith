@@ -2,6 +2,7 @@ package com.godsmith.registry;
 
 import com.godsmith.block.CrystalClusterBlock;
 import com.godsmith.block.NaturalPlantBlock;
+import com.godsmith.block.PipeBlock;
 import com.godsmith.block.ShapeBlock;
 
 import com.godsmith.Godsmith;
@@ -494,15 +495,23 @@ public final class ModBlocks {
     }
 
     static {
-        // 装饰方块：竖轴两类（链、铜管）→ 镂空（格栅）→ 栅栏 → 其余按碰撞盒
-        for (String id : java.util.List.of("rusted_chain", "brass_pipe")) {
-            var props = BlockBehaviour.Properties.of().mapColor(id.equals("brass_pipe") ? MapColor.GOLD : MapColor.COLOR_BROWN)
-                    .strength(3.0F, 6.0F).sound(id.equals("brass_pipe") ? SoundType.COPPER : SoundType.CHAIN)
+        // 装饰方块：锁链用原版 ChainBlock（细柱碰撞 + 可横放 + 可含水），铜管用自定义 PipeBlock（轴跟随视线）
+        {
+            var props = BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BROWN)
+                    .strength(3.0F, 6.0F).sound(SoundType.CHAIN)
                     .noOcclusion().requiresCorrectToolForDrops();
-            DeferredBlock<net.minecraft.world.level.block.RotatedPillarBlock> block = BLOCKS.registerBlock(id,
-                    net.minecraft.world.level.block.RotatedPillarBlock::new, props);
-            DECOR_BLOCKS.put(id, block);
-            ModItems.ITEMS.registerSimpleBlockItem(id, block);
+            DeferredBlock<net.minecraft.world.level.block.ChainBlock> block = BLOCKS.registerBlock("rusted_chain",
+                    net.minecraft.world.level.block.ChainBlock::new, props);
+            DECOR_BLOCKS.put("rusted_chain", block);
+            ModItems.ITEMS.registerSimpleBlockItem("rusted_chain", block);
+        }
+        {
+            var props = BlockBehaviour.Properties.of().mapColor(MapColor.GOLD)
+                    .strength(3.0F, 6.0F).sound(SoundType.COPPER)
+                    .noOcclusion().requiresCorrectToolForDrops();
+            DeferredBlock<PipeBlock> block = BLOCKS.registerBlock("brass_pipe", PipeBlock::new, props);
+            DECOR_BLOCKS.put("brass_pipe", block);
+            ModItems.ITEMS.registerSimpleBlockItem("brass_pipe", block);
         }
         // 铁格栅：满格但镂空
         {

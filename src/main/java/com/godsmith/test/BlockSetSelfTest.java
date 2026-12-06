@@ -215,6 +215,7 @@ public final class BlockSetSelfTest {
         checkShapeClasses();
         checkNatural(level, player, base);
         checkFence(level, base);
+        checkChainAndPipe(level, base);
         checkLampsAndAltar(level, player, base);
         checkConnections(level, player, base);
     }
@@ -225,6 +226,27 @@ public final class BlockSetSelfTest {
      * <p>灯要读 {@code BlockState#getLightEmission}，祭坛要逐个 {@code setValue(BOSS, i)} 写进去再读回来，
      * 否则 blockstate 少写一个变体、或 lightLevel 忘了接，日志里全是 placed=true 但实际是暗的/只有一种形态。
      */
+    /** 锁链要细、要能横放；铜管要能用三个轴。两件事都只能从方块状态/碰撞盒验，不能靠"放得下"。 */
+    private static void checkChainAndPipe(ServerLevel level, BlockPos base) {
+        BlockPos chainPos = base.offset(0, 0, 6);
+        BlockState chainState = com.godsmith.registry.ModBlocks.DECOR_BLOCKS.get("rusted_chain").get().defaultBlockState();
+        level.setBlockAndUpdate(chainPos, chainState);
+        BlockState placed = level.getBlockState(chainPos);
+        boolean waterlogged = placed.hasProperty(net.minecraft.world.level.block.ChainBlock.WATERLOGGED);
+        boolean axis = placed.hasProperty(net.minecraft.world.level.block.ChainBlock.AXIS);
+        net.minecraft.world.phys.shapes.VoxelShape shape = placed.getShape(level, chainPos);
+        double width = shape.isEmpty() ? 16.0 : (shape.max(net.minecraft.core.Direction.Axis.X) - shape.min(net.minecraft.core.Direction.Axis.X)) * 16.0;
+        boolean thin = width <= 4.0;
+        Godsmith.LOGGER.info("[M2B] chain axis_prop={} waterlogged_prop={} width_px={} thin={}",
+                axis, waterlogged, String.format("%.2f", width), thin);
+
+        BlockState pipeState = com.godsmith.registry.ModBlocks.DECOR_BLOCKS.get("brass_pipe").get().defaultBlockState();
+        boolean pipeAxis = pipeState.hasProperty(net.minecraft.world.level.block.RotatedPillarBlock.AXIS);
+        String cls = pipeState.getBlock().getClass().getSimpleName();
+        Godsmith.LOGGER.info("[M2B] pipe axis_prop={} class={} ok={}", pipeAxis, cls, pipeAxis && "PipeBlock".equals(cls));
+        level.setBlockAndUpdate(chainPos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+    }
+
     private static void checkLampsAndAltar(ServerLevel level, ServerPlayer player, BlockPos base) {
         Map<String, Integer> lamps = new java.util.LinkedHashMap<>();
         lamps.put("star_lantern", 10);

@@ -5,12 +5,12 @@
     },
     "axis=x": {
       "model": "godsmith:block/brass_pipe",
-      "x": 90
+      "x": 90,
+      "y": 90
     },
     "axis=z": {
       "model": "godsmith:block/brass_pipe",
-      "x": 90,
-      "y": 90
+      "x": 90
     }
   }
 }

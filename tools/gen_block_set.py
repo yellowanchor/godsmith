@@ -699,10 +699,13 @@ def retarget(obj, mapping: dict[str, str]):
         return {k: retarget(v, mapping) for k, v in obj.items()}
     if isinstance(obj, list):
         return [retarget(v, mapping) for v in obj]
+    # mapping 的键允许带或不带 `minecraft:block/` 前缀——之前栅栏/锁链就是带了前缀，
+    # 而这里按裸名查，结果一条都没命中、blockstate 原样指向橡木栅栏和原版锁链。
+    norm = {k.split("/")[-1]: v.split("/")[-1] for k, v in mapping.items()}
     if isinstance(obj, str) and obj.startswith("minecraft:block/"):
         name = obj[len("minecraft:block/"):]
-        if name in mapping:
-            return f"godsmith:block/{mapping[name]}"
+        if name in norm:
+            return f"godsmith:block/{norm[name]}"
     return obj
 
 
@@ -1362,19 +1365,97 @@ def _basin_texture(stone, water, rnd: random.Random) -> Image.Image:
     return img
 
 
+def _chain_texture_rust(main, second, rnd: random.Random) -> Image.Image:
+    """锈铁链：细长（2~4px）的铁环 + 锈斑，背景透明。
+
+    原版 chain.png 是一条约 4px 宽、上下交错的环；之前的画法把环画满 16px 宽，
+    物品栏里看起来是一根木条。这里按「每 8 像素两个环、环正对时 4px、侧对时 2px」画。
+    """
+    img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    dark = _shade(main, 0.62)
+    rust = second
+    for y in range(16):
+        phase = y % 8
+        if phase in (0, 1):
+            xs = range(6, 10)      # 环正面：宽 4px
+        elif phase in (2, 3, 4, 5):
+            xs = range(7, 9)       # 环侧面：窄 2px
+        else:
+            xs = range(6, 10)
+        for x in xs:
+            c = main
+            if x == min(xs):
+                c = _shade(main, 1.25)     # 左缘受光
+            elif x == max(xs):
+                c = dark                   # 右缘背光
+            if (x * 5 + y * 3) % 11 == 0:
+                c = rust                   # 锈斑
+            elif (x * 7 + y * 5) % 17 == 0:
+                c = _shade(rust, 1.2)
+            img.putpixel((x, y), c + (255,))
+    return img
+
+
+def _bone_texture(main, second, rnd: random.Random) -> Image.Image:
+    """骨栅栏：光滑象牙面 + 极轻的骨纹与颗粒（不能像之前那样满屏噪点）。"""
+    img = _img()
+    for y in range(16):
+        for x in range(16):
+            grain = 0.04 * math.sin(y * 2.1 + x * 0.6) + 0.03 * math.sin(x * 1.3 - y * 0.9)
+            img.putpixel((x, y), _shade(main, 1.0 + grain) + (255,))
+    # 三处极淡的骨孔，位置固定，避免"脏"
+    for (x, y) in ((4, 5), (11, 9), (7, 13)):
+        img.putpixel((x, y), _shade(second, 1.05) + (255,))
+    return img
+
+
+def _rack_texture(main, second, rnd: random.Random) -> Image.Image:
+    """模具架：木框 + 三个深色模具槽，槽口左上受光。"""
+    img = _fill_wood(main, second, rnd)
+    frame = _shade(second, 0.8)
+    for x in range(16):
+        for y in range(16):
+            edge = min(x, y, 15 - x, 15 - y)
+            if edge == 0:
+                img.putpixel((x, y), frame + (255,))
+            elif edge == 1:
+                img.putpixel((x, y), _shade(main, 1.12) + (255,))
+    for slot_y in (4, 8, 12):
+        for x in range(4, 12):
+            img.putpixel((x, slot_y + 1), _shade(second, 0.45) + (255,))
+            img.putpixel((x, slot_y), _shade(second, 0.75) + (255,))
+    return img
+
+
+def _anvil_stand_texture(main, second, rnd: random.Random) -> Image.Image:
+    """铁砧座：平滑铁面 + 上沿高光 + 四角铆钉，不要满屏噪点。"""
+    img = _img()
+    for y in range(16):
+        for x in range(16):
+            # 纵向极缓的明暗，模拟铁块受光
+            shade = 1.0 + 0.10 * math.cos((x - 7.5) / 8.0) - 0.04 * (y / 16.0)
+            img.putpixel((x, y), _shade(main, shade) + (255,))
+    for x in range(16):
+        img.putpixel((x, 1), _shade(main, 1.22) + (255,))
+        img.putpixel((x, 14), _shade(second, 0.9) + (255,))
+    for (x, y) in ((3, 4), (12, 4), (3, 11), (12, 11)):
+        img.putpixel((x, y), _shade(second, 1.35) + (255,))
+    return img
+
+
 def _decor_textures() -> dict[str, Image.Image]:
     out: dict[str, Image.Image] = {}
     for did, (zh, en, kind, main, second, light) in DECOR_SPECS.items():
         rnd = _rng("decor", did)
         if kind == "chain":
-            img = _chain_texture(main, second, rnd)
+            img = _chain_texture_rust(main, second, rnd)
         elif kind == "pillar":
             img = _pipe_texture(main, second, rnd)
             out[did + "_top"] = _pipe_top(main, second, _rng("decor_top", did))
         elif kind == "grate":
             img = _grate_texture(main, second, rnd)
         elif kind == "fence":
-            img = _fill_wood(main, second, rnd)
+            img = _bone_texture(main, second, rnd) if did == "bone_fence" else _fill_wood(main, second, rnd)
         elif kind == "plate":
             if did == "cracked_tile":
                 img = _plate_texture(main, second, rnd, "cracked")
@@ -1384,7 +1465,11 @@ def _decor_textures() -> dict[str, Image.Image]:
                 img = _plate_texture(main, second, rnd, "rune")
         elif did == "quenching_basin":
             img = _basin_texture(main, second, rnd)
-        else:  # low / stand
+        elif did == "mold_rack":
+            img = _rack_texture(main, second, rnd)
+        elif did == "anvil_stand":
+            img = _anvil_stand_texture(main, second, rnd)
+        else:  # low
             img = _heap_texture(main, second, rnd)
         out[did] = img
     return out
@@ -1480,7 +1565,8 @@ def gen_decor_batch5() -> list[str]:
         elif kind == "pillar":
             dump(ASSETS / f"models/item/{did}.json", {"parent": f"godsmith:block/{did}"})
             variants = {}
-            for axis, rot in (("y", {}), ("x", {"x": 90}), ("z", {"x": 90, "y": 90})):
+            # 与原版 oak_log 一致：cube_column 是竖着的，转到 x 轴要 x:90 + y:90，转到 z 轴只要 x:90。
+            for axis, rot in (("y", {}), ("x", {"x": 90, "y": 90}), ("z", {"x": 90})):
                 entry = {"model": f"godsmith:block/{did}"}
                 entry.update(rot)
                 variants[f"axis={axis}"] = entry
