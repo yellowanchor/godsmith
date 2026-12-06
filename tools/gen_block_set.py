@@ -1789,60 +1789,126 @@ def _function_seal(main, rune, open_state: bool) -> Image.Image:
     return img
 
 
-def _function_keyhole(main, hole) -> Image.Image:
-    """钥匙孔面板：铜板 3 档 + 中央锁孔（圆孔 + 扁槽）+ 孔沿受光。
+# ---------------- 钥匙孔：真开孔几何（模型 / 碰撞 / 贴图同源） ----------------
+# 面板范围与锁孔形状都写在这里，四个函数共用：
+#   keyhole_cells()      → 锁孔占据的像素格（既没有面、也没有碰撞）
+#   keyhole_bars()       → 「面板减锁孔」的矩形分解（6 根边框条）
+#   _function_keyhole()  → 按同一套格子画贴图
+#   _function_model()    → 按同一套矩形生成 elements
+# 坐标单位 = 贴图像素 = 方块 1/16，所以正面 uv 可以 1:1 取样、不会缩放。
+KEYHOLE_PLATE = (3, 3, 13, 13)      # 面板 x1,y1,x2,y2（半开区间，即占 3..12 共 10 格）
+KEYHOLE_SHAFT = (7, 5, 9, 8)        # 锁杆槽：2 宽 × 3 高
+KEYHOLE_HEAD = (6, 8, 10, 11)       # 钥匙圆头：4 宽 × 3 高（比槽宽 2 格，做出「钥匙孔」剪影）
 
-    东西 / 上下四面只取这张图的 2px 边带（见 `_function_model` 的 UV），
-    所以**左边两列必须是平色边框**，否则侧面会拉出彩条。
 
-    色数口径：铜板 dk/md/lt + 孔沿高光 hl + 孔洞 hole = **5 色**。
-    第一版用「逐行 _mix 纵向缓变」，16 行 16 个色 → 审计 20 色、被判 P2；
-    现在改成 3 档取值：板面平、左上斜面亮、外框暗，色数可控且更像金属板。
+def keyhole_cells() -> set[tuple[int, int]]:
+    """锁孔占据的像素格。这些格子**不生成任何面**，所以孔是真的通的。"""
+    cells: set[tuple[int, int]] = set()
+    for (x1, y1, x2, y2) in (KEYHOLE_SHAFT, KEYHOLE_HEAD):
+        for y in range(y1, y2):
+            for x in range(x1, x2):
+                cells.add((x, y))
+    return cells
+
+
+def keyhole_bars() -> list[tuple[int, int, int, int]]:
+    """「面板减锁孔」的矩形分解：逐行找连续实心段，上下两行段完全一致就合并。
+
+    T 形锁孔会得到 6 根条：底边 / 锁杆左 / 锁杆右 / 圆头左 / 圆头右 / 顶边。
+    用分解而不是手写 6 组坐标，是为了改 KEYHOLE_SHAFT/HEAD 时模型与碰撞自动跟着变。
     """
+    px1, py1, px2, py2 = KEYHOLE_PLATE
+    hole = keyhole_cells()
+    rows: list[list[tuple[int, int]]] = []
+    for y in range(py1, py2):
+        segs: list[tuple[int, int]] = []
+        start = None
+        for x in range(px1, px2 + 1):
+            solid = x < px2 and (x, y) not in hole
+            if solid and start is None:
+                start = x
+            elif not solid and start is not None:
+                segs.append((start, x))
+                start = None
+        rows.append(segs)
+    bars: list[tuple[int, int, int, int]] = []
+    prev: list[tuple[tuple[int, int], int]] = []   # [(该行第 i 段的起止, bars 里的下标)]
+    for y, segs in zip(range(py1, py2), rows):
+        cur: list[tuple[tuple[int, int], int]] = []
+        for i, (a, b) in enumerate(segs):
+            # 上一行同序号的那一段如果起止完全一致，就把那根条往下延长一行
+            if i < len(prev) and prev[i][0] == (a, b):
+                bi = prev[i][1]
+                bars[bi] = (a, bars[bi][1], b, y + 1)
+            else:
+                bars.append((a, y, b, y + 1))
+                bi = len(bars) - 1
+            cur.append(((a, b), bi))
+        prev = cur
+    return bars
+
+
+def _function_keyhole(main, hole) -> Image.Image:
+    """钥匙孔面板：铜板 3 档 + **真开孔**（锁孔位置没有面、也没有碰撞）。
+
+    孔不是画出来的：模型 elements 与 Java `KeyholeBlock.SHAPE` 都来自 `keyhole_bars()`，
+    贴图只是「按同一套格子铺色」。孔内仍然涂成暗色，只为了粒子取样与「万一以后改回平面
+    模型」时不露馅——正常渲染时没有任何面会采样孔里的像素。
+
+    【y 轴方向】几何用模型坐标（y 向上，3..13），贴图 PNG 的 v 向下，两者差一个
+    `16 - y` 的镜像（见 `_function_model` 里 uv 的 `v` 翻转说明）。所以这里所有坐标都
+    先在模型空间算，最后统一 `py = 16 - y` 落到 PNG —— 直接拿模型 y 当 PNG 行号写，
+    贴图会上下颠倒（第一版就是这样：钥匙圆头跑到了下面）。
+
+    色数口径：板面 md / 左上斜面 lt / 外框暗 dk / 孔沿高光 hl / 孔内 bore = **5 色**。
+    """
+    px1, py1, px2, py2 = KEYHOLE_PLATE
     img = _img()
-    dk = _shade(main, 0.58)
+    dk = _shade(main, 0.55)
     md = main
-    lt = _shade(main, 1.30)
-    hl = _shade(main, 1.62)          # 孔沿高光：比板面亮两档，才看得出「挖进去」
+    lt = _shade(main, 1.26)
+    hl = _shade(main, 1.55)          # 孔沿高光：比板面亮两档，才看得出「挖进去」
+    bore = hole                      # 孔内：粒子取样 / 平面回退用
     for y in range(16):
         for x in range(16):
             img.putpixel((x, y), md + (255,))
-    for i in range(16):
-        for (x, y) in ((i, 0), (i, 15), (0, i), (15, i)):
-            img.putpixel((x, y), dk + (255,))
-    # 内框：只在左上给一道与板面同宽的亮线会显得「两层框」，所以这里不做内框，
-    # 厚度交给「1px 暗边 + 1px 左上斜面 + 孔沿晕」三件事（第一版叠了内框，看着像套了两层木板）
-    for i in range(2, 14):
-        img.putpixel((i, 1), lt + (255,))
-        img.putpixel((1, i), lt + (255,))
-    # 锁孔形状：第 4~7 行是 4×4 圆孔，第 8~11 行是 2px 扁槽
-    hole_px = set()
-    for (x, y) in ((7, 4), (8, 4),
-                   (6, 5), (7, 5), (8, 5), (9, 5),
-                   (6, 6), (7, 6), (8, 6), (9, 6),
-                   (7, 7), (8, 7)):
-        hole_px.add((x, y))
-    for y in range(8, 12):
-        hole_px.add((7, y))
-        hole_px.add((8, y))
-    # 孔沿：孔的上侧/左侧邻格打亮、下侧/右侧邻格压暗 —— 这样孔才像「挖进去」，
-    # 手写固定坐标会跟孔的形状脱节（改一处孔形就得重算全部孔沿）。
+
+    def px(xm: int, ym: int, color) -> None:
+        """模型坐标 → PNG 行列：v 轴与 y 轴反向，所以行号取 16 - y。"""
+        img.putpixel((xm, 16 - ym), color + (255,))
+
+    # 面板外框：外沿 1px 压暗。模型所有侧面都取这一格做 uv，所以「侧壁色 = 外沿色」，
+    # 板子从任何角度看都是一块厚度均匀的铜板。
+    for i in range(px1, px2 + 1):
+        px(i, py1, dk)
+        px(i, py2, dk)
+    for j in range(py1, py2 + 1):
+        px(px1, j, dk)
+        px(px2, j, dk)
+    # 左上斜面：外框内侧 1px（光源左上：模型里「上」是 y 大，所以取 py2 - 1）
+    for i in range(px1 + 1, px2):
+        px(i, py2 - 1, lt)
+    for j in range(py1 + 1, py2):
+        px(px1 + 1, j, lt)
+    # 锁孔 + 孔沿：孔的上/左邻格打高光、下/右邻格压暗（模型空间里上 = y+1、左 = x-1）。
+    # 孔形改了孔沿自动跟着走，不用手抄坐标（第一版就是手抄，改孔形就脱节）。
+    hole_px = keyhole_cells()
     lit, shade = set(), set()
     for (hx, hy) in hole_px:
-        for (dx, dy) in ((-1, 0), (0, -1), (-1, -1)):
+        for (dx, dy) in ((-1, 0), (0, 1), (-1, 1)):
             p = (hx + dx, hy + dy)
-            if p not in hole_px and 1 <= p[0] <= 14 and 1 <= p[1] <= 14:
+            if p not in hole_px and px1 < p[0] < px2 and py1 < p[1] < py2:
                 lit.add(p)
-        for (dx, dy) in ((1, 0), (0, 1), (1, 1)):
+        for (dx, dy) in ((1, 0), (0, -1), (1, -1)):
             p = (hx + dx, hy + dy)
-            if p not in hole_px and 1 <= p[0] <= 14 and 1 <= p[1] <= 14:
+            if p not in hole_px and px1 < p[0] < px2 and py1 < p[1] < py2:
                 shade.add(p)
     for (x, y) in lit:
-        img.putpixel((x, y), hl + (255,))
+        px(x, y, hl)
     for (x, y) in shade - lit:
-        img.putpixel((x, y), dk + (255,))
+        px(x, y, dk)
     for (x, y) in hole_px:
-        img.putpixel((x, y), hole + (255,))
+        px(x, y, bore)
     return img
 
 
@@ -2038,19 +2104,30 @@ def _function_model(did: str) -> dict:
     if did == "seal_block":
         return {"parent": "minecraft:block/cube_all", "textures": {"all": "godsmith:block/seal_block"}}
     if did == "keyhole":
-        # 贴在正面的薄面板：只有 2px 厚，模型朝向 北 = blockstate 的 facing=north
+        # 真开孔面板：elements 由 keyhole_bars() 生成，和 Java KeyholeBlock.SHAPE 同源。
+        # 正面 uv 用「同一套像素坐标」1:1 取样（面板 3..13 → 贴图第 3..13 像素），
+        # 所以相邻边框条之间没有接缝、也不会把 16×16 压进 10×10；
+        # 侧面统一取面板外沿那一格（暗色），整块板从任何角度看都是同一种厚度感。
+        sw = [KEYHOLE_PLATE[0], KEYHOLE_PLATE[1], KEYHOLE_PLATE[0] + 1, KEYHOLE_PLATE[1] + 1]
+        elements = []
+        for (x1, y1, x2, y2) in keyhole_bars():
+            # uv 的 v 必须镜像：FaceBakery 里 NORTH/SOUTH 面「模型顶边(y2)取 v1、底边(y1)取 v2」
+            # （FaceInfo.NORTH 的首顶点是 MAX_X,MAX_Y → BlockFaceUV.getV(0)=uvs[1]），
+            # 而模型 y 向上、贴图 v 向下 —— 不翻的话整块贴图上下颠倒（钥匙圆头会跑到下面）。
+            uv = [x1, 16 - y2, x2, 16 - y1]
+            elements.append({
+                "from": [x1, y1, 0], "to": [x2, y2, 2],
+                "faces": {
+                    "north": {"uv": list(uv), "texture": "#all"},
+                    "south": {"uv": list(uv), "texture": "#all"},
+                    "east": {"uv": list(sw), "texture": "#all"},
+                    "west": {"uv": list(sw), "texture": "#all"},
+                    "up": {"uv": list(sw), "texture": "#all"},
+                    "down": {"uv": list(sw), "texture": "#all"},
+                },
+            })
         return {"textures": {"particle": "godsmith:block/keyhole", "all": "godsmith:block/keyhole"},
-                "elements": [{
-                    "from": [3, 3, 0], "to": [13, 13, 2],
-                    "faces": {
-                        "north": {"uv": [0, 0, 16, 16], "texture": "#all"},
-                        "south": {"uv": [0, 0, 16, 16], "texture": "#all"},
-                        "east": {"uv": [0, 0, 2, 16], "texture": "#all"},
-                        "west": {"uv": [0, 0, 2, 16], "texture": "#all"},
-                        "up": {"uv": [0, 0, 16, 2], "texture": "#all"},
-                        "down": {"uv": [0, 0, 16, 2], "texture": "#all"},
-                    },
-                }]}
+                "elements": elements}
     if did == "arena_banner_core":
         return {"parent": "minecraft:block/cube_column",
                 "textures": {"side": "godsmith:block/arena_banner_core_side",
