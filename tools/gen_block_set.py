@@ -461,10 +461,110 @@ def _altar_top(color, rnd: random.Random) -> Image.Image:
     return img
 
 
+def _brazier_side(pal, rnd: random.Random) -> Image.Image:
+    """火盆侧面：竖着三块锈铁板 + 上下两圈箍 + 铆钉，靠明暗区分「盆沿/盆体/腿」三段。"""
+    img = _img()
+    for y in range(16):
+        for x in range(16):
+            # 横向分段：0-1 盆沿压暗，2-3 箍，4-12 盆体，13-15 底箍（模型里腿单独画）
+            if y <= 1:
+                color = pal["dark"]
+            elif y <= 3:
+                color = _mix(pal["mid"], pal["accent"], 0.45)
+            elif y <= 12:
+                color = pal["mid"] if (x // 4) % 2 == 0 else _mix(pal["mid"], pal["dark"], 0.35)
+            elif y <= 14:
+                color = _mix(pal["dark"], pal["accent"], 0.30)
+            else:
+                color = pal["deep"]
+            img.putpixel((x, y), color + (255,))
+    # 板缝
+    for x in (4, 8, 12):
+        for y in range(4, 13):
+            img.putpixel((x, y), pal["deep"] + (255,))
+    # 铆钉
+    for cx, cy in ((2, 3), (13, 3), (2, 13), (13, 13)):
+        img.putpixel((cx, cy), _mix(pal["light"], (255, 220, 160), 0.45) + (255,))
+    return img
+
+
+def _brazier_top(pal, rnd: random.Random) -> Image.Image:
+    """盆内：炭床。中心因为余温略亮，炭块之间散着橙红炭火，四边一圈铁沿。
+
+    这里不要用 2×2 的 value noise——那会得到一整块浅色方块，看上去像「盆里放了个木箱」。
+    炭的正确画法是「深色底 + 少量高亮颗粒」，颗粒用确定性哈希撒点，重跑脚本结果一致。
+    """
+    img = _img()
+    for y in range(16):
+        for x in range(16):
+            edge = min(x, y, 15 - x, 15 - y)
+            if edge == 0:
+                img.putpixel((x, y), pal["deep"] + (255,))
+                continue
+            if edge == 1:
+                img.putpixel((x, y), _mix(pal["dark"], pal["accent"], 0.25) + (255,))
+                continue
+            # 离中心越近越热：炭床中心有一点暗红余温，但整体仍然是黑炭
+            heat = max(0.0, 1.0 - (abs(x - 7.5) + abs(y - 7.5)) / 12.0)
+            base = _mix((30, 20, 14), (72, 34, 20), heat * 0.7)
+            h = (x * 73 + y * 151 + (x * y) * 17) % 97
+            if h < 7:
+                base = _mix(base, pal["accent"], 0.75)      # 亮炭
+            elif h < 16:
+                base = _mix(base, (198, 96, 30), 0.40)      # 暗炭
+            img.putpixel((x, y), _shade(base, 0.9 + 0.2 * ((x + y) % 2)) + (255,))
+    return img
+
+
+def _brazier_fire() -> list[Image.Image]:
+    """火焰：16×16 透明底上的三簇火苗，8 帧循环（每帧上提 1px + 亮度呼吸 + 边缘抖动）。"""
+    frames: list[Image.Image] = []
+    base_rows = [
+        "................",
+        "................",
+        ".......b........",
+        "......bcb.......",
+        "....b.bcb.b.....",
+        "...bcbababcb....",
+        "...bcbababcb....",
+        "..bcbabbababcb..",
+        "..bcbabababacb..",
+        "..bcbababacbcb..",
+        "...bcbababc b...",
+        "...bcbababc b...",
+        "....bcbabcb.....",
+        "......bbb.......",
+        "................",
+        "................",
+    ]
+    pal = {"b": (214, 108, 34), "c": (255, 196, 96), "a": (255, 240, 190)}
+    for f in range(8):
+        img = _img()
+        lift = (1, 1, 0, 0, -1, 0, 1, 0)[f]
+        breathe = 0.86 + 0.14 * math.sin(f / 8 * math.tau)
+        for y, row in enumerate(base_rows):
+            for x, ch in enumerate(row):
+                if ch not in pal:   # "." 与空格都是空白
+                    continue
+                dy = y + lift
+                if not (0 <= dy < 16):
+                    continue
+                # 边缘抖动：同一像素在不同帧里明灭，火才像在烧
+                if (x * 5 + y * 3 + f * 7) % 11 == 0:
+                    continue
+                color = pal[ch]
+                img.putpixel((x, dy), _shade(color, breathe) + (255,))
+        frames.append(img)
+    return frames
+
+
 def make_decor_textures() -> dict[str, Image.Image]:
     out: dict[str, Image.Image] = {}
     for lamp_id, (zh, en, light, pal, core) in LAMPS.items():
         out[lamp_id] = _lamp_texture(pal, core, _rng(lamp_id))
+    rust = FAMILIES["rusted_iron"]["palette"]
+    out["ember_brazier_side"] = _brazier_side(rust, _rng("brazier_side"))
+    out["ember_brazier_top"] = _brazier_top(rust, _rng("brazier_top"))
     out["forge_altar_side"] = _altar_side(FAMILIES["obsidian"]["palette"], _rng("altar_side"))
     for index, (boss_id, zh, en, color) in enumerate(ALTAR_BOSSES):
         out[f"forge_altar_top_{index}"] = _altar_top(color, _rng("altar_top", index))
@@ -617,13 +717,99 @@ def add_lang(fam: str, shape: str, material: str = "block") -> None:
 ALTAR_ID = "forge_altar"
 
 
+BRAZIER_MODEL = {
+    "ambientocclusion": True,
+    "render_type": "minecraft:cutout",
+    "textures": {
+        "particle": "godsmith:block/ember_brazier_top",
+        "side": "godsmith:block/ember_brazier_side",
+        "top": "godsmith:block/ember_brazier_top",
+        "fire": "godsmith:block/ember_brazier_fire",
+    },
+    "elements": [
+        # 四条腿：1.5 宽、5 高，落在四角；底面略外撇，像支脚而不是方块柱
+        {"from": [2, 0, 2], "to": [4, 5, 4],
+         "faces": {"north": {"uv": [0, 8, 2, 16], "texture": "#side"},
+                   "east": {"uv": [0, 8, 2, 16], "texture": "#side"},
+                   "south": {"uv": [0, 8, 2, 16], "texture": "#side"},
+                   "west": {"uv": [0, 8, 2, 16], "texture": "#side"}}},
+        {"from": [12, 0, 2], "to": [14, 5, 4],
+         "faces": {"north": {"uv": [0, 8, 2, 16], "texture": "#side"},
+                   "east": {"uv": [0, 8, 2, 16], "texture": "#side"},
+                   "south": {"uv": [0, 8, 2, 16], "texture": "#side"},
+                   "west": {"uv": [0, 8, 2, 16], "texture": "#side"}}},
+        {"from": [2, 0, 12], "to": [4, 5, 14],
+         "faces": {"north": {"uv": [0, 8, 2, 16], "texture": "#side"},
+                   "east": {"uv": [0, 8, 2, 16], "texture": "#side"},
+                   "south": {"uv": [0, 8, 2, 16], "texture": "#side"},
+                   "west": {"uv": [0, 8, 2, 16], "texture": "#side"}}},
+        {"from": [12, 0, 12], "to": [14, 5, 14],
+         "faces": {"north": {"uv": [0, 8, 2, 16], "texture": "#side"},
+                   "east": {"uv": [0, 8, 2, 16], "texture": "#side"},
+                   "south": {"uv": [0, 8, 2, 16], "texture": "#side"},
+                   "west": {"uv": [0, 8, 2, 16], "texture": "#side"}}},
+        # 盆体：10 宽 5 高的桶，顶面用「炭」贴图
+        {"from": [3, 5, 3], "to": [13, 10, 13],
+         "faces": {"north": {"uv": [0, 5, 10, 10], "texture": "#side"},
+                   "east": {"uv": [0, 5, 10, 10], "texture": "#side"},
+                   "south": {"uv": [0, 5, 10, 10], "texture": "#side"},
+                   "west": {"uv": [0, 5, 10, 10], "texture": "#side"},
+                   "up": {"uv": [3, 3, 13, 13], "texture": "#top"},
+                   "down": {"uv": [0, 0, 10, 10], "texture": "#side"}}},
+        # 盆沿：比盆体大一圈，只做四段窄条，看起来是「翻边」而不是又一层方块
+        {"from": [2, 10, 2], "to": [14, 11, 5],
+         "faces": {"north": {"uv": [0, 2, 16, 3], "texture": "#side"},
+                   "east": {"uv": [0, 2, 3, 3], "texture": "#side"},
+                   "south": {"uv": [0, 2, 16, 3], "texture": "#side"},
+                   "west": {"uv": [0, 2, 3, 3], "texture": "#side"},
+                   "up": {"uv": [0, 0, 16, 3], "texture": "#top"},
+                   "down": {"uv": [0, 0, 16, 3], "texture": "#side"}}},
+        {"from": [2, 10, 11], "to": [14, 11, 14],
+         "faces": {"north": {"uv": [0, 2, 16, 3], "texture": "#side"},
+                   "east": {"uv": [0, 2, 3, 3], "texture": "#side"},
+                   "south": {"uv": [0, 2, 16, 3], "texture": "#side"},
+                   "west": {"uv": [0, 2, 3, 3], "texture": "#side"},
+                   "up": {"uv": [0, 0, 16, 3], "texture": "#top"},
+                   "down": {"uv": [0, 0, 16, 3], "texture": "#side"}}},
+        {"from": [2, 10, 5], "to": [5, 11, 11],
+         "faces": {"north": {"uv": [0, 2, 3, 3], "texture": "#side"},
+                   "east": {"uv": [0, 2, 6, 3], "texture": "#side"},
+                   "south": {"uv": [0, 2, 3, 3], "texture": "#side"},
+                   "west": {"uv": [0, 2, 6, 3], "texture": "#side"},
+                   "up": {"uv": [0, 0, 3, 6], "texture": "#top"},
+                   "down": {"uv": [0, 0, 3, 6], "texture": "#side"}}},
+        {"from": [11, 10, 5], "to": [14, 11, 11],
+         "faces": {"north": {"uv": [0, 2, 3, 3], "texture": "#side"},
+                   "east": {"uv": [0, 2, 6, 3], "texture": "#side"},
+                   "south": {"uv": [0, 2, 3, 3], "texture": "#side"},
+                   "west": {"uv": [0, 2, 6, 3], "texture": "#side"},
+                   "up": {"uv": [0, 0, 3, 6], "texture": "#top"},
+                   "down": {"uv": [0, 0, 3, 6], "texture": "#side"}}},
+        # 火焰：两片互相垂直的平面，双向渲染（cullface 不写，避免被剔除）
+        # 交叉火面：不是立方体，是两张零厚度的平面，只有朝 +/-z、+/-x 的四个面。
+        # y 从 9 起（盆口 11，火焰露在上面 9..15，看着是从炭床里烧出来而不是浮在半空）。
+        # render_type 必须是 cutout：贴图四周是透明的，用默认 solid 会渲染成黑框。
+        {"from": [4, 9, 8], "to": [12, 15, 8], "render_type": "minecraft:cutout",
+         "faces": {"north": {"uv": [0, 0, 16, 16], "texture": "#fire"},
+                   "south": {"uv": [0, 0, 16, 16], "texture": "#fire"}}},
+        {"from": [8, 9, 4], "to": [8, 15, 12], "render_type": "minecraft:cutout",
+         "faces": {"east": {"uv": [0, 0, 16, 16], "texture": "#fire"},
+                   "west": {"uv": [0, 0, 16, 16], "texture": "#fire"}}},
+    ],
+}
+
+
 def gen_decor() -> list[str]:
     """生成 6 盏灯与 7 态祭坛的资源，返回它们的方块 id 列表（供标签/自检使用）。"""
     ids: list[str] = []
     for (lamp_id, (zh, en, light, pal, core)) in LAMPS.items():
         dump(ASSETS / "blockstates" / f"{lamp_id}.json", {"variants": {"": {"model": f"godsmith:block/{lamp_id}"}}})
-        dump(ASSETS / "models" / "block" / f"{lamp_id}.json",
-             {"parent": "minecraft:block/cube_all", "textures": {"all": f"godsmith:block/{lamp_id}"}})
+        if lamp_id == "ember_brazier":
+            # 火盆是「真正的火盆」：四条腿 + 盆体 + 盆沿 + 交叉火焰面，不是满格方块
+            dump(ASSETS / "models" / "block" / f"{lamp_id}.json", BRAZIER_MODEL)
+        else:
+            dump(ASSETS / "models" / "block" / f"{lamp_id}.json",
+                 {"parent": "minecraft:block/cube_all", "textures": {"all": f"godsmith:block/{lamp_id}"}})
         dump(ASSETS / "models" / "item" / f"{lamp_id}.json", {"parent": f"godsmith:block/{lamp_id}"})
         dump(DATA / "godsmith" / "loot_table" / "blocks" / f"{lamp_id}.json", {
             "type": "minecraft:block",
@@ -718,11 +904,22 @@ def main() -> None:
 
     # 装饰方块贴图（6 盏灯 + 祭坛侧/7 张顶面）：与家族贴图一起落盘，否则模型引用不到文件
     decor_textures = make_decor_textures()
+    # 火盆的火焰是 8 帧动画（PNG 高 = 16×8 + 同名 mcmeta），与物品动画同一套约定
+    brazier_fire = _brazier_fire()
     for name, img in decor_textures.items():
         path = ASSETS / "textures" / "block" / f"{name}.png"
         path.parent.mkdir(parents=True, exist_ok=True)
         img.save(path)
         print(f"  + {path.relative_to(ROOT)}")
+
+    fire_path = ASSETS / "textures" / "block" / "ember_brazier_fire.png"
+    sheet = Image.new("RGBA", (16, 16 * len(brazier_fire)), (0, 0, 0, 0))
+    for index, frame in enumerate(brazier_fire):
+        sheet.paste(frame, (0, index * 16), frame)
+    sheet.save(fire_path)
+    (fire_path.parent / "ember_brazier_fire.png.mcmeta").write_text(
+        json.dumps({"animation": {"frametime": 2, "interpolate": True}}, indent=2) + "\n", encoding="utf-8")
+    print(f"  + {fire_path.relative_to(ROOT)} (fire {len(brazier_fire)} frames)")
 
     # 逐家族 × 逐形状生成；slab/stairs/wall 再按砖面材质（block/bricks/tiles）各出一套。
     # 统一走 `ids_for(fam)`，标签、自检与 Java 注册都按同一份清单，避免三处手写漂移。

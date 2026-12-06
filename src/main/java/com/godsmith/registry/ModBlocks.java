@@ -282,12 +282,16 @@ public final class ModBlocks {
 
     /** 灯：六盏灯只有「光等级 + 贴图」不同，工厂收光等级，避免六段重复属性。 */
     private static DeferredBlock<Block> lampBlock(String id, int light) {
-        return BLOCKS.registerBlock(id, Block::new,
-                BlockBehaviour.Properties.of()
-                        .mapColor(MapColor.GOLD)
-                        .strength(0.6F, 0.6F)
-                        .lightLevel(state -> light)
-                        .sound(SoundType.LANTERN));
+        return BLOCKS.registerBlock(id, Block::new, lampProps(light));
+    }
+
+    /** 灯的公共属性（火盆换成自定义方块时复用这套，保证亮度/硬度/音效完全一致）。 */
+    private static BlockBehaviour.Properties lampProps(int light) {
+        return BlockBehaviour.Properties.of()
+                .mapColor(MapColor.GOLD)
+                .strength(0.6F, 0.6F)
+                .lightLevel(state -> light)
+                .sound(SoundType.LANTERN);
     }
 
     // ---- 批 2：锈铁家族（与玄石/真火石同构，14 个方块） ----
@@ -319,7 +323,12 @@ public final class ModBlocks {
 
     // ---- 批 2：六盏灯（光等级 5/7/10/15） ----
     public static final DeferredBlock<Block> STAR_LANTERN = lampBlock("star_lantern", 10);
-    public static final DeferredBlock<Block> EMBER_BRAZIER = lampBlock("ember_brazier", 15);
+    /**
+     * 火盆不是满格方块：四条腿 + 桶身 + 翻边，碰撞盒按形状算。
+     * 见 {@link com.godsmith.block.EmberBrazierBlock} 与 {@code models/block/ember_brazier.json}。
+     */
+    public static final DeferredBlock<Block> EMBER_BRAZIER = BLOCKS.registerBlock("ember_brazier",
+            com.godsmith.block.EmberBrazierBlock::new, lampProps(15).noOcclusion());
     public static final DeferredBlock<Block> FROST_LAMP = lampBlock("frost_lamp", 7);
     public static final DeferredBlock<Block> SEA_LAMP = lampBlock("sea_lamp", 10);
     public static final DeferredBlock<Block> ARC_LAMP = lampBlock("arc_lamp", 15);

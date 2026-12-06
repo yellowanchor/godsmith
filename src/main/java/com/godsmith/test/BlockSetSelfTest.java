@@ -13,6 +13,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.WallBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.level.block.state.properties.StairsShape;
 import net.minecraft.world.level.block.state.properties.WallSide;
 import net.minecraft.world.phys.BlockHitResult;
@@ -177,6 +178,19 @@ public final class BlockSetSelfTest {
             level.setBlockAndUpdate(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
         }
         Godsmith.LOGGER.info("[M2B] lamp result ok={} total={}", lampOk, lamps.size());
+
+        // 火盆是「非满格方块」：光等级对还不够，还要确认碰撞形状真的不是整格、也不是空的。
+        // 这两个布尔值合起来才说明「模型改了、方块类也改了」；只改模型不改类会拿到满格碰撞盒，
+        // 只改类不改模型会看得见摸不到（方块宽 14 像素，站在盆沿上会直接掉下去）。
+        BlockPos brazierPos = base.offset(4, 1, 0);
+        level.setBlockAndUpdate(brazierPos, ModBlocks.EMBER_BRAZIER.get().defaultBlockState());
+        BlockState brazierState = level.getBlockState(brazierPos);
+        var brazierShape = brazierState.getShape(level, brazierPos);
+        boolean brazierFull = brazierState.isCollisionShapeFullBlock(level, brazierPos);
+        boolean brazierShapeOk = !brazierShape.isEmpty() && !brazierShape.equals(Shapes.block());
+        Godsmith.LOGGER.info("[M2B] brazier full_block={} shape_empty={} shape_ok={} height={}",
+                brazierFull, brazierShape.isEmpty(), brazierShapeOk, brazierShape.max(net.minecraft.core.Direction.Axis.Y));
+        level.setBlockAndUpdate(brazierPos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
 
         int altarOk = 0;
         for (int boss = 0; boss <= 6; boss++) {
