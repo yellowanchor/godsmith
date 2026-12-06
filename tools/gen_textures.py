@@ -1094,19 +1094,19 @@ def material_items():
 # 键是「金属名」（不含 _ingot 后缀），锭 = item/<金属>_ingot.png，粗矿 = item/raw_<金属>.png。
 # 颜色按真实金属走，但彼此必须能一眼分开，所以银/铂/铬/铱故意拉开色相与亮度。
 EXTRA_METAL_COLORS = {
-    "aluminium": (194, 203, 214),   # 铝：冷灰偏蓝（比银暗一档）
+    "aluminium": (174, 184, 198),   # 铝：冷灰偏蓝（比银暗一档）
     "magnesium": (224, 216, 168),   # 镁：带黄的白（像镁光灯）
     "zinc": (143, 168, 176),        # 锌：蓝灰
     "lead": (110, 112, 124),        # 铅：暗蓝灰
-    "silver": (244, 246, 250),      # 银：最亮的冷白
+    "silver": (206, 214, 226),      # 银：最亮的冷白
     "nickel": (168, 180, 156),      # 镍：带绿的灰
     "cobalt": (60, 90, 210),        # 钴：饱和蓝
-    "chromium": (176, 186, 198),    # 铬：冷钢灰
+    "chromium": (158, 170, 186),    # 铬：冷钢灰
     "titanium": (154, 162, 174),    # 钛：中性灰
     "osmium": (126, 150, 170),      # 锇：蓝灰偏暗
     "tungsten": (90, 90, 100),      # 钨：近黑灰
-    "platinum": (230, 224, 192),    # 铂：暖奶油白
-    "iridium": (200, 198, 230),     # 铱：带紫的银
+    "platinum": (214, 206, 172),    # 铂：暖奶油白
+    "iridium": (184, 180, 222),     # 铱：带紫的银
 }
 
 # 粗矿图标用「几团矿粒」画：每团圆心与半径写死（不用随机数），
@@ -1406,31 +1406,58 @@ def _ore_shape(key):
         return ORE_SHAPE_CACHE[key]
     rnd = random.Random(sum((index + 1) * ord(ch) for index, ch in enumerate(key)))
     filled = [[False] * 16 for _ in range(16)]
+    chunk_of = [[None] * 16 for _ in range(16)]   # 每个像素属于哪一坨矿块，用来算块内的受光/阴影
     # 矿团用「小椭圆块」画，而不是逐像素拼——椭圆块内部才有像素能画成受光/背光两档，
     # 一眼看过去才有原版矿石那种「鼓起来」的凹凸感；纯像素簇只能得到一圈描边。
-    anchors = [(2.9, 2.9), (9.6, 2.6), (4.6, 7.6), (11.4, 7.4), (2.6, 11.6), (9.4, 11.4)]
-    chosen = [a for a in anchors if rnd.random() > 0.18] or anchors[:4]
-    if len(chosen) < 4:
-        chosen = anchors[:4]
-    for ax, ay in chosen:
-        radius = rnd.uniform(1.9, 2.5)
-        radius_y = radius * rnd.choice((0.72, 0.85, 1.0, 1.15))
-        cx = ax + rnd.uniform(-0.5, 0.5)
-        cy = ay + rnd.uniform(-0.5, 0.5)
-        for y in range(16):
-            for x in range(16):
-                dx = (x + 0.5 - cx) / radius
-                dy = (y + 0.5 - cy) / radius_y
-                if dx * dx + dy * dy <= 1.0:
-                    filled[y][x] = True
-    # 再撒 1~2 颗紧贴矿团的小矿粒，避免六个椭圆排得太规整
-    for _ in range(rnd.choice((1, 2, 2))):
-        x, y = rnd.randrange(1, 15), rnd.randrange(1, 15)
-        if not filled[y][x]:
-            for ox, oy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                if filled[y + oy][x + ox]:
-                    filled[y][x] = True
-                    break
+    # 矿脉由「小方块团」拼，而不是拉长的椭圆：
+    #   椭圆一长就像虫子；原版矿石是几坨敦实的矿块，2~3 像素见方、切掉角，间或挨着一颗小粒。
+    # 每块的位置从 9 个网格锚点里抽 5~6 个并抖动 ±1 像素，保证分布不呆板也不会连成一条线。
+    anchors = [(3, 3), (8, 3), (12, 4), (3, 7), (7, 7), (12, 8), (3, 11), (7, 12), (12, 12)]
+    slots = list(anchors)
+    rnd.shuffle(slots)
+    chunk_count = rnd.choice((4, 4, 5, 5, 6))
+    chunks = []
+
+    def _free(x0, y0, w, h):
+        """新矿块必须和其它矿块至少隔 1 像素。
+        不隔开的话两坨会粘成 L 形/钩子形，1 倍下看就成了「虫子」——用户反馈过两次的根因就是这个。"""
+        for (ox, oy, ow, oh) in chunks:
+            if x0 < ox + ow + 1 and ox < x0 + w + 1 and y0 < oy + oh + 1 and oy < y0 + h + 1:
+                return False
+        return True
+
+    for ax, ay in slots[:chunk_count]:
+        placed = None
+        for _ in range(14):
+            w = rnd.choice((3, 3, 3, 4))
+            h = rnd.choice((3, 3, 3, 4))
+            x0 = max(1, min(15 - w, ax + rnd.choice((-1, 0, 0, 1))))
+            y0 = max(1, min(15 - h, ay + rnd.choice((-1, 0, 0, 1))))
+            if _free(x0, y0, w, h):
+                placed = (x0, y0, w, h)
+                break
+        if placed is None:
+            continue
+        x0, y0, w, h = placed
+        chunks.append((x0, y0, w, h))
+        for y in range(y0, y0 + h):
+            for x in range(x0, x0 + w):
+                filled[y][x] = True
+                chunk_of[y][x] = (x0, y0, w, h)
+        # 切掉 1 个外角，方块就有了「凿过的」轮廓，不会像色块
+        corners = [(x0, y0), (x0 + w - 1, y0), (x0, y0 + h - 1), (x0 + w - 1, y0 + h - 1)]
+        cx, cy = corners[rnd.randrange(4)]
+        filled[cy][cx] = False
+
+    # 少数矿块旁边挂一颗 1 像素的小矿粒（紧贴但不连成条），只用来打散规整感
+    for _ in range(rnd.choice((0, 1, 1, 2))):
+        x0, y0, w, h = chunks[rnd.randrange(len(chunks))]
+        options = [(x0 + w + 1, y0 + 1), (x0 - 2, y0 + 1),
+                   (x0 + 1, y0 + h + 1), (x0 + 1, y0 - 2)]
+        bx, by = options[rnd.randrange(len(options))]
+        if 1 <= bx <= 14 and 1 <= by <= 14 and not filled[by][bx]:
+            filled[by][bx] = True
+            chunk_of[by][bx] = (bx, by, 1, 1)
 
     rows = []
     for y in range(16):
@@ -1439,20 +1466,30 @@ def _ore_shape(key):
             if not filled[y][x]:
                 for_row.append(".")
                 continue
-            # 只要四邻有空位就算「边缘」——边缘画深色描边，矿团才会像一块块嵌进石头里的矿石，
-            # 而不是糊成一片的浅色斑；原版矿石用的也是这个思路（深边 + 内部亮）。
-            edge = False
-            for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
-                nx, ny = x + dx, y + dy
-                if not (0 <= nx < 16 and 0 <= ny < 16) or not filled[ny][nx]:
-                    edge = True
-                    break
-            if edge:
+            # 方向光，而不是「四周包一圈深边」：
+            #   上/左挨着石头 → 受光面（"c"，亮）；下/右挨着石头 → 背光面（"a"，暗）。
+            # 四周全包深边会把每个矿块画成一块带框的砖头（用户反馈「像石板/像虫子」就是从这里来的）。
+            up = y == 0 or not filled[y - 1][x]
+            left = x == 0 or not filled[y][x - 1]
+            down = y == 15 or not filled[y + 1][x]
+            right = x == 15 or not filled[y][x + 1]
+            if down or right:
                 for_row.append("a")
                 continue
-            # 内部像素：正上方两格之内还有矿脉的，说明它靠近受光的顶面，给最亮的一档
-            lit = y >= 2 and filled[y - 2][x]
-            for_row.append("c" if lit else "b")
+            if up or left:
+                for_row.append("c")
+                continue
+            # 内部像素按「在这一坨矿块里的位置」分受光/阴影：
+            #   左上一格 → 受光（"c"，比本色亮）；右下一格 → 阴影（"s"，比本色暗）；
+            #   其余 → 本色（"b"）。三档凑在一起才有方块体积感，纯两档看起来像贴纸。
+            x0, y0, w, h = chunk_of[y][x]
+            step = (x - x0) + (y - y0)
+            if step <= 1:
+                for_row.append("c")
+            elif step >= (w - 1) + (h - 1) - 1:
+                for_row.append("s")
+            else:
+                for_row.append("b")
         rows.append("".join(for_row))
     ORE_SHAPE_CACHE[key] = rows
     return rows
@@ -1518,7 +1555,7 @@ def _ore_palette(color, base_img):
     lum = _luminance(color)
     boosted = tuple(max(0, min(255, int(lum + (c - lum) * 1.28))) for c in color)
     base_lum = _base_luminance(base_img)
-    target = 52.0 if base_lum < 110 else -46.0      # 暗底提亮、亮底压暗
+    target = 40.0 if base_lum < 110 else -36.0      # 暗底提亮、亮底压暗
     factor = 1.0
     step = 0.05 if target > 0 else -0.05
     for _ in range(24):                              # 最多 24 步，够不着也停，系数靠夹取兜底
@@ -1531,11 +1568,15 @@ def _ore_palette(color, base_img):
     if _luminance(boosted) > 175:
         factor *= 0.86
     adjusted = _shade(boosted, factor)[:3]
+    pale = _luminance(adjusted) > 150
     return {
         ".": (0, 0, 0, 0),
-        "a": _shade(adjusted, 0.74),        # 边缘：稍深的描边，做出"嵌进石头"的轮廓
+        "a": _shade(adjusted, 0.66),        # 边缘：更深的描边，矿块才像「凸出石头」而不是贴纸
         "b": adjusted + (255,),             # 内部：本色
-        "c": _shade(adjusted, 1.26),        # 内部受光面：比本色亮一档
+        # 块内左上受光面：浅色金属（银/铂/铝/铱）用「掺白」做出金属高光，
+        # 否则 1.26 倍只会把它推成一张白纸；深色金属仍用加亮，保持厚重。
+        "c": (_mix_rgb(adjusted, (255, 255, 255), 0.20) if pale else _shade(adjusted, 1.22)[:3]) + (255,),
+        "s": _shade(adjusted, 0.80),        # 块内右下阴影：比本色暗，配合 c 才有体积感
     }
 
 
@@ -1611,6 +1652,7 @@ def _shaded_palette(light, mid, dark, t):
         "a": _mix_rgb(dark, mid, 0.15 + 0.25 * t) + (255,),
         "b": _mix_rgb(mid, light, 0.10 + 0.35 * t) + (255,),
         "c": _mix_rgb(light, (255, 255, 255), 0.10 + 0.30 * t) + (255,),
+        "s": _mix_rgb(mid, dark, 0.30) + (255,),   # 块内右下阴影，与普通矿石共用同一套分类字符
     }
 
 
