@@ -103,8 +103,8 @@ ZH = {
     "message.godsmith.anvil_empty": "砧面上没有东西",
     "message.godsmith.anvil_need_material": "先放材料到砧面上",
     "message.godsmith.anvil_not_ready": "锻造配方还没开放，材料先还给你",
-    "message.godsmith.anvil_failed": "锻造失败——保底 {0} 档，成功率 {1}%，添加剂已消耗",
-    "message.godsmith.anvil_forged": "锻造成功：{0} · {1} 档（保底 {2}）",
+    "message.godsmith.anvil_failed": "锻造失败——保底 %1$s 档，成功率 %2$s%%，添加剂已消耗",
+    "message.godsmith.anvil_forged": "锻造成功：%1$s · %2$s 档（保底 %3$s）",
     "message.godsmith.anvil_no_material_quality": "这块主料没有材料档案，不确定能锻出什么",
     "message.godsmith.no_hammer": "背包里没有你的锻造锤",
     "hammer_tier.godsmith.beginner": "初级",
@@ -271,8 +271,8 @@ EN = {
     "message.godsmith.furnace_progress": "Smelting… %s%%",
     "message.godsmith.furnace_not_formed": "Furnace is not formed (sneak + empty hand to check)",
     "message.godsmith.furnace_no_input": "The furnace is empty; insert some ore",
-    "message.godsmith.anvil_failed": "Forge failed - floor {0}, {1}% chance, additives consumed",
-    "message.godsmith.anvil_forged": "Forged: {0} - {1} (floor {2})",
+    "message.godsmith.anvil_failed": "Forge failed - floor %1$s, %2$s%% chance, additives consumed",
+    "message.godsmith.anvil_forged": "Forged: %1$s - %2$s (floor %3$s)",
     "message.godsmith.anvil_no_material_quality": "This material has no profile; its base quality is unknown",
     "message.godsmith.no_hammer": "You have no forging hammer in your inventory",
     "hammer_tier.godsmith.beginner": "Basic",
@@ -338,15 +338,15 @@ EN = {
 
 ZH.update({
     "container.godsmith.material_furnace": "材料熔炉",
-    "message.godsmith.furnace_formed": "材料熔炉成型：{0}（Lv.{1}）",
-    "message.godsmith.furnace_missing": "结构不完整，还缺：{0}",
+    "message.godsmith.furnace_formed": "材料熔炉成型：%1$s（Lv.%2$s）",
+    "message.godsmith.furnace_missing": "结构不完整，还缺：%1$s",
     "message.godsmith.furnace_input_full": "原料槽已满",
     "message.godsmith.furnace_casing_done": "外壳已经补齐，下一步在正面中层放铁栏杆、然后倒燃料",
     "message.godsmith.furnace_pick_tier": "先手持想搭的那一级的外壳方块（石砖=一级、下界砖=二级…）再点核心",
     "message.godsmith.furnace_slot_blocked": "还有格子被别的方块占着，先挖掉再继续搭建",
     "gui.godsmith.furnace.mode.melt": "熔炼",
     "gui.godsmith.furnace.mode.refine": "回炉",
-    "message.godsmith.furnace_wrong_casing": "这一级的外壳要用 {0} 对应的材料，手里的不对",
+    "message.godsmith.furnace_wrong_casing": "这一级的外壳要用 %1$s 对应的材料，手里的不对",
     "message.godsmith.furnace_need_casing": "先把外壳补齐，再倒岩浆",
     "message.godsmith.furnace_need_true_fire": "四级熔炉要「真火熔岩」：用真火熔岩桶往燃料槽里倒",
     "message.godsmith.furnace_need_lava": "这一格是岩浆槽：手持岩浆桶右键往这里倒",
@@ -356,15 +356,15 @@ ZH.update({
 })
 EN.update({
     "container.godsmith.material_furnace": "Material Furnace",
-    "message.godsmith.furnace_formed": "Material furnace formed: {0} (Lv.{1})",
-    "message.godsmith.furnace_missing": "Structure incomplete, missing: {0}",
+    "message.godsmith.furnace_formed": "Material furnace formed: %1$s (Lv.%2$s)",
+    "message.godsmith.furnace_missing": "Structure incomplete, missing: %1$s",
     "message.godsmith.furnace_input_full": "Input slot is full",
     "message.godsmith.furnace_casing_done": "Casing complete - next place iron bars in the front middle, then pour fuel",
     "message.godsmith.furnace_pick_tier": "Hold the casing for the tier you want (stone bricks = I, nether bricks = II...) and click the core",
     "message.godsmith.furnace_slot_blocked": "Some slots are occupied by other blocks - clear them first",
     "gui.godsmith.furnace.mode.melt": "Smelting",
     "gui.godsmith.furnace.mode.refine": "Refining",
-    "message.godsmith.furnace_wrong_casing": "This tier needs {0} casing - the block in your hand is wrong",
+    "message.godsmith.furnace_wrong_casing": "This tier needs %1$s casing - the block in your hand is wrong",
     "message.godsmith.furnace_need_casing": "Complete the casing before pouring lava",
     "message.godsmith.furnace_need_lava": "This slot is the lava basin: right-click it with a full lava bucket",
     "message.godsmith.furnace_need_true_fire": "Tier 4 furnace needs True Fire Lava: pour it with a True Fire Lava bucket",
@@ -757,8 +757,8 @@ ZH["message.godsmith.affix_upgrade_maxed"] = "特殊词条已到最高级（III�
 EN["message.godsmith.affix_upgrade_maxed"] = "Special affix already at max level (III)"
 ZH["message.godsmith.affix_upgrade_no_target"] = "这件装备没有可强化的特殊词条（只有特殊词条能强化）"
 EN["message.godsmith.affix_upgrade_no_target"] = "No upgradable special affix on this item"
-ZH["message.godsmith.codex.applied"] = "书灵化为言灵，写入了「{}」"
-EN["message.godsmith.codex.applied"] = "The codex speaks, granting {}"
+ZH["message.godsmith.codex.applied"] = "书灵化为言灵，写入了「%s」"
+EN["message.godsmith.codex.applied"] = "The codex speaks, granting %s"
 
 # ---------------------------------------------------------------- 标签
 SWORDS = [

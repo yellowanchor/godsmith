@@ -77,6 +77,18 @@ public final class MaterialTooltipProbe {
                     advanced.size() > 2 && advanced.get(2).getString().startsWith("特性"),
                     advanced.isEmpty() ? "-" : advanced.get(0).getString(),
                     advanced.size() > 1 ? advanced.get(1).getString() : "-");
+
+            // 占位符探针：lang 里写 {0}/{1}/{} 是不会被替换的（Minecraft 用 String.format），
+            // 玩家会看到字面的「{}」。这里真的渲染一次，确认参数填进去了、且没有残留的花括号。
+            String formed = Component.translatable("message.godsmith.furnace_formed", "三级", 3).getString();
+            String codex = Component.translatable("message.godsmith.codex.applied",
+                    Component.translatable("affix.godsmith.sharp")).getString();
+            String failed = Component.translatable("message.godsmith.anvil_failed", "优品", 85).getString();
+            Godsmith.LOGGER.info("[M2A] placeholder formedOk={} codexOk={} percentOk={} braces={}",
+                    formed.contains("三级") && formed.contains("Lv.3"),
+                    codex.contains("锋利"),
+                    failed.contains("85%"),
+                    formed.contains("{") || codex.contains("{") || failed.contains("{"));
         } catch (Throwable t) {
             Godsmith.LOGGER.error("[M2A] tooltip probe crashed", t);
         }
