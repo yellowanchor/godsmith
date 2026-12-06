@@ -41,6 +41,11 @@ public final class SetBonusSelfTest {
 
     /** 流程走到第几步；0 = 未开始。 */
     private static int step;
+    /** 自检开始前的原状态：结束时要一模一样还原，否则玩家会莫名其妙变成创造模式、穿着测试装备。 */
+    private static GameType previousMode = GameType.SURVIVAL;
+    private static final EquipmentSlot[] TOUCHED = {
+            EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.MAINHAND};
+    private static final ItemStack[] SNAPSHOT = new ItemStack[TOUCHED.length];
 
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
@@ -56,6 +61,11 @@ public final class SetBonusSelfTest {
 
         if (step < 1 && tick >= TICK_EQUIP) {
             step = 1;
+            // 先记下原样：模式 + 五格装备，结束时逐格放回（用户 2026-12-06 反馈「进游戏身上自动穿套装」）
+            previousMode = player.gameMode.getGameModeForPlayer();
+            for (int i = 0; i < TOUCHED.length; i++) {
+                SNAPSHOT[i] = player.getItemBySlot(TOUCHED[i]).copy();
+            }
             // 切到生存：创造模式本来就能飞，测不出「共鸣给的飞行」
             player.setGameMode(GameType.SURVIVAL);
             player.setHealth(player.getMaxHealth());
@@ -82,8 +92,14 @@ public final class SetBonusSelfTest {
             Godsmith.LOGGER.info("[套装自检] ⑥ 5 秒后（应回血）→ {}", describe(player));
         } else if (step < 7 && tick >= TICK_RESTORE) {
             step = 7;
-            player.setGameMode(GameType.CREATIVE);
-            Godsmith.LOGGER.info("[套装自检] ⑦ 恢复创造模式，自检结束 → {}", describe(player));
+            for (int i = 0; i < TOUCHED.length; i++) {
+                player.setItemSlot(TOUCHED[i], SNAPSHOT[i] == null ? ItemStack.EMPTY : SNAPSHOT[i]);
+            }
+            player.setGameMode(previousMode);
+            player.setHealth(player.getMaxHealth());
+            SetBonusService.refresh(player);
+            Godsmith.LOGGER.info("[套装自检] ⑦ 还原装备与模式（{}），自检结束 → {}",
+                    previousMode, describe(player));
         }
     }
 

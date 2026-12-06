@@ -9,11 +9,13 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
@@ -91,7 +93,12 @@ public final class GodsmithCommands {
                                 .executes(context -> scanWorldgen(context.getSource(), 4))
                                 .then(Commands.argument("radius", IntegerArgumentType.integer(1, 12))
                                         .executes(context -> scanWorldgen(context.getSource(),
-                                                IntegerArgumentType.getInteger(context, "radius"))))));
+                                                IntegerArgumentType.getInteger(context, "radius")))))
+                        // 清理自检遗留：把周围 32 格内所有材料熔炉核心连同外壳清成空气。
+                        // 自检从 2026-12-06 起会自己收尾，这条命令是给「已经留下的旧存档」用的。
+                        .then(Commands.literal("cleanup")
+                                .requires(source -> source.hasPermission(2))
+                                .executes(context -> cleanupTestLeftovers(context.getSource()))));
 
         // 测试模式才注册 /gs（热重载等开发期命令）；正式环境里这条命令不存在。
         if (com.godsmith.test.TestMode.isEnabled()) {
@@ -298,6 +305,38 @@ public final class GodsmithCommands {
      * 证明不了「biome_modifier 把特征加进了生物群系、且维度/高度写对了」。
      * 第三件事才是世界生成环节最容易静默失效的部分（JSON 路径写错游戏根本不报错）。
      */
+    /**
+     * 清掉自检遗留的测试熔炉。
+     *
+     * <p>自检会用 {@code setBlockAndUpdate} 在玩家旁边搭一座炉子；旧版本没有收尾，
+     * 于是正常进游戏时会看到「凭空多出来的一级/二级熔炉」。这里按方块类型扫，
+     * 找到核心就把核心周围 4 格半径内的方块清成空气（炉子最大 9×6×9，4 格足够，
+     * 又不会把远处的建筑扫掉）。</p>
+     */
+    private static int cleanupTestLeftovers(CommandSourceStack source) {
+        ServerLevel level = source.getLevel();
+        BlockPos center = BlockPos.containing(source.getPosition());
+        int radius = 32;
+        int removed = 0;
+        String dimension = level.dimension().location().toString();
+        for (BlockPos pos : BlockPos.betweenClosed(center.offset(-radius, -16, -radius),
+                center.offset(radius, 16, radius))) {
+            if (!(level.getBlockState(pos).getBlock() instanceof com.godsmith.block.MaterialFurnaceCoreBlock)) {
+                continue;
+            }
+            BlockPos core = pos.immutable();
+            for (BlockPos cell : BlockPos.betweenClosed(core.offset(-4, -1, -4), core.offset(4, 5, 4))) {
+                level.setBlockAndUpdate(cell, Blocks.AIR.defaultBlockState());
+            }
+            removed++;
+        }
+        final int count = removed;
+        source.sendSuccess(() -> Component.literal("[清理] 维度=" + dimension + " 半径=" + radius
+                + " 移除测试熔炉=" + count + " 座"), false);
+        com.godsmith.Godsmith.LOGGER.info("[清理] dimension={} radius={} removed={}", dimension, radius, count);
+        return count;
+    }
+
     private static int scanWorldgen(CommandSourceStack source, int radius) {
         ServerLevel level = source.getLevel();
         com.godsmith.worldgen.WorldgenScan.Result result =

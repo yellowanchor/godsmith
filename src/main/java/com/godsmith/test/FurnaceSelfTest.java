@@ -161,8 +161,12 @@ public final class FurnaceSelfTest {
                 formedFurnace != null && formedFurnace.isFueled(),
                 formedFurnace != null ? formedFurnace.getProgress() : -1,
                 formedFurnace != null ? formedFurnace.getTotalTicks() : -1);
-        Godsmith.LOGGER.info("[熔炉自检] 测试炉保留在 {}, {}, {}（可走过去看；挖掉不影响存档）",
-                core.getX(), core.getY(), core.getZ());
+        // 收尾：把测试炉拆掉。自检会改世界，就必须自己收拾干净——
+        // 否则下一次正常进游戏会在出生点旁边看到一座莫名其妙的熔炉（用户 2026-12-06 反馈过）。
+        clearBox(level, core, formed.getValue(MaterialFurnaceCoreBlock.FACING), 3);
+        // ASCII 前缀：日志里的中文会被控制台编码吃成乱码，好不好清理只能靠这行布尔值说话
+        Godsmith.LOGGER.info("[CLEANUP] tier=1 core_air={} at={},{},{}",
+                level.getBlockState(core).isAir(), core.getX(), core.getY(), core.getZ());
 
         runTier2(level, player);
     }
@@ -227,7 +231,26 @@ public final class FurnaceSelfTest {
                 buildTier, rejected, placed,
                 FurnaceStructure.shellCount(2) - FurnaceStructure.poolCells(2).size() - 1, fueled, tier, cells,
                 match2, match1, missing == null ? "无" : missing);
-        Godsmith.LOGGER.info("[熔炉自检] 二级炉保留在 {}, {}, {}（5×4×5，可走过去看）",
-                core.getX(), core.getY(), core.getZ());
+        clearBox(level, core, facing, 4);
+        Godsmith.LOGGER.info("[CLEANUP] tier=2 core_air={} at={},{},{}",
+                level.getBlockState(core).isAir(), core.getX(), core.getY(), core.getZ());
+    }
+
+    /**
+     * 把核心周围 (2*size+1)³ 的范围清成空气。
+     *
+     * <p>局部坐标统一走 {@link FurnaceStructure#at}，和学习搭建时同一套换算，
+     * 否则会拆歪——朝东放的炉子拆成朝北，就会留下一半残骸。</p>
+     */
+    private static void clearBox(ServerLevel level, BlockPos core, net.minecraft.core.Direction facing, int size) {
+        for (int dy = -1; dy <= size; dy++) {
+            for (int dz = -size; dz <= size; dz++) {
+                for (int dx = -size; dx <= size; dx++) {
+                    level.setBlockAndUpdate(FurnaceStructure.at(core, facing, dx, dy, dz),
+                            Blocks.AIR.defaultBlockState());
+                }
+            }
+        }
+        level.setBlockAndUpdate(core, Blocks.AIR.defaultBlockState());
     }
 }
