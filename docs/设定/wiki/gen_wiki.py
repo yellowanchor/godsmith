@@ -1,0 +1,523 @@
+# -*- coding: utf-8 -*-
+"""生成 docs/设定/wiki/index.html —— 神匠设定 wiki（单文件、可离线、熔炉风格）。
+
+只读仓库数据，不写游戏资源：
+  - 物品/方块名与材料描述：assets/godsmith/lang/zh_cn.json
+  - 材料品级与特性：src/main/resources/data/godsmith/godsmith/material/*.json
+  - 图标：assets/godsmith/textures/{item,block}/*.png（动画贴图取中位帧）
+用法：python docs/设定/wiki/gen_wiki.py（从哪里跑都行，脚本自己找仓库根）
+"""
+import base64
+import io
+import json
+import re
+from pathlib import Path
+
+def _find_root(start):
+    """从脚本位置往上找仓库根（含 src/main/resources 的那一层）。"""
+    for p in [start] + list(start.parents):
+        if (p / "src/main/resources/assets/godsmith").is_dir():
+            return p
+    raise SystemExit("找不到仓库根：请把本脚本放在仓库内")
+
+ROOT = _find_root(Path(__file__).resolve().parent)
+LANG = ROOT / "src/main/resources/assets/godsmith/lang/zh_cn.json"
+MAT = ROOT / "src/main/resources/data/godsmith/godsmith/material"
+TEX = ROOT / "src/main/resources/assets/godsmith/textures"
+OUT = ROOT / "docs/设定/wiki/index.html"
+
+lang = json.loads(io.open(LANG, encoding="utf-8").read())
+profiles = {}
+for f in sorted(MAT.glob("*.json")):
+    d = json.loads(io.open(f, encoding="utf-8").read())
+    key = (d.get("item") or "").split(":")[-1] or f.stem
+    profiles[key] = d
+
+def t(key, default=None):
+    return lang.get(key, default if default is not None else key)
+
+TIERS = {
+    "inferior": ("下品", "#9e9e9e"),
+    "common": ("中品", "#ffffff"),
+    "superior": ("上品", "#55ff55"),
+    "exquisite": ("极品", "#55ffff"),
+    "epic": ("史诗", "#cc66ff"),
+    "legendary": ("传说", "#ffaa00"),
+    "world": ("天地造物", "#ff5555"),
+}
+
+# ---------- 图标 ----------
+def _median_frame(png_path):
+    """动画贴图（宽 16 × 高 16N）取与首帧差异居中的那一帧，避免彩虹/全白瞬间。"""
+    from PIL import Image
+    im = Image.open(png_path).convert("RGBA")
+    w, h = im.size
+    if h <= w or h % w:
+        return im
+    n = h // w
+    frames = [im.crop((0, i * w, w, (i + 1) * w)) for i in range(n)]
+    base = frames[0].tobytes()
+    scored = sorted(((sum(abs(a - b) for a, b in zip(f.tobytes(), base)), i) for i, f in enumerate(frames)))
+    return frames[scored[len(scored) // 2][1]]
+
+_cache = {}
+def icon_uri(kind, ident):
+    """返回 data URI；找不到返回 None（调用方用占位符）。"""
+    if not ident:
+        return None
+    ck = (kind, ident)
+    if ck in _cache:
+        return _cache[ck]
+    names = [ident, ident + "_side", ident + "_front", ident + "_top", ident + "_bottom"]
+    cand = []
+    for n in names:
+        if kind == "item":
+            cand.append(TEX / "item" / (n + ".png"))
+        cand.append(TEX / "block" / (n + ".png"))
+    uri = None
+    for p in cand:
+        if p.exists():
+            buf = io.BytesIO()
+            _median_frame(p).save(buf, format="PNG", optimize=True)
+            uri = "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+            break
+    _cache[ck] = uri
+    return uri
+
+PLACEHOLDER = (
+    "data:image/svg+xml;utf8,"
+    + "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'>"
+    "<rect width='16' height='16' fill='%23251b15'/>"
+    "<rect x='1' y='1' width='14' height='14' fill='none' stroke='%234a3527'/>"
+    "<rect x='3' y='3' width='2' height='2' fill='%235f452f'/><rect x='11' y='3' width='2' height='2' fill='%235f452f'/>"
+    "<rect x='3' y='11' width='2' height='2' fill='%235f452f'/><rect x='11' y='11' width='2' height='2' fill='%235f452f'/>"
+    "<rect x='6' y='7' width='4' height='1' fill='%236b4a33'/><rect x='7' y='6' width='2' height='4' fill='%236b4a33'/>"
+    "</svg>"
+)
+
+# ---------- 条目 ----------
+def card(name, desc, tags=(), meta="", kind="item", ident=None, tier=None, note=""):
+    return dict(name=name, desc=desc, tags=list(tags), meta=meta, kind=kind, ident=ident, tier=tier, note=note)
+
+def mat_card(ident, extra_tags=(), desc=None, name=None):
+    p = profiles.get(ident, {})
+    tier = p.get("tier")
+    traits = p.get("traits", [])
+    tiers = [TIERS[x][0] for x in [tier] if x in TIERS]
+    tname = [t("trait.godsmith." + tr, tr) for tr in traits]
+    d = desc if desc is not None else t(p.get("note") or ("material.godsmith.%s.desc" % ident), "")
+    nm = name or t("item.godsmith." + ident, ident)
+    for pre in (nm + "：", nm + ":"):
+        if d.startswith(pre):
+            d = d[len(pre):]
+            break
+    return card(nm, d, tags=list(extra_tags) + tiers + tname, kind="item", ident=ident, tier=tier)
+
+# ===== 一、世界观 =====
+W = [
+    card("金属有记性", "熔炼让它忘掉「矿石」，只留下「我是铁」；锻造让它记住形状。这个世界里，金属会记得自己被怎么打过。",
+         ["总纲", "世界律"], meta="docs/设定集.md §一"),
+    card("记痕与习性（词条）", "每一锤是一句问话。问出来的痕迹冷却后就长成习性——界面上，它叫词条。同一句问话在别的金属上长不成一样的东西。",
+         ["词条", "记性"], meta="§三·A"),
+    card("忘铁（炉渣）", "忘过头的金属：什么都记得一点，什么都做不成。所以匠人不埋它——撒在田里它还记得自己是矿，烧进砖里它记得自己被烧过。",
+         ["炉渣", "催熟", "耐火砖"], kind="item", ident="slag", meta="§三·B"),
+    card("初忆（天地造物）", "还没被问过的金属。熔炉问它「你想成为什么」，它答不出——所以不可熔炼、不吃时运、不能替代。一块只够回答一次。",
+         ["天地造物", "16 种"], kind="item", ident="palm_star", meta="§三·C"),
+    card("七位半成品", "世界只试过一次把自己锻成一件器物：试了七次，七次都停在半成品上。它们不结盟，也不需要——它们本来就是同一个东西。",
+         ["Boss", "七稿"], meta="docs/设定/boss.md"),
+    card("三层世界", "下界是炉膛，还在烧；主世界（含深板岩）是砧面，挨锤的地方；末地是冷壳——铸件外面那层硬壳，轻、空。越往下越热，越往上越薄。",
+         ["地理"], meta="docs/设定/geography.md"),
+    card("七处工地", "竞技场不是七个群系，是七处工地。世界每换一次地方开工，就在那儿留一座台面：一处只生成一次，全部在出生点外一万格之内。",
+         ["竞技场", "唯一", "≤10000 格"], meta="boss.md §五 / geography.md §七"),
+    card("言灵与书灵", "言灵是金属自己说出的那句话；书灵是前人写下的一句话——一页一句，直接附一条词条。一个在里，一个在外，成对。",
+         ["词条强化", "书灵"], kind="item", ident="word_spirit", meta="§三·A·5–6"),
+    card("天工录", "人类世界给方块世界的一份资助：方法、火和锤。署宋应星（笔）、祝融（火）、欧冶子（锤）；执笔抄的是「抄言灵的人」。",
+         ["教程书", "资助"], meta="docs/设定/tian-gong-lu.md"),
+]
+
+# ===== 二、装备 =====
+MASTERWORK = [
+    ("masterwork_starshine", "匠心·星辉", "下界之星", "被凋灵烧过一遍的那块初忆，答案已经被人答过，所以它只够做最弱的一件。保底封顶精良。"),
+    ("masterwork_emberfall", "匠心·焚天", "真火碎片", "炉膛还在烧的那一圈结出来的火种。它记得热，所以武器也带着「继续烧」的意思。"),
+    ("masterwork_moment", "匠心·刹那", "时之砂", "古人锁进城市里的一小段「还没发生」。它只肯给你一瞬间的好处。"),
+    ("masterwork_abyss", "匠心·深渊", "深渊之瞳", "监守者守着的那个眼睛。看得见暗处，也替暗处看。"),
+    ("masterwork_thunder", "匠心·雷狱", "雷霆之核", "雷暴天被引雷针凝住的一瞬。它不是闪电，是闪电的形状。"),
+    ("masterwork_moonslash", "匠心·斩月", "掌中星辰", "末地冷壳上碎出来、还在往外飘的渣。握在手里仍在缓慢上浮。"),
+    ("masterwork_mountain", "匠心·山岳", "原初金属", "还没被问过、也没有形状可以给的那块铁。直接保底传说。"),
+    ("masterwork_dragon", "匠心·龙魂", "龙蛋", "还在长的那块初忆——所以它最强，也最不肯配合。"),
+    ("masterwork_godsight", "匠心·神射", "智慧核心", "第二稿装满了「怎么造」，装不下一句「造什么」。它给出的答案是一支终于不是它缩小版的箭。"),
+    ("masterwork_emberheart", "匠心·熔心", "熔心赤核", "第四稿烧不完，所以从来没有成形。穿上它的人替它挨了那一锤。"),
+    ("masterwork_everfrost", "匠心·霜寂", "永冻晶核", "第三稿把自己的那一瞬冻住了，连自己一起。它的遗产只能是「不让时间碰到我」——只能戴在头上。"),
+    ("masterwork_earthroot", "匠心·地脉", "地脉之核", "深板岩那一层被锤得最实的地方结出来的东西。它管的是「站得住」。"),
+    ("masterwork_tidecaller", "匠心·潮汐", "深海之心", "第五稿一直在动，从没停下成为形状；这份遗产也是「一直在动」。"),
+    ("masterwork_voidpierce", "匠心·虚空", "虚空之核", "第七稿连「没答完」也装了进去。它送给你的是一把能穿过边界的匕首。"),
+    ("masterwork_windstride", "匠心·疾风", "风暴之羽", "第六稿快到只落地过一次。鞋底记住的是那一次落地之前的形。"),
+    ("masterwork_gearforge", "匠心·齿轮", "远古齿轮", "第一稿造出了能守住自己的东西，却答不出门后放什么。这是它留下的那枚齿轮。"),
+]
+
+CODEX = [
+    ("affix_codex_common", "普通书灵", "白色 · 权重 100", "最常见的一句话：锋利、坚韧、轻足这类。拾到就能用。"),
+    ("affix_codex_rare", "稀有书灵", "青色 · 权重 35", "少见一点的问法，能附到大多数装备上。"),
+    ("affix_codex_precious", "珍稀书灵", "青绿 · 权重 15", "前人写得更用力的一句，只认特定部位。"),
+    ("affix_codex_epic", "史诗书灵", "紫色 · 权重 6", "书里最贵的那几页之一。"),
+    ("affix_codex_legendary", "传说书灵", "金色 · 权重 2", "整部《天工录》里也只出现一次的句子。"),
+    ("affix_codex_special", "特殊书灵", "红色 · 只在掉落与灵铸里出现", "行为型：吸血、处决、连锁闪电、霜噬、引燃。不进常规掷骰，只能从半成品身上拿。"),
+]
+
+MACHINE = [
+    ("forge_anvil", "锻造铁砧", "落锤的地方：主料 + 两份匹配添加剂 + 模具，掷品质与词条。", ["核心机器"]),
+    ("material_furnace_core", "材料熔炉（核心）", "四级奇观，每级重砌。熔炼、回炉、词条强化都在同一台炉子里换模式。", ["核心机器", "四级"]),
+    ("reshape_table", "重塑台", "回到岔路口：条数不变，材料只负责「推方向」。", ["词条", "史诗"]),
+    ("forge_altar", "锻造祭坛", "按着半成品失败那一刻的条件把它叫回来。七态对应七稿。", ["召唤", "竞技场"]),
+    ("keyhole", "钥匙孔", "插「锈蚀钥匙」开封印门——那扇门是第一稿自己锁上的。", ["竞技场"]),
+    ("arena_banner_core", "战旗柱", "这一稿的编号牌：插旗，世界才知道有人在打，血条才出现。", ["竞技场"]),
+]
+
+# ===== 三、材料 =====
+MAIN_METALS = ["iron_billet", "copper_billet", "bronze_ingot", "steel_ingot", "refined_iron_ingot",
+               "obsidian_ingot", "mithril_ingot", "netherite_billet", "starmetal_ingot",
+               "orichalcum_ingot", "primordial_metal"]
+LEGENDARY = [("astral_ingot", "紫水晶碎片"), ("pyric_ingot", "烈焰粉"), ("abyssal_ingot", "海晶灯结晶"),
+             ("fulgur_ingot", "红石"), ("chrono_ingot", "回响碎片"), ("terrene_ingot", "黑曜石"),
+             ("titansteel_ingot", "钛锭"), ("stainless_ingot", "铬锭"), ("crucible_steel_ingot", "钨锭"),
+             ("osmiridium_ingot", "锇锭"), ("cobalt_chrome_ingot", "钴锭"), ("platiniridium_ingot", "铂铱" )]
+LEGENDARY[-1] = ("platiniridium_ingot", "铂锭")
+EXT_METALS = ["aluminium_ingot", "magnesium_ingot", "zinc_ingot", "lead_ingot", "silver_ingot",
+              "nickel_ingot", "cobalt_ingot", "chromium_ingot", "titanium_ingot", "osmium_ingot",
+              "tungsten_ingot", "platinum_ingot", "iridium_ingot"]
+RAW = ["raw_aluminium", "raw_magnesium", "raw_zinc", "raw_lead", "raw_silver", "raw_nickel",
+       "raw_cobalt", "raw_chromium", "raw_titanium", "raw_osmium", "raw_tungsten", "raw_platinum",
+       "raw_iridium"]
+WORLD = [
+    ("true_fire_shard", "下界炉膛还在烧的那一圈结出来的火种；火焰免疫，掉进岩浆也不化。"),
+    ("primordial_metal", "炉膛最底下、火够不到的地方那块还没被问过的铁。不可熔炼，保底直接传说。"),
+    ("earth_vein", "深板岩那一层——砧面被锤得最实的地方——结出的脉。"),
+    ("palm_star", "末地冷壳上碎出来的渣，握在手里还在缓慢上浮。"),
+    ("nether_star", "被凋灵拿去当心脏烧过一遍的初忆；答案被答过一次，只剩残缺记性。"),
+    ("dragon_egg", "还在长的那块初忆——最强，也最难拿。"),
+    ("abyss_eye", "被古人锁进远古城市的眼睛，监守者替它看着。"),
+    ("time_sand", "被锁进城市里的一小段「还没发生」。"),
+    ("thunder_core", "雷暴天被引雷针钉住的一瞬。"),
+    ("ancient_gear", "锈蚀守卫身上那枚齿轮：第一稿唯一造出来的零件。"),
+    ("wisdom_core", "机械先驱的核心：装满了「怎么造」。"),
+    ("everfrost", "霜寂女皇的晶核：她把自己那一瞬冻住时结的。"),
+    ("emberheart", "熔心巨像的赤核：它烧不完，也从不降温。"),
+    ("abyssal_heart", "潮汐之主的心：一直在动，从不散开。"),
+    ("storm_feather", "风暴织者的羽毛：它唯一落地那次留下的。"),
+    ("void_core", "虚空吞噬者的核：装下了「没答完」。"),
+]
+EXTRA = [
+    ("word_spirit", "言灵", "回炉成功时从金属嘴里抄下来的那句话。用来把行为型词条从 1 级推到 3 级。"),
+    ("slag", "炉渣（忘铁）", "忘过头的金属。能吃（会中毒），也能直接催熟作物、烧成耐火砖。"),
+    ("reshape_energy", "重塑能量", "给重塑台用的那一份「回到岔路口」的力气。"),
+    ("stone_inferior", "下品强化石", "锻造模板的基料；越高的档给越高的保底。"),
+    ("stone_common", "中品强化石", "同上。"),
+    ("stone_superior", "上品强化石", "同上。"),
+    ("stone_exquisite", "极品强化石", "同上。"),
+    ("stone_ultimate", "终极强化石", "同上，最高一档。"),
+    ("affix_template", "神匠锻造模板", "锻造时的「问法」载体：模板决定你能问出哪一类词条。"),
+    ("forging_hammer", "锻造锤", "真正的工具：落锤即问话。"),
+    ("protection_charm", "保护护符", "抵一次辐射。"),
+    ("true_fire_lava_bucket", "真火熔岩桶", "四级炉的燃料：一池能炼一万件。"),
+]
+
+# ===== 四、方块 =====
+FAMILIES = [
+    ("rusted_iron", "锈铁", "废弃工坊（第一、二稿的家）", "全锈透的旧铁件：门、格栅、链子、煤堆。玩家把这儿的墙拆回去建自己的炉。"),
+    ("brass", "黄铜", "机械先驱的核心室", "第二稿的建材：管、轴、铆钉、法兰。它造得比自己更精细，也更小。"),
+    ("starfall", "星陨石", "高空云台（Y>180）", "六稿唯一落地的那块台子——大气最薄处凝出来的青灰石。"),
+    ("truefire", "真火石", "下界熔池平台", "炉膛的壁：一直在烧，所以看上去像结了一层焦壳。"),
+    ("frost", "霜石", "霜之回廊（冰刺之地）", "三稿的工地：水想往上长时被冻住的那个形状，成了砖。"),
+    ("abyss", "海渊石", "深海遗迹", "五稿路过的痕迹，被水流泡成了神殿的样子。"),
+    ("void", "虚空石", "末地断口", "世界被甩出去那一下的断面：看着像石头，摸上去是空的。"),
+    ("obsidian", "玄石", "材料熔炉本体", "最先被造出来的东西——炉子自己的石头：黑、硬、凉。"),
+    ("bone", "骨石", "远古城市（古人的库房）", "被锁进库房的抄本与遗骸，压成了石。"),
+]
+LAMPS = [("star_lantern", "星光灯笼", "10"), ("ember_brazier", "余烬火盆", "15"), ("frost_lamp", "霜光灯", "7"),
+         ("sea_lamp", "海渊灯", "10"), ("arc_lamp", "电弧灯", "15"), ("void_lamp", "虚空灯", "5")]
+DECOR = [("rusted_chain", "锈铁链", "第一稿挂在工坊门后的链子——它锁过门，后来锁住了自己。"),
+         ("brass_pipe", "黄铜管", "第二稿的血管。"),
+         ("iron_grate", "铁格栅", "工坊地面上的漏灰网。"),
+         ("bone_fence", "骨栅栏", "古人的围栏：连自己也在用来挡风。"),
+         ("rune_plate_forge", "锻造符文板", "刻着一个「问」字的板子。"),
+         ("rune_plate_ward", "守护符文板", "刻着一个「别过来」的板子。"),
+         ("rune_plate_storm", "风暴符文板", "刻着一个「向上」的板子。"),
+         ("rune_plate_void", "虚空符文板", "刻着一个「空」的板子。"),
+         ("mold_rack", "模具架", "一格一副问法。"),
+         ("quenching_basin", "淬火池", "水在这里替金属记住冷。"),
+         ("anvil_stand", "铁砧座", "砧面需要有东西垫着。"),
+         ("coal_pile", "煤堆", "渗碳用的：让铁记住碳。"),
+         ("slag_heap", "炉渣堆", "忘铁的堆处。"),
+         ("cracked_tile", "裂瓦", "烧过头的瓦。"),
+         ("rubble", "碎石", "工坊塌下来以后剩下的东西。"),
+         ("seal_block", "封印块", "把门封死的那块石——封条是第一稿自己加的。"),
+         ("display_pedestal", "展示台", "把做好的东西架起来给人看。"),
+         ("catalyst_basin", "催化池", "熔炉旁边那个小池子：催化剂在这儿被量。"),
+         ("forge_bellows", "风箱", "给火送气的家伙。"),
+         ("forge_banner", "工坊旗", "挂起来的意思是：这里有人开工。")]
+NATURE = [("star_ore", "星辰矿", "末地外岛 Y50–78 · 掌中星辰", "block"),
+          ("true_fire_ore", "真火矿", "下界 Y28–40 · 真火碎片", "block"),
+          ("primordial_ore", "原初矿", "下界 Y8–30 · 原初金属", "block"),
+          ("earth_vein_ore", "地脉矿", "深板岩 Y−32~−8 · 地脉之核", "block"),
+          ("stardust_cluster", "星尘晶簇", "末地 · 掌中星辰", "block"),
+          ("thunder_crystal", "雷晶", "高空 · 雷霆之核 1%", "block"),
+          ("void_crystal", "虚空晶", "末地 · 深渊之瞳 1%", "block"),
+          ("ice_crystal", "冰晶", "冰刺之地 · 霜石伴生", "block"),
+          ("sea_crystal", "海晶", "深海 · 海渊石伴生", "block"),
+          ("bone_crystal", "骨晶", "远古城市 · 骨石伴生", "block"),
+          ("stardust_moss", "星尘苔", "末地地表", "block"),
+          ("frost_grass", "霜草", "冰刺之地地表", "block"),
+          ("sea_tendril", "海须", "深海海底", "block"),
+          ("thunder_vine", "雷藤", "高空云台", "block"),
+          ("void_mycelium", "虚空菌丝", "末地断口", "block"),
+          ("ember_bloom", "余烬花", "下界熔池", "block"),
+          ("stardust_sand", "星尘沙", "末地", "block"),
+          ("ember_ash", "余烬灰", "沙漠/下界", "block"),
+          ("frost_soil", "霜土", "冰刺之地", "block"),
+          ("abyss_sand", "海渊沙", "深海海底", "block")]
+
+BOSSES = [
+    ("rust_guardian", "锈蚀守卫", "第一稿", "400", "废弃工坊一层", "rusted_iron",
+     "它守着一扇自己锁上的门，门后面什么也没有。", "远古齿轮 → 匠心·齿轮"),
+    ("mechanical_pioneer", "机械先驱", "第二稿", "800", "工坊核心室", "brass",
+     "它造出了工坊，却造不出第二件别的东西。", "智慧核心 → 匠心·神射"),
+    ("frost_queen", "霜寂女皇", "第三稿", "1000", "霜之回廊", "frost",
+     "她把自己的那一瞬冻住了，连自己一起。", "永冻晶核 → 匠心·霜寂"),
+    ("molten_colossus", "熔心巨像", "第四稿", "1200", "下界熔池平台", "truefire",
+     "它烧不完，所以从来没有成形。", "熔心赤核 → 匠心·熔心"),
+    ("tide_lord", "潮汐之主", "第五稿", "1200", "深海遗迹", "abyss",
+     "它一直在动，所以从来没有停下成为形状。", "深海之心 → 匠心·潮汐"),
+    ("storm_weaver", "风暴织者", "第六稿", "1500", "高空云台（Y>180）", "starfall",
+     "它快到只落地过一次——就在那座云台上。", "风暴之羽 → 匠心·疾风"),
+    ("void_devourer", "虚空吞噬者", "第七稿", "2000", "末地虚空边缘", "void",
+     "它装得下一切，包括「没答完」；于是它成了一个洞。", "虚空之核 → 匠心·虚空"),
+]
+
+SECTIONS = []
+
+def add(sid, title, sub, cards):
+    SECTIONS.append(dict(id=sid, title=title, sub=sub, cards=[c for c in cards if c]))
+
+add("world", "世界观", "一条世界律：金属有记性。其余全从它推出来。", W)
+
+gear = [card(t("item.godsmith.forging_hammer", "锻造锤"),
+             "落锤即问话。锤的次数、落点与时机，决定金属往哪个方向长。", ["工具"], kind="item", ident="forging_hammer"),
+        card("装备品质七档", "劣质 → 普通 → 耐用 → 优品 → 精良 → 史诗 → 传说。品质只决定两件事：容得下几条习性（词条）、保底从哪一档起。",
+             ["品质", "保底"], meta="§三·A·2–3")]
+gear += [card(nm, d, ["匠心之作", mat], kind="item", ident=i) for i, nm, mat, d in MASTERWORK]
+gear += [card(nm, d, ["书灵", w], kind="item", ident=i) for i, nm, w, d in CODEX]
+gear += [card(nm, d, tags, kind="block", ident=i) for i, nm, d, tags in MACHINE]
+add("gear", "装备与器物", "工具、品质、匠心之作、书灵、机器。", gear)
+
+mats = [mat_card(i, ["金属·主轴"]) for i in MAIN_METALS]
+mats += [mat_card(i, ["金属·传说", "山铜 + " + c]) for i, c in LEGENDARY]
+mats += [mat_card(i, ["金属·扩展"]) for i in EXT_METALS]
+mats += [mat_card(i, ["原始矿"]) for i in RAW]
+mats += [mat_card(i, ["天地造物", "初忆"], desc=d) for i, d in WORLD]
+mats += [card(nm, d, ["辅料"], kind="item", ident=i) for i, nm, d in EXTRA]
+add("material", "材料", "品级与特性直接取自游戏数据（material 注册表），描述与 tooltip 同源。", mats)
+
+blocks = [card("材料熔炉（核心）", "四级奇观：一级 3×3×3、二级 5×4×5、三级 7×5×7、四级 9×6×9。每级重新建造——问法换了就得重砌一座。",
+               ["核心机器", "四级", "岩浆池"], kind="block", ident="material_furnace_core"),
+          card("真火熔岩", "四级炉的燃料：真火碎片 + 八桶岩浆。一池能炼一万件。", ["燃料"], kind="block", ident="true_fire_lava_still"),
+          card("真火岩浆块", "三级炉炼制。走上去 10 点伤害并点燃——比原版岩浆块更不讲道理。", ["危险"], kind="block", ident="truefire_magma_block")]
+blocks += [card(nm + "家族", d, ["家族", "工地"], kind="block", ident=f + "_bricks", note=site) for f, nm, site, d in FAMILIES]
+blocks += [card(nm, "光照 " + lv + "。灯面有动效：一圈光从中心往外走。", ["灯", "光 " + lv], kind="block", ident=i) for i, nm, lv in LAMPS]
+blocks += [card(nm, d, ["装饰"], kind="block", ident=i) for i, nm, d in DECOR]
+blocks += [card(nm, where, ["自然", "世界生成"], kind="block", ident=i) for i, nm, where, kind in NATURE]
+add("block", "方块", "自然生成、九家族建材、灯与装饰、机器。", blocks)
+
+bosses = [card(nm, d, [fan, "血量 " + hp, site], kind="block", ident=fam + "_bricks", note=drop) for _, nm, fan, hp, site, fam, d, drop in BOSSES]
+add("boss", "七位半成品", "同一件作品的七份草稿：越晚越强，新稿只会更晚更强。每处工地世界里只生成一座，全部在出生点外一万格之内。图标暂用各处的工地建材。", bosses)
+
+# ---------- 渲染 ----------
+def esc(s):
+    return (s or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+def chip(text, cls=""):
+    return '<span class="chip %s">%s</span>' % (cls, esc(text))
+
+def render_card(c):
+    uri = icon_uri(c["kind"], c["ident"]) or PLACEHOLDER
+    tier_cls = " tier-" + c["tier"] if c["tier"] else ""
+    tcol = (' style="--tc:%s"' % TIERS[c["tier"]][1]) if c["tier"] in TIERS else ""
+    chips = "".join(chip(x, "tier" if x in [v[0] for v in TIERS.values()] else "") for x in c["tags"])
+    if uri == PLACEHOLDER:
+        chips = '<span class="chip ph">占位图</span>' + chips
+    meta = ('<div class="meta">%s</div>' % esc(c["meta"])) if c["meta"] else ""
+    note = ('<div class="note">%s</div>' % esc(c["note"])) if c["note"] else ""
+    desc = ('<p class="desc">%s</p>' % esc(c["desc"])) if c["desc"] else ""
+    data = esc(c["name"] + " " + " ".join(c["tags"]) + " " + c["desc"])
+    return ('<article class="card%s" data-s="%s"%s>'
+            '<div class="ico"><img src="%s" alt="" loading="lazy"></div>'
+            '<div class="body"><h3>%s</h3>%s%s%s%s</div></article>'
+            % (tier_cls, data, tcol, uri, esc(c["name"]), chips and '<div class="chips">%s</div>' % chips, desc, meta, note))
+
+nav = "".join('<a href="#%s">%s<i>%d</i></a>' % (s["id"], esc(s["title"]), len(s["cards"])) for s in SECTIONS)
+body = []
+for s in SECTIONS:
+    body.append('<section id="%s"><header class="sec"><h2>%s</h2><p>%s</p></header><div class="grid">%s</div></section>'
+                % (s["id"], esc(s["title"]), esc(s["sub"]), "".join(render_card(c) for c in s["cards"])))
+
+HTML = """<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>神匠 · 设定 wiki</title>
+<style>
+:root{
+  --bg:#14100e; --bg2:#1b1512; --panel:#221a15; --panel2:#2a201a;
+  --line:#4a3527; --line2:#6b4a33; --ink:#f0dcc2; --dim:#bda78f; --dim2:#8d7a66;
+  --ember:#ff8c1a; --lava:#ffb347; --ash:#8a7a6c;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; color:var(--ink); background:var(--bg);
+  font:15px/1.75 "PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;
+  background-image:
+    radial-gradient(1200px 600px at 20% -10%, #3a1d0d55, transparent 70%),
+    radial-gradient(900px 500px at 90% 10%, #2a120844, transparent 70%),
+    repeating-linear-gradient(0deg,#00000018 0 2px,transparent 2px 4px),
+    repeating-linear-gradient(90deg,#00000010 0 3px,transparent 3px 7px);
+}
+a{color:var(--lava);text-decoration:none}
+.wrap{max-width:1360px;margin:0 auto;padding:0 20px 80px}
+
+/* ===== 头部：熔炉口 ===== */
+header.top{position:relative;padding:54px 0 34px;text-align:center;overflow:hidden;border-bottom:1px solid var(--line)}
+header.top:before{
+  content:"";position:absolute;inset:auto 0 0 0;height:3px;
+  background:linear-gradient(90deg,transparent,#8a2d0a,var(--ember),#8a2d0a,transparent);
+  box-shadow:0 0 22px #ff6a0088;animation:breathe 5s ease-in-out infinite;
+}
+@keyframes breathe{0%,100%{opacity:.55}50%{opacity:1}}
+h1{margin:0;font-size:40px;letter-spacing:.14em;font-weight:700;
+   background:linear-gradient(180deg,#ffe3b8,#ffb347 45%,#c2571a);
+   -webkit-background-clip:text;background-clip:text;color:transparent;
+   text-shadow:0 0 28px #ff7a1a33}
+.sub{margin:10px 0 0;color:var(--dim);letter-spacing:.25em;font-size:12px;text-transform:uppercase}
+.oath{max-width:760px;margin:22px auto 0;padding:14px 20px;border-left:3px solid var(--ember);
+  background:linear-gradient(90deg,#2a1a1055,transparent);color:#e9d3b6;font-size:15px;text-align:left}
+.oath b{color:var(--lava)}
+
+/* ===== 工具条 ===== */
+.toolbar{position:sticky;top:0;z-index:20;display:flex;gap:12px;align-items:center;flex-wrap:wrap;
+  padding:12px 0;background:linear-gradient(180deg,#15100dee,#15100dcc);backdrop-filter:blur(6px);
+  border-bottom:1px solid #2a1f19}
+.search{flex:1;min-width:220px;position:relative}
+.search input{width:100%;padding:10px 14px 10px 36px;color:var(--ink);background:#1d1613;
+  border:1px solid var(--line);border-radius:2px;outline:none;font-size:14px}
+.search input:focus{border-color:var(--ember);box-shadow:0 0 0 2px #ff8c1a22 inset,0 0 14px #ff8c1a22}
+.search:before{content:"";position:absolute;left:12px;top:11px;width:12px;height:12px;
+  border:2px solid var(--line2);border-radius:50%;box-sizing:border-box}
+.search:after{content:"";position:absolute;left:22px;top:21px;width:6px;height:2px;
+  background:var(--line2);transform:rotate(45deg)}
+.count{color:var(--dim2);font-size:12px;white-space:nowrap}
+
+/* ===== 侧边导航 ===== */
+.layout{display:grid;grid-template-columns:210px 1fr;gap:28px;margin-top:26px;align-items:start}
+nav.side{position:sticky;top:64px;padding:14px;border:1px solid var(--line);
+  background:linear-gradient(180deg,var(--panel),#1b1410);border-radius:3px;
+  background-image:radial-gradient(circle at 6px 6px,#6b4a33 1.4px,transparent 1.6px),
+                   radial-gradient(circle at calc(100% - 6px) 6px,#6b4a33 1.4px,transparent 1.6px),
+                   radial-gradient(circle at 6px calc(100% - 6px),#6b4a33 1.4px,transparent 1.6px),
+                   radial-gradient(circle at calc(100% - 6px) calc(100% - 6px),#6b4a33 1.4px,transparent 1.6px);
+}
+nav.side .ttl{font-size:11px;letter-spacing:.3em;color:var(--dim2);margin:2px 0 12px;text-transform:uppercase}
+nav.side a{display:flex;justify-content:space-between;padding:8px 10px;margin-bottom:4px;color:var(--dim);
+  border-left:2px solid transparent;border-radius:2px;font-size:14px}
+nav.side a:hover{background:#2e211a;color:var(--ink);border-left-color:var(--ember)}
+nav.side a i{font-style:normal;color:var(--dim2);font-size:12px}
+
+/* ===== 分区 ===== */
+section{margin:42px 0 0;scroll-margin-top:70px}
+header.sec h2{margin:0;font-size:24px;letter-spacing:.1em;color:#ffd9a8;display:inline-block}
+header.sec h2:after{content:"";display:block;height:2px;margin-top:8px;
+  background:linear-gradient(90deg,var(--ember),#ff6a0022);box-shadow:0 0 10px #ff6a0055}
+header.sec p{margin:10px 0 20px;color:var(--dim2);font-size:13px}
+
+/* ===== 卡片 ===== */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.card{display:flex;gap:14px;padding:14px;border:1px solid var(--line);border-radius:3px;
+  background:linear-gradient(160deg,var(--panel2),#1c1510 65%);
+  box-shadow:inset 0 1px 0 #ffffff0d, 0 2px 0 #00000055;
+  background-image:radial-gradient(circle at 7px 7px,#5a4030 1.3px,transparent 1.5px),
+                   radial-gradient(circle at calc(100% - 7px) calc(100% - 7px),#5a4030 1.3px,transparent 1.5px);
+  transition:border-color .15s,transform .15s,box-shadow .15s}
+.card:hover{border-color:var(--line2);transform:translateY(-2px);
+  box-shadow:inset 0 1px 0 #ffffff12,0 6px 18px #00000066,0 0 0 1px #ff8c1a22}
+.card .ico{flex:0 0 56px;height:56px;display:grid;place-items:center;border:1px solid #3a2a20;
+  background:radial-gradient(circle at 50% 40%,#3a2a20,#20181450);border-radius:2px;position:relative}
+.card .ico:after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 18px #ff7a1a18;pointer-events:none}
+.card .ico img{width:48px;height:48px;image-rendering:pixelated}
+.card .body{min-width:0;flex:1}
+.card h3{margin:0 0 6px;font-size:16px;color:#ffe0b8;letter-spacing:.03em}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 8px}
+.chip{font-size:11px;line-height:1.6;padding:1px 7px;border:1px solid #4a3527;border-radius:10px;
+  color:#d8b186;background:#2e2118}
+.chip.tier{color:var(--tc,#d8b186);border-color:currentColor;background:#00000022}
+.chip.ph{color:#8d7a66;border-style:dashed;background:#00000033}
+.card .desc{margin:0;color:var(--dim);font-size:13px;line-height:1.72}
+.card .meta{margin-top:7px;font-size:11px;color:#7d6a58;letter-spacing:.04em}
+.card .note{margin-top:6px;font-size:11px;color:#a9855c;font-style:italic}
+.card[data-s*=""]{}
+
+/* ===== 尾 ===== */
+footer{margin-top:70px;padding-top:22px;border-top:1px solid var(--line);color:var(--dim2);font-size:12px;
+  display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap}
+footer .sig{color:#7d6a58}
+@media (max-width:860px){.layout{grid-template-columns:1fr}nav.side{display:none}h1{font-size:28px}}
+</style></head><body>
+<div class="wrap">
+<header class="top">
+  <h1>神匠 · 设定 wiki</h1>
+  <div class="sub">Godsmith · World Compendium</div>
+  <div class="oath"><b>世界是一条律：金属有记性。</b>火是问，锤是句读。它试过把自己锻成一件器物，七次都停在半成品上——你就是那个接着问下去的人。</div>
+</header>
+
+<div class="toolbar">
+  <div class="search"><input id="q" type="search" placeholder="搜条目 / 材料 / 特性 / 场地…（按 / 聚焦）" autocomplete="off"></div>
+  <div class="count" id="count"></div>
+</div>
+
+<div class="layout">
+  <nav class="side"><div class="ttl">目录</div>__NAV__</nav>
+  <main>__BODY__</main>
+</div>
+
+<footer>
+  <div>图标为占位符的条目表示游戏内还没有对应贴图；材料品级 / 特性 / 描述直接取自 <code>material</code> 注册表与 lang，与游戏内 tooltip 同源。</div>
+  <div class="sig">《天工录》抄本 · 宋应星 笔 / 祝融 火 / 欧冶子 锤</div>
+</footer>
+</div>
+<script>
+const q=document.getElementById('q'),cards=[...document.querySelectorAll('.card')],
+      secs=[...document.querySelectorAll('section')],cnt=document.getElementById('count');
+function apply(){
+  const k=q.value.trim().toLowerCase();let n=0;
+  cards.forEach(c=>{
+    const hit=!k||(c.dataset.s||'').toLowerCase().includes(k);
+    c.style.display=hit?'':'none';if(hit)n++;
+  });
+  secs.forEach(s=>{const vis=[...s.querySelectorAll('.card')].some(c=>c.style.display!=='none');
+    s.style.display=vis?'':'none';});
+  cnt.textContent=k?(n+' / '+cards.length+' 条'):(cards.length+' 条');
+}
+q.addEventListener('input',apply);
+document.addEventListener('keydown',e=>{
+  if(e.key==='/'&&document.activeElement!==q){e.preventDefault();q.focus();}
+  if(e.key==='Escape'){q.value='';apply();q.blur();}
+});
+apply();
+</script>
+</body></html>"""
+
+html = HTML.replace("__NAV__", nav).replace("__BODY__", "\n".join(body))
+OUT.parent.mkdir(parents=True, exist_ok=True)
+io.open(OUT, "w", encoding="utf-8", newline="\n").write(html)
+
+icons = sum(1 for s in SECTIONS for c in s["cards"] if icon_uri(c["kind"], c["ident"]))
+total = sum(len(s["cards"]) for s in SECTIONS)
+print("SECTIONS=%d CARDS=%d ICONS=%d PLACEHOLDER=%d BYTES=%d" %
+      (len(SECTIONS), total, icons, total - icons, len(html.encode("utf-8"))))
+print("OUT=" + str(OUT.relative_to(ROOT)).replace("\\", "/"))
