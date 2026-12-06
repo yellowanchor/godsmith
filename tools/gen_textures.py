@@ -1161,73 +1161,234 @@ def raw_ore_items():
         save(img, f"item/raw_{metal}.png")
 
 
+STAR_FRAMES = 12
+
+
+def _star_stencil():
+    """
+    四角星掩码：上下左右四根长尖 + 四根斜向短尖 + 中心十字核。
+
+    轮廓参考原版下界之星，但**不复制它的像素**：每根尖的宽度用
+    `1.75 - 距离*0.17` 算出来，越往外越窄，最尖处收成 1px，
+    改一个系数就能整体变胖/变瘦，也不会跟着原版贴图改动而失配。
+    """
+    mask = []
+    for y in range(16):
+        row = []
+        for x in range(16):
+            dx, dy = abs(x - 7.5), abs(y - 7.5)
+            body = False
+            for along, across in ((dy, dx), (dx, dy)):     # 竖尖 / 横尖
+                if along <= 6.6:
+                    half = max(0.55, 1.75 - along * 0.17)
+                    if across <= half:
+                        body = True
+            if abs(dx - dy) <= 0.9 and dx <= 3.4:          # 四个斜向短尖
+                body = True
+            if dx <= 1.6 and dy <= 1.6:                    # 中心十字核
+                body = True
+            row.append(body)
+        mask.append(row)
+    return mask
+
+
 def palm_star():
     """
-    掌中星辰：四向长尖 + 四向短尖 + 中心亮核的四角星。
+    掌中星辰（物品，12 帧动画）：参考下界之星的「四尖 + 十字核」造型，
+    配色换成暖金，让它和冷色的下界之星区分开。
 
-    全部用像素坐标算出来，不用手画网格 —— 16x16 上画星形，手写 16 行
-    很难保证左右对称，公式化画法改一次参数就能重来。
+    动效三件，叠在一起才有「星星在闪」的感觉：
+      1) 主体亮度呼吸（0.88~1.08）；
+      2) 四根尖头按相位错开闪（每根尖每 12 帧亮 3 帧，相邻尖错 3 帧）；
+      3) 两粒小星光绕核心慢速公转（一圈 = 12 帧），转出「活物」的感觉。
     """
-    img = new_image()
-    px = img.load()
-    cx = cy = 7.5                      # 图心（16x16 的像素中心在 7.5）
-    core = (255, 252, 236, 255)        # 星核：近白暖光
-    mid = (255, 212, 122, 255)         # 中层：暖金
-    edge = (214, 148, 44, 255)         # 外缘：暗金，负责描边感
+    mask = _star_stencil()
+    core = (255, 253, 226)
+    mid = (255, 214, 122)
+    edge = (198, 140, 40)
+    rim = (122, 78, 26)
+    tips = [(7, 1), (8, 1), (7, 14), (8, 14), (1, 7), (1, 8), (14, 7), (14, 8)]
+    frames = []
+    for frame in range(STAR_FRAMES):
+        img = new_image()
+        px = img.load()
+        phase = frame / STAR_FRAMES * math.tau
+        breathe = 0.88 + 0.20 * (0.5 + 0.5 * math.cos(phase))
+        for y in range(16):
+            for x in range(16):
+                if not mask[y][x]:
+                    continue
+                dx, dy = abs(x - 7.5), abs(y - 7.5)
+                # 四邻全满 = 内部；只要有一侧空，就是外轮廓，压暗一档做描边
+                inner = all(
+                    0 <= x + ox < 16 and 0 <= y + oy < 16 and mask[y + oy][x + ox]
+                    for ox, oy in ((-1, 0), (1, 0), (0, -1), (0, 1))
+                )
+                if dx <= 1.6 and dy <= 1.6:
+                    px[x, y] = core + (255,)
+                elif abs(dx - dy) <= 0.9 and dx <= 2.2:
+                    px[x, y] = _scaled(mid, breathe * 1.05) + (255,)   # 斜尖根部给亮
+                elif inner:
+                    px[x, y] = _scaled(mid, breathe) + (255,)
+                elif dx + dy <= 3.2:
+                    px[x, y] = _scaled(mid, 0.92) + (255,)
+                else:
+                    px[x, y] = edge + (255,)
+                if dx + dy >= 5.4 and not inner:
+                    px[x, y] = rim + (255,)                            # 长尖末端的轮廓
+        # 尖头错相闪烁：每根尖亮 3 帧、暗 9 帧，四组 90° 错开
+        for index, (tx, ty) in enumerate(tips):
+            lit = (frame - (index // 2) * 3) % STAR_FRAMES < 3
+            if lit:
+                px[tx, ty] = core + (255,)
+                for ox, oy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    nx, ny = tx + ox, ty + oy
+                    if 0 <= nx < 16 and 0 <= ny < 16:
+                        px[nx, ny] = _mix_rgb(mid, core, 0.55) + (255,)
+        # 两粒绕核公转的小星光（对角位置，避免和呼吸节奏重合）
+        for k in (0, 1):
+            angle = phase + k * math.pi
+            gx = int(round(7.5 + math.cos(angle) * 6.2))
+            gy = int(round(7.5 + math.sin(angle) * 6.2))
+            if 0 <= gx < 16 and 0 <= gy < 16:
+                px[gx, gy] = core + (255,)
+        frames.append(img)
+    save_animated(frames, "item/palm_star.png", frametime=3)
+
+
+VEIN_FRAMES = 12
+
+
+def _vein_mask():
+    """
+    地脉之核的晶核轮廓：极坐标下的「歪菱形」（|nx|+|ny| + 小扰动）。
+    外圈 r∈(1.0, 1.3] 是深棕描边，再外面完全透明。
+    """
+    mask = []
     for y in range(16):
+        row = []
         for x in range(16):
-            dx, dy = abs(x - cx), abs(y - cy)
-            long_spike = (dx < 1.1 and dy < 6.6) or (dy < 1.1 and dx < 6.6)   # 上下左右长尖
-            short_spike = abs(dx - dy) < 0.9 and dx <= 3.4                     # 四个斜向短尖
-            if not (long_spike or short_spike):
-                continue
-            d = dx + dy
-            if d <= 2.0:
-                px[x, y] = core
-            elif d <= 3.8:
-                px[x, y] = mid
+            nx, ny = (x - 7.5) / 5.4, (y - 7.5) / 6.2
+            r = abs(nx) + abs(ny) + 0.06 * math.sin(x * 1.9 + y * 1.3)
+            if r > 1.30:
+                row.append("out")
+            elif r > 1.0:
+                row.append("rim")
             else:
-                px[x, y] = edge
-    # 两粒固定位置的碎星，让图标不显得死板（坐标写死 = 每次生成结果一致）
-    for x, y in ((2, 12), (13, 3), (12, 13)):
-        px[x, y] = mid
-    save(img, "item/palm_star.png")
+                row.append("gem")
+        mask.append(row)
+    return mask
 
 
 def earth_vein():
     """
-    地脉之核：一块带裂纹的琥珀色晶核，外面压一圈暗棕描边。
+    地脉之核（物品，12 帧动画）：琥珀色晶核 + 从核心向外裂开的地裂。
 
-    形状 = 极坐标下的「歪菱形」：r = |nx| + |ny| + 少量正弦扰动，
-    扰动让边缘不那么像几何图形（纯菱形看起来像占位贴图）。
+    动效是「地裂随呼吸开合」：
+      1) 三条裂缝从中心向外生长/回缩（长度 2~4 格），缝里渗出地脉绿光；
+      2) 晶核整体亮度轻微呼吸；
+      3) 两条裂缝的尽头各有一颗绿色脉光，按相反相位明灭。
     """
-    img = new_image()
-    px = img.load()
-    cx = cy = 7.5
-    core = (255, 236, 170, 255)
-    mid = (226, 172, 66, 255)
-    edge = (140, 92, 40, 255)
-    outline = (58, 40, 24, 255)
-    vein = (126, 226, 130, 255)        # 地脉绿：只点在裂纹上
-    for y in range(16):
-        for x in range(16):
-            nx, ny = (x - cx) / 5.4, (y - cy) / 6.2
-            r = abs(nx) + abs(ny)
-            if r > 1.30:
-                continue
-            # 用斜纹做「裂纹」：沿 x+y 的周期取若干条亮绿线
-            if r < 1.0:
-                if (x + 2 * y) % 7 == 0 and r < 0.78:
-                    px[x, y] = vein
-                elif r < 0.42:
-                    px[x, y] = core
+    mask = _vein_mask()
+    core = (255, 236, 170)
+    mid = (226, 172, 66)
+    edge = (150, 98, 42)
+    rim = (58, 40, 24)
+    crack = (44, 28, 14)
+    vein_green = (128, 232, 128)
+    # 四条裂缝的走向写死成「单位步序列」：从核心往四个斜方向各开一条，
+    # 每步只走一格、偶尔拐弯，看起来才是石头裂开的缝，而不是一条几何直线。
+    # 每帧只改「长到第几格」，走向始终一致（不然会像虫子爬）。
+    rays = [
+        [(-1, 0), (-1, 0), (-1, -1), (0, -1), (0, -1), (-1, -1)],   # 左偏上
+        [(1, 0), (1, 0), (1, 1), (0, 1), (0, 1), (1, 1)],           # 右偏下
+        [(0, -1), (0, -1), (-1, -1), (-1, 0), (-1, 0), (-1, -1)],   # 上偏左
+        [(0, 1), (0, 1), (1, 1), (1, 0), (1, 0), (1, 1)],           # 下偏右
+    ]
+
+    frames = []
+    for frame in range(VEIN_FRAMES):
+        img = new_image()
+        px = img.load()
+        phase = frame / VEIN_FRAMES * math.tau
+        breathe = 0.94 + 0.12 * (0.5 + 0.5 * math.cos(phase))
+        for y in range(16):
+            for x in range(16):
+                kind = mask[y][x]
+                if kind == "out":
+                    continue
+                if kind == "rim":
+                    px[x, y] = rim + (255,)
+                    continue
+                nx, ny = abs((x - 7.5) / 5.4), abs((y - 7.5) / 6.2)
+                r = nx + ny
+                if r < 0.42:
+                    px[x, y] = _scaled(core, breathe) + (255,)
                 elif r < 0.78:
-                    px[x, y] = mid
+                    px[x, y] = _scaled(mid, breathe) + (255,)
                 else:
-                    px[x, y] = edge
-            else:
-                px[x, y] = outline
-    save(img, "item/earth_vein.png")
+                    px[x, y] = _scaled(edge, breathe) + (255,)
+        # 裂缝分两遍画：
+        #   第一遍只算「哪些格子是裂缝」，把它们画成深色实缝（先画完，避免被邻居的光盖掉）；
+        #   第二遍给裂缝四邻的晶核混一点点地脉绿，做出「缝壁渗出光」的效果。
+        # 这样缝本身始终是暗线，看起来才是石头裂开，而不是一片绿斑。
+        crack_cells = set()
+        tips = []
+        for index, steps in enumerate(rays):
+            grow = 0.5 - 0.5 * math.cos(phase + index * 1.6)      # 0~1 呼吸
+            length = 2 + int(round(grow * (len(steps) - 2)))
+            x, y = 7, 7
+            for step in range(length):
+                dx, dy = steps[step]
+                x += dx
+                y += dy
+                if not (0 <= x < 16 and 0 <= y < 16) or mask[y][x] == "out":
+                    break
+                crack_cells.add((x, y))
+                if step < 2 and 0 <= x + 1 < 16 and mask[y][x + 1] != "out":
+                    crack_cells.add((x + 1, y))   # 靠近核心的两格加粗成 2px，缝根才像被撑开的裂口
+            tips.append((x, y, index, grow))
+        for (x, y) in crack_cells:
+            px[x, y] = crack + (255,)
+        for (x, y) in crack_cells:
+            for gx, gy in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1)):
+                nx_, ny_ = x + gx, y + gy
+                if (nx_, ny_) in crack_cells:
+                    continue
+                if 0 <= nx_ < 16 and 0 <= ny_ < 16 and mask[ny_][nx_] != "out":
+                    px[nx_, ny_] = _mix_rgb(px[nx_, ny_][:3], vein_green, 0.06) + (255,)
+        # 缝尖的脉光：能量沿裂缝流到尽头时最亮
+        for (x, y, index, grow) in tips:
+            if not (0 <= x < 16 and 0 <= y < 16) or mask[y][x] == "out":
+                continue
+            lit = math.sin(phase * 2 + index * 1.7) > -0.1
+            if lit and (x, y) not in crack_cells:
+                px[x, y] = vein_green + (255,)
+            elif lit:
+                px[x, y] = _mix_rgb(_mix_rgb(vein_green, mid, 0.35), crack, 0.30 + 0.30 * (1 - grow)) + (255,)
+
+        frames.append(img)
+    save_animated(frames, "item/earth_vein.png", frametime=3)
+
+
+def divine_item_preview():
+    """把掌中星辰 / 地脉之核的 12 帧横向铺开，方便一眼看出「动不动、闪得自不自然」。"""
+    scale = 6
+    cell = 16 * scale + 6
+    items = [("palm_star", "掌中星辰"), ("earth_vein", "地脉之核")]
+    sheet = Image.new("RGBA", (STAR_FRAMES * cell + 6, len(items) * cell + 6), (26, 28, 32, 255))
+    for row, (item_id, _label) in enumerate(items):
+        animated = Image.open(ASSETS / f"item/{item_id}.png").convert("RGBA")
+        count = animated.height // 16
+        for col in range(min(count, STAR_FRAMES)):
+            frame = animated.crop((0, col * 16, 16, col * 16 + 16)).resize(
+                (16 * scale, 16 * scale), Image.NEAREST
+            )
+            sheet.paste(frame, (6 + col * cell, 6 + row * cell), frame)
+    path = BUILD / "preview" / "divine_items.png"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    sheet.save(path)
+    print(f"  + {path.relative_to(ROOT)}")
 
 
 # ---------------------------------------------------------- 矿石方块（M2-A，24 个）
@@ -1810,6 +1971,7 @@ def main():
     ore_blocks()
     divine_ores()
     divine_ore_preview()
+    divine_item_preview()
     starmetal_ingot()
     orichalcum_ingot()
     primordial_metal()
