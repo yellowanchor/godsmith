@@ -44,9 +44,12 @@ import net.minecraft.world.level.Level;
  * @param tier   需要的最低炉级（1~4）
  * @param experience 每熔炼 1 个原料给的经验；像原版熔炉一样先存在炉里，取产物时才发给玩家。
  *                   （原版铁矿 = 0.7，这里默认 0.1，可以通过配方 JSON 单独调，属于数值改动不进 Java）
+ * @param inputCount 每产出 1 个成品要消耗几个原料（默认 1）。铅/钛/钨/铂是 2、铱是 3，
+ *                   数值来自 docs/内容清单.md §二·J 的「2 矿 → 1 锭」。
+ * @param mode   熔炼 melt / 回炉 refine
  */
 public record MaterialFurnaceRecipe(Ingredient input, Ingredient catalyst, ItemStack result, int ticks, int tier,
-                                    double experience, String mode)
+                                    double experience, int inputCount, String mode)
         implements Recipe<SingleRecipeInput> {
 
     /** 默认耗时：文档里定的是 200 刻（10 秒）。 */
@@ -74,6 +77,9 @@ public record MaterialFurnaceRecipe(Ingredient input, Ingredient catalyst, ItemS
             com.mojang.serialization.Codec.INT.optionalFieldOf("tier", 1).forGetter(MaterialFurnaceRecipe::tier),
             com.mojang.serialization.Codec.DOUBLE.optionalFieldOf("experience", DEFAULT_EXPERIENCE)
                     .forGetter(MaterialFurnaceRecipe::experience),
+            // 每产出 1 个要消耗几个原料（默认 1）；铅/钛/钨/铂写 2、铱写 3
+            com.mojang.serialization.Codec.INT.optionalFieldOf("input_count", 1)
+                    .forGetter(MaterialFurnaceRecipe::inputCount),
             // 模式：不写就是 melt（熔炼）。refine = 回炉（坯/锭 + 添加剂 → 精料，可能出炉渣）
             com.mojang.serialization.Codec.STRING.optionalFieldOf("mode", MODE_MELT)
                     .forGetter(MaterialFurnaceRecipe::mode)
@@ -82,8 +88,8 @@ public record MaterialFurnaceRecipe(Ingredient input, Ingredient catalyst, ItemS
     /**
      * 网络同步用的流编码器。
      * <p>
-     * 不用 {@code StreamCodec.composite}：它最多只提供到 6 组参数的重载，而这条记录有 7 个字段
-     * （input / catalyst / result / ticks / tier / experience / mode）。手写一遍更直观，
+     * 不用 {@code StreamCodec.composite}：它最多只提供到 6 组参数的重载，而这条记录有 8 个字段
+     * （input / catalyst / result / ticks / tier / experience / inputCount / mode）。手写一遍更直观，
      * 顺序必须与 CODEC 一致，改字段时两处一起改。
      */
     public static final StreamCodec<RegistryFriendlyByteBuf, MaterialFurnaceRecipe> STREAM_CODEC =
@@ -95,6 +101,7 @@ public record MaterialFurnaceRecipe(Ingredient input, Ingredient catalyst, ItemS
                         buf.writeVarInt(recipe.ticks());
                         buf.writeVarInt(recipe.tier());
                         buf.writeDouble(recipe.experience());
+                        buf.writeVarInt(recipe.inputCount());
                         buf.writeUtf(recipe.mode());
                     },
                     buf -> new MaterialFurnaceRecipe(
@@ -104,6 +111,7 @@ public record MaterialFurnaceRecipe(Ingredient input, Ingredient catalyst, ItemS
                             buf.readVarInt(),
                             buf.readVarInt(),
                             buf.readDouble(),
+                            buf.readVarInt(),
                             buf.readUtf()));
 
     /** 是不是回炉配方。 */

@@ -84,6 +84,88 @@ public final class ModBlocks {
             ModItems.ITEMS.registerSimpleBlockItem("material_furnace_core", MATERIAL_FURNACE_CORE);
 
     /**
+     * 矿石方块（M2-A 矿石与世界生成）。
+     * <p>
+     * 【为什么用 Map + 循环】
+     * 24 个矿只有「底图 / 亮度」不同，属性必须按底图成组给（石头矿 3.0 硬度、
+     * 深板岩矿 4.5 硬度、下界岩/末地石矿各自的声音），写 24 份 Properties 只会让
+     * 「某个矿忘了 requiresCorrectToolForDrops」这种错误藏起来。
+     * <p>
+     * 【挖掘等级不写在 Properties 里】
+     * 「石镐能挖 / 要铁镐 / 要钻石镐」由数据包方块标签
+     * {@code minecraft:needs_stone_tool / needs_iron_tool / needs_diamond_tool} 决定，
+     * 见 tools/gen_data.py 的 ORE_SPECS；代码这边只声明「必须正确工具才掉东西」。
+     */
+    public static final java.util.Map<String, DeferredBlock<net.minecraft.world.level.block.Block>> ORES =
+            new java.util.LinkedHashMap<>();
+    public static final java.util.Map<String, DeferredItem<BlockItem>> ORE_ITEMS =
+            new java.util.LinkedHashMap<>();
+
+    /** 矿石的「底图族」：决定地图色、硬度、脚步声。 */
+    private enum OreBase {
+        STONE(MapColor.STONE, 3.0F, SoundType.STONE),
+        DEEPSLATE(MapColor.DEEPSLATE, 4.5F, SoundType.STONE),
+        NETHER(MapColor.NETHER, 3.0F, SoundType.NETHERRACK),
+        END(MapColor.SAND, 3.0F, SoundType.STONE);
+
+        private final MapColor mapColor;
+        private final float hardness;
+        private final SoundType sound;
+
+        OreBase(MapColor mapColor, float hardness, SoundType sound) {
+            this.mapColor = mapColor;
+            this.hardness = hardness;
+            this.sound = sound;
+        }
+    }
+
+    private static void registerOre(String id, OreBase base, int light) {
+        BlockBehaviour.Properties properties = BlockBehaviour.Properties.of()
+                .mapColor(base.mapColor)
+                .strength(base.hardness, 3.0F)
+                .requiresCorrectToolForDrops()
+                .sound(base.sound);
+        if (light > 0) {
+            properties = properties.lightLevel(state -> light);
+        }
+        DeferredBlock<net.minecraft.world.level.block.Block> block =
+                BLOCKS.registerBlock(id, net.minecraft.world.level.block.Block::new, properties);
+        ORES.put(id, block);
+        ORE_ITEMS.put(id, ModItems.ITEMS.registerSimpleBlockItem(id, block));
+    }
+
+    static {
+        // 普通金属矿：主世界石头层（有深板岩变体的成对出现）
+        registerOre("bauxite_ore", OreBase.STONE, 0);
+        registerOre("deepslate_bauxite_ore", OreBase.DEEPSLATE, 0);
+        registerOre("magnesite_ore", OreBase.STONE, 0);
+        registerOre("zinc_ore", OreBase.STONE, 0);
+        registerOre("deepslate_zinc_ore", OreBase.DEEPSLATE, 0);
+        registerOre("galena_ore", OreBase.STONE, 0);
+        registerOre("deepslate_galena_ore", OreBase.DEEPSLATE, 0);
+        registerOre("silver_ore", OreBase.STONE, 0);
+        registerOre("deepslate_silver_ore", OreBase.DEEPSLATE, 0);
+        registerOre("nickel_ore", OreBase.STONE, 0);
+        registerOre("deepslate_nickel_ore", OreBase.DEEPSLATE, 0);
+        // 下界 / 只出深板岩层 / 末地外岛
+        registerOre("cobalt_ore", OreBase.NETHER, 0);
+        registerOre("chromite_ore", OreBase.DEEPSLATE, 0);
+        registerOre("ilmenite_ore", OreBase.DEEPSLATE, 0);
+        registerOre("osmium_ore", OreBase.DEEPSLATE, 0);
+        registerOre("wolframite_ore", OreBase.DEEPSLATE, 0);
+        registerOre("platinum_ore", OreBase.DEEPSLATE, 0);
+        registerOre("iridium_ore", OreBase.END, 0);
+        // 锡矿（§二·E）：给「没有装别的产锡模组」的玩家补上锡
+        registerOre("tin_ore", OreBase.STONE, 0);
+        registerOre("deepslate_tin_ore", OreBase.DEEPSLATE, 0);
+        // 天地造物矿：会自己发光，黑矿洞里也能看见（亮度 7，不刺眼但足够显眼）
+        registerOre("star_ore", OreBase.END, 7);
+        registerOre("true_fire_ore", OreBase.NETHER, 7);
+        registerOre("primordial_ore", OreBase.DEEPSLATE, 7);
+        registerOre("earth_vein_ore", OreBase.DEEPSLATE, 7);
+    }
+
+    /**
      * 真火熔岩（流体方块）。
      * <p>
      * 直接用原版 {@link net.minecraft.world.level.block.LiquidBlock}，属性照抄 {@code Blocks.LAVA}：

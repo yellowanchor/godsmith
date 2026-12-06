@@ -215,6 +215,64 @@ public final class ModItems {
     }
 
     /*
+     * 13 种扩展金属（M2-A 矿石与世界生成）。
+     * 【为什么用 Map + 循环，而不是 13×2 个字段】
+     * 这 26 个物品只是「名字 + 稀有度」不同，行为全是普通 Item；字段式写法要抄 26 行，
+     * 而且外部（创造页签、配方生成、命令）都需要「按金属名取锭/粗矿」，Map 正好给出这个入口。
+     * 【稀有度映射（docs/内容清单.md §二·G 的档位）】
+     * 下品=COMMON、中品=UNCOMMON、上品=RARE、极品=RARE、史诗=EPIC —— 与 12 种主材料保持同一口径。
+     * 【为什么锭叫 <metal>_ingot、粗矿叫 raw_<metal>】
+     * 原版命名约定（raw_iron → iron_ingot）；锭的后缀已经由 docs 定稿（§二·G）。
+     */
+    public static final Map<String, DeferredItem<Item>> METAL_INGOTS = new LinkedHashMap<>();
+    public static final Map<String, DeferredItem<Item>> RAW_ORES = new LinkedHashMap<>();
+
+    static {
+        // 金属名 → 稀有度。顺序就是创造模式页签里的显示顺序（由下品到史诗）。
+        Map<String, Rarity> metals = new LinkedHashMap<>();
+        metals.put("aluminium", Rarity.COMMON);
+        metals.put("magnesium", Rarity.COMMON);
+        metals.put("zinc", Rarity.COMMON);
+        metals.put("lead", Rarity.UNCOMMON);
+        metals.put("silver", Rarity.UNCOMMON);
+        metals.put("nickel", Rarity.UNCOMMON);
+        metals.put("cobalt", Rarity.RARE);
+        metals.put("chromium", Rarity.RARE);
+        metals.put("osmium", Rarity.RARE);
+        metals.put("titanium", Rarity.RARE);
+        metals.put("tungsten", Rarity.EPIC);
+        metals.put("platinum", Rarity.EPIC);
+        metals.put("iridium", Rarity.EPIC);
+        for (Map.Entry<String, Rarity> entry : metals.entrySet()) {
+            String metal = entry.getKey();
+            Rarity rarity = entry.getValue();
+            METAL_INGOTS.put(metal, material(metal + "_ingot", rarity));
+            RAW_ORES.put(metal, material("raw_" + metal, rarity));
+        }
+    }
+
+    /** 按金属名取锭（配方/命令/自检用）；找不到返回 null。 */
+    public static DeferredItem<Item> metalIngot(String metal) {
+        return METAL_INGOTS.get(metal);
+    }
+
+    /** 按金属名取粗矿；找不到返回 null。 */
+    public static DeferredItem<Item> rawOre(String metal) {
+        return RAW_ORES.get(metal);
+    }
+
+    /**
+     * 掌中星辰：天地造物之一，只在末地外岛的「星辰矿」挖到，固定 1 个、不吃时运。
+     * 掉落物会悬浮上浮（A4 实装），所以它不是普通材料，单独一个字段。
+     */
+    public static final DeferredItem<Item> PALM_STAR = material("palm_star", Rarity.EPIC);
+
+    /**
+     * 地脉之核：天地造物之一，主世界深板岩层的「地脉矿」挖到，单块、固定 1 个、不吃时运。
+     */
+    public static final DeferredItem<Item> EARTH_VEIN = material("earth_vein", Rarity.EPIC);
+
+    /*
      * 32 个书灵（每种词条一个）。
      * 【为什么用循环而不是写 32 个字段】
      * 书灵之间只有「记载哪条词条」不同，写 32 个字段等于抄 32 遍同一行代码。

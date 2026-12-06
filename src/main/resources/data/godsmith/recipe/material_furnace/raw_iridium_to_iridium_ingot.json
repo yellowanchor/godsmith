@@ -1,0 +1,14 @@
+{
+  "type": "godsmith:material_furnace",
+  "input": {
+    "item": "godsmith:raw_iridium"
+  },
+  "result": {
+    "id": "godsmith:iridium_ingot",
+    "count": 1
+  },
+  "ticks": 200,
+  "tier": 4,
+  "input_count": 3,
+  "experience": 0.7
+}

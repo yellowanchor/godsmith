@@ -259,7 +259,14 @@ public class MaterialFurnaceCoreBlockEntity extends BlockEntity implements Conta
 
         // 一次炼一整组：投进去多少（最多 64）这一炉就处理多少，
         // 周期仍按配方 ticks 算 —— 材料熔炉的定位是「后期量产」，逐件 200 刻没人受得了
-        int batch = Math.min(input.getCount(), MAX_BATCH);
+        // input_count：有的金属「2 个粗矿才出 1 锭」（铅/钛/钨/铂 2:1、铱 3:1），
+        // 所以这里先按「原料数 / 每个成品要几个」算能出几件，不能直接用 input.getCount()
+        int perCraft = Math.max(1, recipe.inputCount());
+        int batch = Math.min(input.getCount() / perCraft, MAX_BATCH);
+        if (batch <= 0) {
+            this.progress = 0; // 原料还不够做一件：停在原地，不消耗
+            return;
+        }
         ItemStack catalyst = this.items.get(SLOT_CATALYST);
         if (recipe.needsCatalyst()) {
             if (!recipe.testCatalyst(catalyst)) {
@@ -279,15 +286,17 @@ public class MaterialFurnaceCoreBlockEntity extends BlockEntity implements Conta
             return;
         }
         this.progress = 0;
+        // 实际消耗的原料个数（2:1 的配方消耗 batch×2 个）；经验按「消耗了几个原料」算，与原版一致
+        int consumed = batch * perCraft;
         // 经验必须在 input.shrink 之前算：查原版熔炼配方要拿「原料本身」，
         // 先扣数量的话拿到的是空栈，永远查不到 → 悄悄退回配方里的 0.1，看起来就像「经验被吞了」
         double perItem = this.vanillaExperience(input, recipe);
-        // 经验 = 原版同种原料的熔炼经验 × 数量 × 炉级
+        // 经验 = 原版同种原料的熔炼经验 × 消耗数量 × 炉级
         // （一级炉和原版一致，二级 ×2、三级 ×3、四级 ×4；原版查不到才退回配方里写的 experience）
-        this.storedExperience += (float) (perItem * batch * Math.max(1, this.tier));
-        Godsmith.LOGGER.info("[熔炉经验] 原料={} 每份={} 数量={} 炉级={} → 本次+{}",
-                input.getHoverName().getString(), perItem, batch, this.tier,
-                (float) (perItem * batch * Math.max(1, this.tier)));
+        this.storedExperience += (float) (perItem * consumed * Math.max(1, this.tier));
+        Godsmith.LOGGER.info("[熔炉经验] 原料={} 每份={} 消耗数量={} 产出={} 炉级={} → 本次+{}",
+                input.getHoverName().getString(), perItem, consumed, batch, this.tier,
+                (float) (perItem * consumed * Math.max(1, this.tier)));
         // 回炉有概率出货失败 → 变成炉渣（坯与添加剂一起消失，只留炉渣；用户 2026-12-05 定的口径）
         // 匹配的添加剂能压低失败率：每点共享特性 -forge.refineAdditiveBonus%
         ItemStack made = recipe.result().copy();
@@ -306,7 +315,7 @@ public class MaterialFurnaceCoreBlockEntity extends BlockEntity implements Conta
                     catalyst.isEmpty() ? "无" : catalyst.getHoverName().getString(),
                     shared, chance, slagged ? "炉渣" : "精料");
         }
-        input.shrink(batch);
+        input.shrink(consumed);
         if (recipe.needsCatalyst()) {
             catalyst.shrink(batch);
             if (catalyst.isEmpty()) {

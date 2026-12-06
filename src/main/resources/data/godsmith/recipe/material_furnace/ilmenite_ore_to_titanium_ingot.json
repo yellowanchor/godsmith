@@ -1,0 +1,14 @@
+{
+  "type": "godsmith:material_furnace",
+  "input": {
+    "item": "godsmith:ilmenite_ore"
+  },
+  "result": {
+    "id": "godsmith:titanium_ingot",
+    "count": 1
+  },
+  "ticks": 400,
+  "tier": 3,
+  "input_count": 2,
+  "experience": 0.7
+}

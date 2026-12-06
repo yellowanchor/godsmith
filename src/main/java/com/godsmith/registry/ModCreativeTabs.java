@@ -77,6 +77,12 @@ public final class ModCreativeTabs {
             output.accept(ModItems.STARMETAL_INGOT.get());
             output.accept(ModItems.ORICHALCUM_INGOT.get());
             output.accept(ModItems.PRIMORDIAL_METAL.get());
+            // 天地造物（A1）：掌中星辰、地脉之核
+            output.accept(ModItems.PALM_STAR.get());
+            output.accept(ModItems.EARTH_VEIN.get());
+            // 13 种扩展金属：锭与粗矿成对出现（锭在前、粗矿在后），对应「挖矿 → 烧炼」的链路
+            ModItems.METAL_INGOTS.values().forEach(ingot -> output.accept(ingot.get()));
+            ModItems.RAW_ORES.values().forEach(raw -> output.accept(raw.get()));
                     })
                     .build());
 
@@ -90,6 +96,8 @@ public final class ModCreativeTabs {
                         output.accept(ModBlocks.FORGE_ANVIL_ITEM.get());
                         output.accept(ModBlocks.MATERIAL_FURNACE_CORE_ITEM.get());
             output.accept(ModBlocks.TRUEFIRE_MAGMA_BLOCK_ITEM.get());
+            // 24 个矿石方块（M2-A）：顺序与 ModBlocks 的注册顺序一致，方便对照
+            ModBlocks.ORE_ITEMS.values().forEach(ore -> output.accept(ore.get()));
                     })
                     .build());
 }

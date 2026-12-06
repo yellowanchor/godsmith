@@ -372,9 +372,6 @@ EN.update({
     "message.godsmith.furnace_lava_done": "Lava in place, furnace is running",
 })
 
-dump(ASSETS / "lang/zh_cn.json", ZH)
-dump(ASSETS / "lang/en_us.json", EN)
-
 # ---------------------------------------------------------------- 物品模型
 # 锻造锤是 3D 元素模型，由 tools/gen_hammer_model.py 生成，这里不能覆盖它
 MASTERWORK_ITEMS = ("masterwork_everfrost", "masterwork_emberheart", "masterwork_earthroot",
@@ -455,6 +452,48 @@ MATERIAL_ITEMS = [
 ]
 
 for _id, _zh, _en, _rarity in MATERIAL_ITEMS:
+    dump(ASSETS / f"models/item/{_id}.json", {
+        "parent": "minecraft:item/generated",
+        "textures": {"layer0": f"godsmith:item/{_id}"},
+    })
+    ZH[f"item.godsmith.{_id}"] = _zh
+    EN[f"item.godsmith.{_id}"] = _en
+
+# ---------------------------------------------------------------- 13 种扩展金属（M2-A）
+# 每种金属产出两件物品：粗矿（矿石掉落、吃时运）与锭（材料熔炉按熔点炼）。
+# 命名规则跟原版一致：raw_<metal> → <metal>_ingot；中文是「粗X」/「X锭」。
+# 稀有度只影响名字颜色，与 Java 的 ModItems.METAL_INGOTS 一一对应（改一处必须同步另一处）。
+EXTRA_METALS = [
+    # 金属名, 中文名, 英文名, 稀有度
+    ("aluminium", "铝", "Aluminium", "common"),
+    ("magnesium", "镁", "Magnesium", "common"),
+    ("zinc", "锌", "Zinc", "common"),
+    ("lead", "铅", "Lead", "uncommon"),
+    ("silver", "银", "Silver", "uncommon"),
+    ("nickel", "镍", "Nickel", "uncommon"),
+    ("cobalt", "钴", "Cobalt", "rare"),
+    ("chromium", "铬", "Chromium", "rare"),
+    ("osmium", "锇", "Osmium", "rare"),
+    ("titanium", "钛", "Titanium", "rare"),
+    ("tungsten", "钨", "Tungsten", "epic"),
+    ("platinum", "铂", "Platinum", "epic"),
+    ("iridium", "铱", "Iridium", "epic"),
+]
+
+for _metal, _zh_name, _en_name, _rarity in EXTRA_METALS:
+    for _id, _zh, _en in ((f"{_metal}_ingot", f"{_zh_name}锭", f"{_en_name} Ingot"),
+                          (f"raw_{_metal}", f"粗{_zh_name}", f"Raw {_en_name}")):
+        dump(ASSETS / f"models/item/{_id}.json", {
+            "parent": "minecraft:item/generated",
+            "textures": {"layer0": f"godsmith:item/{_id}"},
+        })
+        ZH[f"item.godsmith.{_id}"] = _zh
+        EN[f"item.godsmith.{_id}"] = _en
+
+# 天地造物两件新物品（掌中星辰 = 星辰矿掉落，地脉之核 = 地脉矿掉落）
+# 【为什么要单独写】它们不是「金属 + 形态」的派生 id，命名没有规律可套，只能逐条列。
+for _id, _zh, _en in (("palm_star", "掌中星辰", "Palm Star"),
+                      ("earth_vein", "地脉之核", "Earth Vein")):
     dump(ASSETS / f"models/item/{_id}.json", {
         "parent": "minecraft:item/generated",
         "textures": {"layer0": f"godsmith:item/{_id}"},
@@ -721,9 +760,6 @@ EN["message.godsmith.affix_upgrade_no_target"] = "No upgradable special affix on
 ZH["message.godsmith.codex.applied"] = "书灵化为言灵，写入了「{}」"
 EN["message.godsmith.codex.applied"] = "The codex speaks, granting {}"
 
-dump(ASSETS / "lang/zh_cn.json", ZH)
-dump(ASSETS / "lang/en_us.json", EN)
-
 # ---------------------------------------------------------------- 标签
 SWORDS = [
     "wooden_sword", "stone_sword", "iron_sword", "golden_sword",
@@ -764,7 +800,189 @@ dump(DATA / "godsmith/tags/item/affix_catalysts.json", {
 })
 
 
-# ---------------- 材料熔炉核心（多方块机器的唯一核心方块） ----------------
+# ---------------------------------------------------------------- 矿石（M2-A）
+# 一张表驱动 24 个矿的全部文件：方块状态/模型/物品模型/掉落表/语言/标签/熔炼配方。
+# 为什么用表：24 个矿只有「底图、掉落物、挖掘等级、炉级、原料比」不同，
+# 手写 24×7 个文件必然漏一处（漏了不会报错，只会「挖了没东西」或「模型变成紫黑方块」）。
+# 字段：矿 id, 中文, 英文, 挖掘等级(stone/iron/diamond), 掉落物, 是否吃时运
+ORE_SPECS = [
+    ("bauxite_ore", "铝土矿", "Bauxite Ore", "stone", "godsmith:raw_aluminium", True),
+    ("deepslate_bauxite_ore", "深层铝土矿", "Deepslate Bauxite Ore", "stone", "godsmith:raw_aluminium", True),
+    ("magnesite_ore", "菱镁矿", "Magnesite Ore", "stone", "godsmith:raw_magnesium", True),
+    ("zinc_ore", "锌矿", "Zinc Ore", "stone", "godsmith:raw_zinc", True),
+    ("deepslate_zinc_ore", "深层锌矿", "Deepslate Zinc Ore", "stone", "godsmith:raw_zinc", True),
+    ("galena_ore", "方铅矿", "Galena Ore", "iron", "godsmith:raw_lead", True),
+    ("deepslate_galena_ore", "深层方铅矿", "Deepslate Galena Ore", "iron", "godsmith:raw_lead", True),
+    ("silver_ore", "银矿", "Silver Ore", "iron", "godsmith:raw_silver", True),
+    ("deepslate_silver_ore", "深层银矿", "Deepslate Silver Ore", "iron", "godsmith:raw_silver", True),
+    ("nickel_ore", "镍矿", "Nickel Ore", "iron", "godsmith:raw_nickel", True),
+    ("deepslate_nickel_ore", "深层镍矿", "Deepslate Nickel Ore", "iron", "godsmith:raw_nickel", True),
+    ("cobalt_ore", "钴矿", "Cobalt Ore", "diamond", "godsmith:raw_cobalt", True),
+    ("chromite_ore", "铬铁矿", "Chromite Ore", "diamond", "godsmith:raw_chromium", True),
+    ("ilmenite_ore", "钛铁矿", "Ilmenite Ore", "diamond", "godsmith:raw_titanium", True),
+    ("osmium_ore", "锇矿", "Osmium Ore", "diamond", "godsmith:raw_osmium", True),
+    ("wolframite_ore", "黑钨矿", "Wolframite Ore", "diamond", "godsmith:raw_tungsten", True),
+    ("platinum_ore", "铂矿", "Platinum Ore", "diamond", "godsmith:raw_platinum", True),
+    ("iridium_ore", "铱矿", "Iridium Ore", "diamond", "godsmith:raw_iridium", True),
+    # 锡：本模组直接掉锭（没有 raw_tin），所以它走「吃时运的普通矿」但掉落物是锭
+    ("tin_ore", "锡矿", "Tin Ore", "stone", "godsmith:tin_ingot", True),
+    ("deepslate_tin_ore", "深层锡矿", "Deepslate Tin Ore", "stone", "godsmith:tin_ingot", True),
+    # 天地造物矿：固定掉 1 个、不吃时运（掉落表里不写 apply_bonus，时运自然无效）
+    ("star_ore", "星辰矿", "Star Ore", "diamond", "godsmith:palm_star", False),
+    ("true_fire_ore", "真火团", "True Fire Ore", "diamond", "godsmith:true_fire_shard", False),
+    ("primordial_ore", "原初矿", "Primordial Ore", "diamond", "godsmith:primordial_metal", False),
+    ("earth_vein_ore", "地脉矿", "Earth Vein Ore", "diamond", "godsmith:earth_vein", False),
+]
+
+ORE_IDS = [spec[0] for spec in ORE_SPECS]
+
+# 每种矿「挖掘等级 → 需要哪把镐」的标签文件（原版就是这样表达「石镐/铁镐/钻石镐」的）
+_NEEDS_TAG = {
+    "stone": "minecraft:needs_stone_tool",
+    "iron": "minecraft:needs_iron_tool",
+    "diamond": "minecraft:needs_diamond_tool",
+}
+
+_ORE_BY_TOOL = {"stone": [], "iron": [], "diamond": []}
+_ORE_IDS_FOR_PICKAXE = []
+
+# 石镐能挖的矿用不到 needs_stone_tool（原版只给「木镐挖不动」的东西加），但显式写出更清楚：
+# needs_* 标签 = 「低于这把镐就挖不出东西」，所以石镐矿也要写 needs_stone_tool。
+for _ore_id, _zh, _en, _tool, _drop, _fortune in ORE_SPECS:
+    # 1) 方块状态 + 模型（六面同图，与原版矿一致）
+    dump(ASSETS / f"blockstates/{_ore_id}.json",
+         {"variants": {"": {"model": f"godsmith:block/{_ore_id}"}}})
+    dump(ASSETS / f"models/block/{_ore_id}.json",
+         {"parent": "minecraft:block/cube_all",
+          "textures": {"all": f"godsmith:block/{_ore_id}"}})
+    dump(ASSETS / f"models/item/{_ore_id}.json", {"parent": f"godsmith:block/{_ore_id}"})
+
+    # 2) 掉落表：精准采集 → 方块本身；否则 → 掉落物（普通矿再叠时运与爆炸衰减）
+    _silk = {
+        "type": "minecraft:item",
+        "name": f"godsmith:{_ore_id}",
+        "conditions": [{
+            "condition": "minecraft:match_tool",
+            "predicate": {"predicates": {"minecraft:enchantments": [{
+                "enchantments": "minecraft:silk_touch", "levels": {"min": 1}}]}},
+        }],
+    }
+    _normal_functions = []
+    if _fortune:
+        _normal_functions.append({"function": "minecraft:apply_bonus",
+                                  "enchantment": "minecraft:fortune", "formula": "minecraft:ore_drops"})
+    _normal_functions.append({"function": "minecraft:explosion_decay"})
+    _normal = {"type": "minecraft:item", "name": _drop, "functions": _normal_functions}
+    dump(DATA / f"godsmith/loot_table/blocks/{_ore_id}.json", {
+        "type": "minecraft:block",
+        "random_sequence": f"godsmith:blocks/{_ore_id}",
+        "pools": [{
+            "rolls": 1,
+            "bonus_rolls": 0,
+            "entries": [{"type": "minecraft:alternatives", "children": [_silk, _normal]}],
+        }],
+    })
+
+    # 3) 语言文件与挖掘标签
+    ZH[f"block.godsmith.{_ore_id}"] = _zh
+    EN[f"block.godsmith.{_ore_id}"] = _en
+    _ORE_BY_TOOL[_tool].append(f"godsmith:{_ore_id}")
+    _ORE_IDS_FOR_PICKAXE.append(f"godsmith:{_ore_id}")
+
+for _tool, _values in _ORE_BY_TOOL.items():
+    dump(DATA / f"minecraft/tags/block/{_NEEDS_TAG[_tool].split(':')[1]}.json", {"values": _values})
+
+# 4) 常见标签（c:ores / c:raw_materials / c:ingots）：别的模组/配方靠这些标签找我们的矿，
+#    写错命名空间会静默不生效，所以这里统一用 data/c/tags/... 而不是 data/godsmith/tags/...
+_METAL_ORES = {
+    "aluminium": ["bauxite_ore", "deepslate_bauxite_ore"],
+    "magnesium": ["magnesite_ore"],
+    "zinc": ["zinc_ore", "deepslate_zinc_ore"],
+    "lead": ["galena_ore", "deepslate_galena_ore"],
+    "silver": ["silver_ore", "deepslate_silver_ore"],
+    "nickel": ["nickel_ore", "deepslate_nickel_ore"],
+    "cobalt": ["cobalt_ore"],
+    "chromium": ["chromite_ore"],
+    "titanium": ["ilmenite_ore"],
+    "osmium": ["osmium_ore"],
+    "tungsten": ["wolframite_ore"],
+    "platinum": ["platinum_ore"],
+    "iridium": ["iridium_ore"],
+    "tin": ["tin_ore", "deepslate_tin_ore"],
+}
+for _metal, _ores in _METAL_ORES.items():
+    _block_values = [f"godsmith:{ore}" for ore in _ores]
+    dump(DATA / f"c/tags/block/ores/{_metal}.json", {"values": _block_values})
+    dump(DATA / f"c/tags/item/ores/{_metal}.json", {"values": _block_values})
+    dump(DATA / f"c/tags/item/ingots/{_metal}.json", {"values": [f"godsmith:{_metal}_ingot"]})
+    if f"godsmith:raw_{_metal}" in [spec[4] for spec in ORE_SPECS]:
+        dump(DATA / f"c/tags/item/raw_materials/{_metal}.json", {"values": [f"godsmith:raw_{_metal}"]})
+
+dump(DATA / "c/tags/block/ores.json",
+     {"values": [f"#c:ores/{metal}" for metal in _METAL_ORES]})
+
+# 5) 熔炼：粗矿 → 锭（材料熔炉按熔点定炉级与原料比；1:1 的金属同时给原版熔炉/高炉配方）
+#    炉级/原料比来自 docs/内容清单.md §二·J 的熔点表。
+METAL_SMELTING = {
+    # 金属: (材料熔炉炉级, 每 1 锭消耗的粗矿数)
+    "aluminium": (1, 1),
+    "magnesium": (1, 1),
+    "zinc": (1, 1),
+    "lead": (1, 2),
+    "silver": (2, 1),
+    "nickel": (2, 1),
+    "cobalt": (3, 1),
+    "chromium": (3, 1),
+    "titanium": (3, 2),
+    "osmium": (3, 2),
+    "tungsten": (3, 2),
+    "platinum": (4, 2),
+    "iridium": (4, 3),
+}
+
+for _metal, (_tier, _ratio) in METAL_SMELTING.items():
+    # 材料熔炉：粗矿 → 锭（200 刻）
+    dump(DATA / f"godsmith/recipe/material_furnace/raw_{_metal}_to_{_metal}_ingot.json", {
+        "type": "godsmith:material_furnace",
+        "input": {"item": f"godsmith:raw_{_metal}"},
+        "result": {"id": f"godsmith:{_metal}_ingot", "count": 1},
+        "ticks": 200,
+        "tier": _tier,
+        "input_count": _ratio,
+        "experience": 0.7,
+    })
+    # 矿石直接进材料熔炉（400 刻，懒得磨粗矿时的替代路径；深板岩版同炉级）
+    for _ore in _METAL_ORES[_metal]:
+        dump(DATA / f"godsmith/recipe/material_furnace/{_ore}_to_{_metal}_ingot.json", {
+            "type": "godsmith:material_furnace",
+            "input": {"item": f"godsmith:{_ore}"},
+            "result": {"id": f"godsmith:{_metal}_ingot", "count": 1},
+            "ticks": 400,
+            "tier": _tier,
+            "input_count": _ratio,
+            "experience": 0.7,
+        })
+    # 1:1 的金属额外支持原版熔炉（200 刻）与高炉（100 刻）——原版熔炉不给 input_count，
+    # 2:1/3:1 的金属只能走材料熔炉，否则会出现「一份粗矿凭空变一锭」的资源漏洞
+    if _ratio == 1:
+        dump(DATA / f"godsmith/recipe/{_metal}_ingot_from_smelting.json", {
+            "type": "minecraft:smelting",
+            "category": "misc",
+            "ingredient": {"item": f"godsmith:raw_{_metal}"},
+            "result": {"id": f"godsmith:{_metal}_ingot", "count": 1},
+            "experience": 0.7,
+            "cookingtime": 200,
+        })
+        dump(DATA / f"godsmith/recipe/{_metal}_ingot_from_blasting.json", {
+            "type": "minecraft:blasting",
+            "category": "misc",
+            "ingredient": {"item": f"godsmith:raw_{_metal}"},
+            "result": {"id": f"godsmith:{_metal}_ingot", "count": 1},
+            "experience": 0.7,
+            "cookingtime": 100,
+        })
+
+# ---------------------------------------------------------------- 材料熔炉核心（多方块机器的唯一核心方块）
 # 方块状态用 tier 0~4 表示「未成型 / 一~四级」；四个变体共用同一个模型，
 # 后续要按等级换材质时，只要在这里指向不同模型即可，Java 侧不用改。
 dump(ASSETS / "models/item/material_furnace_core.json",
@@ -901,8 +1119,10 @@ for _rid, (_in, _cat, _out, _ticks, _tier) in _REFINE_RECIPES.items():
     })
 
 dump(DATA / "minecraft/tags/block/mineable/pickaxe.json", {
+    # 矿石必须写进 pickaxe 标签：否则用镐挖也按「无正确工具」处理，方块直接消失、不掉落（也不报错）
     "values": ["godsmith:enhancement_table", "godsmith:material_furnace_core",
-               "godsmith:truefire_magma_block"],
+               "godsmith:truefire_magma_block"]
+              + [f"godsmith:{ore}" for ore in ORE_IDS],
 })
 
 # ---- 真火熔岩：流体方块 + 桶 ----
@@ -922,4 +1142,9 @@ dump(DATA / "neoforge/data_maps/item/furnace_fuels.json", {
         "godsmith:true_fire_lava_bucket": {"burn_time": 2000000},
     },
 })
+# 语言文件必须最后统一落盘：前面每一段都是往 ZH/EN 里 add 词条，
+# 分散 dump 会让「后面才 add 的词条」静默丢失（矿石方块名曾因此全为空 = 游戏里显示 block.godsmith.xxx）
+dump(ASSETS / "lang/zh_cn.json", ZH)
+dump(ASSETS / "lang/en_us.json", EN)
+
 print("数据文件生成完毕")

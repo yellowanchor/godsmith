@@ -2,6 +2,30 @@
   "values": [
     "godsmith:enhancement_table",
     "godsmith:material_furnace_core",
-    "godsmith:truefire_magma_block"
+    "godsmith:truefire_magma_block",
+    "godsmith:bauxite_ore",
+    "godsmith:deepslate_bauxite_ore",
+    "godsmith:magnesite_ore",
+    "godsmith:zinc_ore",
+    "godsmith:deepslate_zinc_ore",
+    "godsmith:galena_ore",
+    "godsmith:deepslate_galena_ore",
+    "godsmith:silver_ore",
+    "godsmith:deepslate_silver_ore",
+    "godsmith:nickel_ore",
+    "godsmith:deepslate_nickel_ore",
+    "godsmith:cobalt_ore",
+    "godsmith:chromite_ore",
+    "godsmith:ilmenite_ore",
+    "godsmith:osmium_ore",
+    "godsmith:wolframite_ore",
+    "godsmith:platinum_ore",
+    "godsmith:iridium_ore",
+    "godsmith:tin_ore",
+    "godsmith:deepslate_tin_ore",
+    "godsmith:star_ore",
+    "godsmith:true_fire_ore",
+    "godsmith:primordial_ore",
+    "godsmith:earth_vein_ore"
   ]
 }

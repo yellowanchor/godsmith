@@ -1,0 +1,14 @@
+{
+  "type": "godsmith:material_furnace",
+  "input": {
+    "item": "godsmith:raw_silver"
+  },
+  "result": {
+    "id": "godsmith:silver_ingot",
+    "count": 1
+  },
+  "ticks": 200,
+  "tier": 2,
+  "input_count": 1,
+  "experience": 0.7
+}

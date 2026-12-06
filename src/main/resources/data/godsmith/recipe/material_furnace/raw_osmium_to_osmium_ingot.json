@@ -1,0 +1,14 @@
+{
+  "type": "godsmith:material_furnace",
+  "input": {
+    "item": "godsmith:raw_osmium"
+  },
+  "result": {
+    "id": "godsmith:osmium_ingot",
+    "count": 1
+  },
+  "ticks": 200,
+  "tier": 3,
+  "input_count": 2,
+  "experience": 0.7
+}

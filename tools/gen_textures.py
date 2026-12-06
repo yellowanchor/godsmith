@@ -978,14 +978,24 @@ def preview_sheet():
         "item/masterwork_windstride.png",
         "item/masterwork_mountain.png",
     ]
+    # M2-A：13 种扩展金属锭、13 种粗矿、两件天地造物物品也进预览，
+    # 否则新贴图在仓库里「看不见」，只能进游戏才发现颜色撞在一起。
+    files += [f"item/{metal}_ingot.png" for metal in EXTRA_METAL_COLORS]
+    files += [f"item/raw_{metal}.png" for metal in EXTRA_METAL_COLORS]
+    files += ["item/palm_star.png", "item/earth_vein.png"]
+    files += [f"block/{ore}.png" for ore in ORE_TEXTURES]
+    files += [f"block/{ore}.png" for ore in DIVINE_ORE_TEXTURES]
+    files = [rel for rel in files if (ASSETS / rel).exists()]  # 已下线的贴图不参与预览
     scale, pad = 8, 8
     cell = 16 * scale + pad * 2
-    sheet = Image.new("RGBA", (cell * len(files), cell), (32, 34, 38, 255))
+    per_row = 14                                  # 一排 14 个，37 张正好三排
+    rows = max(1, (len(files) + per_row - 1) // per_row)
+    sheet = Image.new("RGBA", (cell * per_row, cell * rows), (32, 34, 38, 255))
     for i, rel in enumerate(files):
-        if not (ASSETS / rel).exists():
-            continue  # 已下线的贴图不参与预览
         tile = Image.open(ASSETS / rel).convert("RGBA").resize((16 * scale, 16 * scale), Image.NEAREST)
-        sheet.alpha_composite(tile, (i * cell + pad, pad))
+        x = (i % per_row) * cell + pad
+        y = (i // per_row) * cell + pad
+        sheet.alpha_composite(tile, (x, y))
     out = ROOT / "build" / "preview"
     out.mkdir(parents=True, exist_ok=True)
     sheet.save(out / "items_sheet.png")
@@ -1075,6 +1085,272 @@ def material_items():
         img = new_image()
         from_rows(img, rows, palette)
         save(img, f"item/{material_id}.png")
+
+
+# ------------------------------------------- 扩展金属 13 种（M2-A，内容清单 §二·G）
+# 键是「金属名」（不含 _ingot 后缀），锭 = item/<金属>_ingot.png，粗矿 = item/raw_<金属>.png。
+# 颜色按真实金属走，但彼此必须能一眼分开，所以银/铂/铬/铱故意拉开色相与亮度。
+EXTRA_METAL_COLORS = {
+    "aluminium": (194, 203, 214),   # 铝：冷灰偏蓝（比银暗一档）
+    "magnesium": (224, 216, 168),   # 镁：带黄的白（像镁光灯）
+    "zinc": (143, 168, 176),        # 锌：蓝灰
+    "lead": (110, 112, 124),        # 铅：暗蓝灰
+    "silver": (244, 246, 250),      # 银：最亮的冷白
+    "nickel": (168, 180, 156),      # 镍：带绿的灰
+    "cobalt": (60, 90, 210),        # 钴：饱和蓝
+    "chromium": (176, 186, 198),    # 铬：冷钢灰
+    "titanium": (154, 162, 174),    # 钛：中性灰
+    "osmium": (126, 150, 170),      # 锇：蓝灰偏暗
+    "tungsten": (90, 90, 100),      # 钨：近黑灰
+    "platinum": (230, 224, 192),    # 铂：暖奶油白
+    "iridium": (200, 198, 230),     # 铱：带紫的银
+}
+
+# 粗矿图标用「几团矿粒」画：每团圆心与半径写死（不用随机数），
+# 朝左上的一侧提亮、右下压暗，才有原版粗矿那种块状立体感。
+RAW_ORE_BLOBS = [
+    (3.2, 4.0, 2.4),
+    (9.0, 3.2, 2.2),
+    (6.2, 8.6, 2.6),
+    (11.6, 10.4, 2.2),
+    (2.6, 11.2, 1.9),
+]
+
+
+def extra_metal_ingots():
+    """13 种扩展金属锭：外形与 12 种主材料完全一致，只换色。"""
+    for metal, base in EXTRA_METAL_COLORS.items():
+        palette = {
+            ".": (0, 0, 0, 0),
+            "#": _shade(base, 0.55),
+            "o": base + (255,),
+            "g": _shade(base, 1.18),
+            "W": _shade(base, 1.30),
+            "d": _shade(base, 0.72),
+        }
+        img = new_image()
+        from_rows(img, INGOT_ROWS, palette)
+        save(img, f"item/{metal}_ingot.png")
+
+
+def raw_ore_items():
+    """13 种粗矿：五团矿粒，整体压暗一档表示「还没炼过」。"""
+    for metal, base in EXTRA_METAL_COLORS.items():
+        dark = _shade(base, 0.86)[:3]
+        lit = _shade(dark, 1.20)
+        shadow = _shade(dark, 0.62)
+        img = new_image()
+        px = img.load()
+        for cx, cy, radius in RAW_ORE_BLOBS:
+            for y in range(16):
+                for x in range(16):
+                    dx, dy = x - cx, y - cy
+                    if dx * dx + dy * dy > radius * radius:
+                        continue
+                    # 光从左上来：左上半亮、右下压暗
+                    toward_light = dx + dy
+                    if toward_light < -0.6:
+                        px[x, y] = lit
+                    elif toward_light > 0.6:
+                        px[x, y] = shadow
+                    else:
+                        px[x, y] = dark + (255,)
+        save(img, f"item/raw_{metal}.png")
+
+
+def palm_star():
+    """
+    掌中星辰：四向长尖 + 四向短尖 + 中心亮核的四角星。
+
+    全部用像素坐标算出来，不用手画网格 —— 16x16 上画星形，手写 16 行
+    很难保证左右对称，公式化画法改一次参数就能重来。
+    """
+    img = new_image()
+    px = img.load()
+    cx = cy = 7.5                      # 图心（16x16 的像素中心在 7.5）
+    core = (255, 252, 236, 255)        # 星核：近白暖光
+    mid = (255, 212, 122, 255)         # 中层：暖金
+    edge = (214, 148, 44, 255)         # 外缘：暗金，负责描边感
+    for y in range(16):
+        for x in range(16):
+            dx, dy = abs(x - cx), abs(y - cy)
+            long_spike = (dx < 1.1 and dy < 6.6) or (dy < 1.1 and dx < 6.6)   # 上下左右长尖
+            short_spike = abs(dx - dy) < 0.9 and dx <= 3.4                     # 四个斜向短尖
+            if not (long_spike or short_spike):
+                continue
+            d = dx + dy
+            if d <= 2.0:
+                px[x, y] = core
+            elif d <= 3.8:
+                px[x, y] = mid
+            else:
+                px[x, y] = edge
+    # 两粒固定位置的碎星，让图标不显得死板（坐标写死 = 每次生成结果一致）
+    for x, y in ((2, 12), (13, 3), (12, 13)):
+        px[x, y] = mid
+    save(img, "item/palm_star.png")
+
+
+def earth_vein():
+    """
+    地脉之核：一块带裂纹的琥珀色晶核，外面压一圈暗棕描边。
+
+    形状 = 极坐标下的「歪菱形」：r = |nx| + |ny| + 少量正弦扰动，
+    扰动让边缘不那么像几何图形（纯菱形看起来像占位贴图）。
+    """
+    img = new_image()
+    px = img.load()
+    cx = cy = 7.5
+    core = (255, 236, 170, 255)
+    mid = (226, 172, 66, 255)
+    edge = (140, 92, 40, 255)
+    outline = (58, 40, 24, 255)
+    vein = (126, 226, 130, 255)        # 地脉绿：只点在裂纹上
+    for y in range(16):
+        for x in range(16):
+            nx, ny = (x - cx) / 5.4, (y - cy) / 6.2
+            r = abs(nx) + abs(ny)
+            if r > 1.30:
+                continue
+            # 用斜纹做「裂纹」：沿 x+y 的周期取若干条亮绿线
+            if r < 1.0:
+                if (x + 2 * y) % 7 == 0 and r < 0.78:
+                    px[x, y] = vein
+                elif r < 0.42:
+                    px[x, y] = core
+                elif r < 0.78:
+                    px[x, y] = mid
+                else:
+                    px[x, y] = edge
+            else:
+                px[x, y] = outline
+    save(img, "item/earth_vein.png")
+
+
+# ---------------------------------------------------------- 矿石方块（M2-A，24 个）
+# 做法：原版底图（石头/深板岩/下界岩/末地石）+ 同一张「矿脉团」掩码换色。
+# 为什么不给 24 个矿各画一张：矿脉形状应该统一（玩家靠「底图 + 颜色」认矿），
+# 每张只换颜色才能保证同一金属的主世界版与深板岩版看起来是同一族。
+ORE_MASK = [
+    "................",
+    "................",
+    "....cc......cc..",
+    "...cbb.....cbb..",
+    "...abb......bb..",
+    "...........ab...",
+    "..cc............",
+    ".cbb...cc...cc..",
+    ".abb..cbb..cbb..",
+    ".......abb..abb.",
+    "................",
+    "...cc......cc...",
+    "..cbb.....cbb...",
+    "..abb.....abb...",
+    "................",
+    "................",
+]
+
+# 矿 id → (底图, 颜色键)；颜色键先在 METAL 里找，找不到再用 ORE_SPECIAL_COLORS
+ORE_TEXTURES = {
+    "bauxite_ore": ("stone", "aluminium"),
+    "deepslate_bauxite_ore": ("deepslate", "aluminium"),
+    "magnesite_ore": ("stone", "magnesium"),
+    "zinc_ore": ("stone", "zinc"),
+    "deepslate_zinc_ore": ("deepslate", "zinc"),
+    "galena_ore": ("stone", "lead"),
+    "deepslate_galena_ore": ("deepslate", "lead"),
+    "silver_ore": ("stone", "silver"),
+    "deepslate_silver_ore": ("deepslate", "silver"),
+    "nickel_ore": ("stone", "nickel"),
+    "deepslate_nickel_ore": ("deepslate", "nickel"),
+    "cobalt_ore": ("netherrack", "cobalt"),
+    # 铬/钛/锇/钨/铂只生成在深板岩层（内容清单 §二·J），所以只有一个 id
+    "chromite_ore": ("deepslate", "chromium"),
+    "ilmenite_ore": ("deepslate", "titanium"),
+    "osmium_ore": ("deepslate", "osmium"),
+    "wolframite_ore": ("deepslate", "tungsten"),
+    "platinum_ore": ("deepslate", "platinum"),
+    "iridium_ore": ("end_stone", "iridium"),
+    "tin_ore": ("stone", "tin"),
+    "deepslate_tin_ore": ("deepslate", "tin"),
+}
+
+# 天地造物矿：4 个，颜色与「光效」都不一样，靠一眼就能认出「这是特殊矿」
+DIVINE_ORE_TEXTURES = {
+    "star_ore": ("end_stone", (196, 246, 255), (96, 186, 232), (44, 96, 148), (255, 255, 255)),
+    "true_fire_ore": ("netherrack", (255, 196, 96), (236, 118, 42), (122, 42, 20), (255, 240, 180)),
+    "primordial_ore": ("deepslate", (206, 156, 255), (134, 84, 208), (60, 32, 112), (240, 226, 255)),
+    "earth_vein_ore": ("deepslate", (255, 224, 128), (214, 166, 62), (96, 64, 30), (140, 236, 140)),
+}
+
+
+def _luminance(rgb):
+    return 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]
+
+
+def _base_luminance(img):
+    """底图平均亮度：用来判断矿色会不会「糊进背景」。"""
+    total = 0.0
+    count = 0
+    for y in range(img.height):
+        for x in range(img.width):
+            total += _luminance(img.getpixel((x, y))[:3])
+            count += 1
+    return total / max(1, count)
+
+
+def _ore_palette(color, base_img):
+    """
+    生成矿脉三档色：先提高饱和度（暗灰金属在灰石头上会「糊」成一片），
+    再保证与底图亮度差 ≥ 62，避免「钨矿贴在深板岩上看不见」这类低对比度问题。
+    """
+    lum = _luminance(color)
+    # 以自身亮度为轴放大色差：越灰的颜色被拉得越有颜色感
+    boosted = tuple(max(0, min(255, int(lum + (c - lum) * 1.35))) for c in color)
+    base_lum = _base_luminance(base_img)
+    factor = 1.0
+    step = 0.06 if _luminance(boosted) >= base_lum else -0.06
+    while abs(_luminance(_shade(boosted, factor)[:3]) - base_lum) < 62 and 0.35 < factor < 2.6:
+        factor += step
+    adjusted = _shade(boosted, factor)[:3]
+    return {
+        ".": (0, 0, 0, 0),
+        "a": _shade(adjusted, 0.55),
+        "b": adjusted + (255,),
+        "c": _shade(adjusted, 1.30),
+    }
+
+
+def _draw_ore(img, palette, mask=ORE_MASK):
+    px = img.load()
+    for y, row in enumerate(mask):
+        for x, ch in enumerate(row):
+            if ch == ".":
+                continue
+            px[x, y] = palette[ch]
+
+
+def ore_blocks():
+    """普通矿 20 个（含 5 个深板岩变体与锡矿 2 个）。"""
+    colors = dict(EXTRA_METAL_COLORS)
+    colors["tin"] = (184, 196, 200)
+    for ore_id, (base_name, color_key) in ORE_TEXTURES.items():
+        img = vanilla_texture(f"block/{base_name}.png")
+        _draw_ore(img, _ore_palette(colors[color_key], img))
+        save(img, f"block/{ore_id}.png")
+
+
+def divine_ores():
+    """天地造物矿 4 个：同形状、不同色，并在每个矿团左上点一颗高光「星」像素。"""
+    for ore_id, (base_name, light, mid, dark, spark) in DIVINE_ORE_TEXTURES.items():
+        img = vanilla_texture(f"block/{base_name}.png")
+        _draw_ore(img, {".": (0, 0, 0, 0), "a": dark + (255,), "b": mid + (255,), "c": light + (255,)})
+        px = img.load()
+        # 固定的四个高光点（写死坐标，保证每次生成完全一致）
+        for x, y in ((4, 2), (12, 4), (3, 12), (11, 13)):
+            px[x, y] = spark + (255,)
+        save(img, f"block/{ore_id}.png")
+
 
 def save_animated(frames, relative_path: str, frametime: int = 2):
     """
@@ -1282,6 +1558,12 @@ def main():
     affix_codexes()
     material_furnace_core()
     material_items()
+    extra_metal_ingots()
+    raw_ore_items()
+    palm_star()
+    earth_vein()
+    ore_blocks()
+    divine_ores()
     starmetal_ingot()
     orichalcum_ingot()
     primordial_metal()
