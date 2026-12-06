@@ -153,6 +153,9 @@ SPECIAL_AFFIXES = special_affixes()
 
 
 def write_doc(rows, total: int, missing: int) -> None:
+    # 「有中文名的物品」才是玩家真正在背包里认得出的那些；方块物品没 item.* 名字，
+    # 只有 block.* 名字，单独计数并在表下说明，避免「统计 121 / 表里 101 行」看起来像漏数据。
+    named = sum(1 for _i, name, _s in rows if name != "（无 lang）")
     lines = [
         "# 合成 / 锻造 / 战利品清单",
         "",
@@ -161,7 +164,10 @@ def write_doc(rows, total: int, missing: int) -> None:
         "> `python tools/gen_data.py && python tools/recipe_audit.py`。",
         "",
         f"统计：模组物品 **{total}** 个，有获取路径 **{total - missing}** 个，"
-        f"缺口 **{missing}** 个。",
+        f"缺口 **{missing}** 个；下表列出其中 **{named}** 个有中文名的物品。",
+        "",
+        f"> 另外 {total - named} 个是**方块物品**（灯 / 栅栏 / 晶簇等，lang 键在 `block.godsmith.*`）："
+        "挖方块就能拿到，其可得性由 `BlockSetSelfTest` 与战利品表覆盖，不在这里重复列。",
         "",
         "## 一、物品 → 获取路径",
         "",
@@ -191,6 +197,7 @@ def write_doc(rows, total: int, missing: int) -> None:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
 
 
 
