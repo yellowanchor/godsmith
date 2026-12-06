@@ -34,6 +34,7 @@ import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.phys.BlockHitResult;
@@ -64,6 +65,14 @@ public class MaterialFurnaceCoreBlock extends HorizontalDirectionalBlock impleme
      * 正面就朝谁 —— 与观察窗（正面中层那格铁栏杆）的方向天然一致。
      */
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
+    /**
+     * 工作状态：true = 正在熔炼（正面用「炉火通明」的贴图），false = 空闲（正面用熄灭的贴图）。
+     * <p>
+     * 为什么要单独一个方块状态，而不是让客户端自己算进度：贴图属于模型，模型只能由
+     * blockstate 选；界面上的进度条到不了世界里的方块。所以服务端每刻把「这一刻有没有推进」
+     * 写进这个属性，客户端只管按变体画图。状态只有两个值，同步量可以忽略。
+     */
+    public static final BooleanProperty ACTIVE = BooleanProperty.create("active");
 
     public static final MapCodec<MaterialFurnaceCoreBlock> CODEC =
             simpleCodec(MaterialFurnaceCoreBlock::new);
@@ -72,7 +81,8 @@ public class MaterialFurnaceCoreBlock extends HorizontalDirectionalBlock impleme
         super(properties);
         this.registerDefaultState(this.stateDefinition.any()
                 .setValue(FACING, Direction.NORTH)
-                .setValue(TIER, 0));
+                .setValue(TIER, 0)
+                .setValue(ACTIVE, Boolean.FALSE));
     }
 
     @Override
@@ -82,7 +92,24 @@ public class MaterialFurnaceCoreBlock extends HorizontalDirectionalBlock impleme
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING, TIER);
+        builder.add(FACING, TIER, ACTIVE);
+    }
+
+    /**
+     * 把「工作中 / 空闲」写进方块状态（只有变化时才写）。
+     * <p>
+     * 用 {@link Block#UPDATE_CLIENTS} 而不是默认的三参 {@code setBlock}：这里只是换一张正面贴图，
+     * 不需要惊动六个邻居去做形状更新 —— 熔炉每秒都可能翻转一次，邻居更新纯属浪费。
+     *
+     * @return 状态是否真的变了（给自检打日志用）
+     */
+    public static boolean setActive(Level level, BlockPos pos, boolean active) {
+        BlockState state = level.getBlockState(pos);
+        if (!state.hasProperty(ACTIVE) || state.getValue(ACTIVE) == active) {
+            return false;
+        }
+        level.setBlock(pos, state.setValue(ACTIVE, active), Block.UPDATE_CLIENTS);
+        return true;
     }
 
     @Override

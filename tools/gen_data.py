@@ -1085,15 +1085,27 @@ for _metal, (_tier, _ratio) in METAL_SMELTING.items():
 dump(ASSETS / "models/item/material_furnace_core.json",
      {"parent": "godsmith:block/material_furnace_core"})
 # 六面各自贴图：北面 = 炉口正面（高炉格栅改造 + 炉火），南面 = 燃料运输口
+# 正面有两张：front = 工作中（炉火通明），front_off = 空闲（熄火）。
+# 两张图由 tools/gen_textures.py 的 vanilla_texture 从原版高炉正面改造而来（美术会话产出）。
+_FURNACE_CORE_TEXTURES = {
+    "particle": "godsmith:block/material_furnace_core",
+    "south": "godsmith:block/material_furnace_core_back",
+    "east": "godsmith:block/material_furnace_core_side",
+    "west": "godsmith:block/material_furnace_core_side",
+    "up": "godsmith:block/material_furnace_core_top",
+    "down": "godsmith:block/material_furnace_core_top",
+}
 dump(ASSETS / "models/block/material_furnace_core.json",
      {"parent": "minecraft:block/cube",
-      "textures": {"particle": "godsmith:block/material_furnace_core",
-                   "north": "godsmith:block/material_furnace_core_front",
-                   "south": "godsmith:block/material_furnace_core_back",
-                   "east": "godsmith:block/material_furnace_core_side",
-                   "west": "godsmith:block/material_furnace_core_side",
-                   "up": "godsmith:block/material_furnace_core_top",
-                   "down": "godsmith:block/material_furnace_core_top"}})
+      "textures": {**_FURNACE_CORE_TEXTURES,
+                   "north": "godsmith:block/material_furnace_core_front"}})
+# 空闲版：只换北面。
+# 为什么不给方块实体做动态贴图？模型只能由 blockstate 选，方块实体改不了「这一面用哪张图」；
+# 所以「烧着 vs 熄火」必须落成两个模型 + 一个 boolean 方块状态（ACTIVE）。
+dump(ASSETS / "models/block/material_furnace_core_off.json",
+     {"parent": "minecraft:block/cube",
+      "textures": {**_FURNACE_CORE_TEXTURES,
+                   "north": "godsmith:block/material_furnace_core_front_off"}})
 # blockstate：tier 0~4 × facing 4，facing 决定北面（炉口）转到哪一侧
 # ---- 真火岩浆块：六面同图（用户要求「继承岩浆块特性」，视觉上就是烫红的岩浆块） ----
 dump(ASSETS / "models/block/truefire_magma_block.json",
@@ -1128,9 +1140,15 @@ dump(DATA / "godsmith/recipe/material_furnace/truefire_magma_block.json", {
 
 dump(ASSETS / "blockstates/material_furnace_core.json", {
     "variants": {
-        f"facing={facing},tier={tier}": {"model": "godsmith:block/material_furnace_core", "y": yaw}
+        # 组合 = tier(0~4) × facing(4) × active(2) = 40 个变体。
+        # 变体必须**全覆盖**：漏掉任何一个 combo，游戏里就变成紫黑缺失模型，
+        # 而「active 只在熔炼中为 true」意味着玩家绝大多数时间看到的是 false 那半边。
+        f"facing={facing},tier={tier},active={'true' if active else 'false'}":
+            {"model": "godsmith:block/material_furnace_core" if active
+                      else "godsmith:block/material_furnace_core_off", "y": yaw}
         for tier in range(5)
         for facing, yaw in (("north", 0), ("east", 90), ("south", 180), ("west", 270))
+        for active in (False, True)
     },
 })
 

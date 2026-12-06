@@ -69,6 +69,13 @@ public class MaterialFurnaceCoreBlockEntity extends BlockEntity implements Conta
     private int tier;
     /** 缓存「燃料源是否就位」，每 20 刻重算一次，避免每 tick 扫多方块。 */
     private boolean fueled;
+    /**
+     * 本刻有没有真的推进进度（不落盘，纯运行时）。
+     * <p>
+     * 用途只有一个：决定正面贴图是「炉火」还是「熄灭」。不写成 NBT 是刻意的 ——
+     * 重新加载存档时它先是 false，下一 tick 若还在烧会自动翻回 true，不需要额外序列化。
+     */
+    private boolean advancedThisTick;
 
     /**
      * 工作模式：0 = 熔炼，1 = 回炉。
@@ -221,8 +228,19 @@ public class MaterialFurnaceCoreBlockEntity extends BlockEntity implements Conta
         return this.totalTicks;
     }
 
-    /** 服务端每刻：推进熔炼。 */
+    /** 服务端每刻：推进熔炼，并把「工作中 / 空闲」写进方块状态（决定正面贴图）。 */
     public void serverTick() {
+        this.advancedThisTick = false;
+        tickSmelt();
+        Level level = this.level;
+        if (level != null) {
+            // 只有「这一刻真的推进了进度」才算工作中。被卡住的情况（没原料 / 没燃料 /
+            // 产物满 / 催化剂放错）一律算空闲：正面贴图熄掉，玩家一眼就知道炉子停了。
+            MaterialFurnaceCoreBlock.setActive(level, this.worldPosition, this.advancedThisTick);
+        }
+    }
+
+    private void tickSmelt() {
         Level level = this.level;
         if (level == null || level.isClientSide() || this.tier <= 0) {
             return;
@@ -282,6 +300,7 @@ public class MaterialFurnaceCoreBlockEntity extends BlockEntity implements Conta
         }
 
         this.progress++;
+        this.advancedThisTick = true; // 本刻确实在烧：正面贴图用「炉火」那张
         if (this.progress < this.totalTicks) {
             return;
         }

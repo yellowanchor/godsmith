@@ -13,6 +13,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -137,6 +138,42 @@ public final class FurnaceSelfTest {
             furnace.setItem(MaterialFurnaceCoreBlockEntity.SLOT_INPUT, ItemStack.EMPTY);
         }
 
+        // ⑤ 正面贴图随「烧 / 不烧」切换（ACTIVE 方块状态 → 两个模型）
+        //    只验「放得下」没用：属性存在、能翻、资源在、blockstate 覆盖两种变体，四件事都要过，
+        //    否则玩家会看到「炉子在烧，正面却是熄的」或者一块紫黑缺失模型。
+        boolean idleAtStart = false;
+        boolean litWhileMelting = false;
+        boolean backToIdle = false;
+        boolean assetsOk = false;
+        boolean stateCoversBoth = false;
+        if (level.getBlockEntity(core) instanceof MaterialFurnaceCoreBlockEntity furnace) {
+            BlockState st = level.getBlockState(core);
+            idleAtStart = st.hasProperty(MaterialFurnaceCoreBlock.ACTIVE)
+                    && !st.getValue(MaterialFurnaceCoreBlock.ACTIVE);
+            // 投料 → 跑几刻：应当切成「工作中」
+            furnace.setItem(MaterialFurnaceCoreBlockEntity.SLOT_INPUT, new ItemStack(Items.RAW_IRON, 3));
+            for (int i = 0; i < 5; i++) {
+                furnace.serverTick();
+            }
+            litWhileMelting = level.getBlockState(core).getValue(MaterialFurnaceCoreBlock.ACTIVE);
+            // 抽走原料 → 再跑一刻：应当回到「空闲」
+            furnace.setItem(MaterialFurnaceCoreBlockEntity.SLOT_INPUT, ItemStack.EMPTY);
+            furnace.serverTick();
+            backToIdle = !level.getBlockState(core).getValue(MaterialFurnaceCoreBlock.ACTIVE);
+            furnace.setItem(MaterialFurnaceCoreBlockEntity.SLOT_OUTPUT, ItemStack.EMPTY);
+            assetsOk = resourceExists("/assets/godsmith/models/block/material_furnace_core_off.json")
+                    && resourceExists("/assets/godsmith/textures/block/material_furnace_core_front_off.png")
+                    && resourceExists("/assets/godsmith/textures/block/material_furnace_core_front.png");
+            String blockstate = readResource("/assets/godsmith/blockstates/material_furnace_core.json");
+            stateCoversBoth = blockstate.contains("active=false")
+                    && blockstate.contains("active=true")
+                    && blockstate.contains("material_furnace_core_off");
+        }
+        Godsmith.LOGGER.info(
+                "[M5] furnace front idle={} lit={} back_idle={} assets={} state_covers_active={} ok={}",
+                idleAtStart, litWhileMelting, backToIdle, assetsOk, stateCoversBoth,
+                idleAtStart && litWhileMelting && backToIdle && assetsOk && stateCoversBoth);
+
         Godsmith.LOGGER.info(
                 "[熔炉自检] 自动搭建：右键 {} 次、放下 {} 块（应 {}）｜岩浆={}｜成型前 tier={} 成型后 tier={} 检测={} 缺料={}｜菜单={}｜产物铁锭={}",
                 clicks, placed, FurnaceStructure.shellCount(1) - FurnaceStructure.poolCells(1).size(), lavaPlaced, beforeShell, tier, detected,
@@ -252,5 +289,19 @@ public final class FurnaceSelfTest {
             }
         }
         level.setBlockAndUpdate(core, Blocks.AIR.defaultBlockState());
+    }
+
+    /** 资源在不在（服务端也能查 classpath：资源包产物会被打进 mod jar）。 */
+    private static boolean resourceExists(String path) {
+        return FurnaceSelfTest.class.getResource(path) != null;
+    }
+
+    /** 读一份 JSON 文本（自检里用来确认 blockstate 真的覆盖了两种 active 变体）。 */
+    private static String readResource(String path) {
+        try (var in = FurnaceSelfTest.class.getResourceAsStream(path)) {
+            return in == null ? "" : new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        } catch (java.io.IOException e) {
+            return "";
+        }
     }
 }
