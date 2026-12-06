@@ -886,50 +886,67 @@ def _reshape_top() -> Image.Image:
     return img
 
 
-def _reshape_side(front: bool = False) -> Image.Image:
-    """重塑台侧面：横向层带 + 竖向锻打纹 + 一条玉绿能量槽；`front=True` 多一个发光的插槽口。
+def _reshape_side() -> Image.Image:
+    """重塑台侧面：横向层带 + 竖向锻打纹 + 一条玉绿能量槽。
 
-    横带的分层是为了对上现有机器（锻造台/熔炉）的「有箍、有底座」的视觉语言，
-    不是随便画的条纹：y0 受光边、y3 一道凹槽、y11 能量槽、y14 底座。
+    **UV 约定**：模型照抄原版附魔台（`block/enchanting_table` → 一个 16×12×16 的方块），
+    侧面 uv 是 `[0, 4, 16, 16]`，也就是**只采样贴图下 12 行**（y=4..15），上面 4 行不显示。
+    所以分层要落在 y=4 起：受光边 4、分界凹槽 7、竖向锻打纹 8..12、能量槽 13..14、底座 15。
+    画在上 4 行里的东西不会出现，第一次就踩过这个坑（把槽画在 y=11，结果整条看不见）。
     """
     img = _img()
     for y in range(16):
         for x in range(16):
             img.putpixel((x, y), RESHAPE_STONE_MID + (255,))
     for x in range(16):
-        img.putpixel((x, 0), RESHAPE_STONE_LIGHT + (255,))     # 顶层受光
-        img.putpixel((x, 3), RESHAPE_STONE_DARK + (255,))      # 台面与箱体的分界凹槽
-        img.putpixel((x, 11), RESHAPE_JADE + (255,))           # 能量槽（亮线）
-        img.putpixel((x, 12), RESHAPE_JADE_DIM + (255,))       # 槽下阴影
-        img.putpixel((x, 14), RESHAPE_STONE_DARK + (255,))     # 底座
-        img.putpixel((x, 15), RESHAPE_STONE_DARK + (255,))
-    # 竖向锻打纹：只在 y4..y10，避免把能量槽压花
-    for x in (2, 6, 9, 13):
-        for y in range(4, 11):
+        img.putpixel((x, 4), RESHAPE_STONE_LIGHT + (255,))     # 台面正下方的受光边
+        img.putpixel((x, 7), RESHAPE_STONE_DARK + (255,))      # 台面与箱体的分界凹槽
+        img.putpixel((x, 13), RESHAPE_JADE + (255,))           # 能量槽（亮线）
+        img.putpixel((x, 14), RESHAPE_JADE_DIM + (255,))       # 槽下阴影
+        img.putpixel((x, 15), RESHAPE_STONE_DARK + (255,))     # 底座
+    # 竖向锻打纹：只在 y8..12，避免把能量槽压花
+    for x in (3, 7, 11):
+        for y in range(8, 13):
             img.putpixel((x, y), RESHAPE_STONE_DARK + (255,))
-    # 两侧边框压暗一格，方块互相挨着时才有缝
+    # 两侧压暗一格：多个台子并排时有缝
     for y in range(16):
         img.putpixel((0, y), RESHAPE_STONE_DARK + (255,))
         img.putpixel((15, y), RESHAPE_STONE_DARK + (255,))
-    if front:
-        # 正面插槽口：内凹的深色方框 + 玉绿光带，读作「把能量塞进去的地方」
-        for y in range(5, 10):
-            for x in range(4, 12):
-                img.putpixel((x, y), RESHAPE_STONE_DARK + (255,))
-        for x in range(5, 11):
-            img.putpixel((x, 6), RESHAPE_JADE + (255,))
-            img.putpixel((x, 8), RESHAPE_JADE_DIM + (255,))
-        for (cx, cy) in ((5, 7), (10, 7)):
-            img.putpixel((cx, cy), RESHAPE_JADE_HOT + (255,))
+    return img
+
+
+def _reshape_bottom() -> Image.Image:
+    """重塑台底面：深色石板 + 一圈玉绿封印环 + 四角铆钉（平时看不到，但不能是一片死黑）。"""
+    img = _img()
+    for y in range(16):
+        for x in range(16):
+            img.putpixel((x, y), RESHAPE_STONE_DARK + (255,))
+    for y in range(16):
+        for x in range(16):
+            d = math.hypot(x - 7.5, y - 7.5)
+            if 5.2 < d <= 6.0:
+                img.putpixel((x, y), RESHAPE_JADE_DIM + (255,))
+            elif d <= 1.6:
+                img.putpixel((x, y), RESHAPE_JADE_DIM + (255,))
+    for (cx, cy) in ((2, 2), (13, 2), (2, 13), (13, 13)):
+        img.putpixel((cx, cy), RESHAPE_STONE_MID + (255,))
+    # 一条受光边：底面也要有 4 色以上，否则体检判「色数 3、缺一道过渡色」
+    for i in range(16):
+        img.putpixel((i, 0), RESHAPE_STONE_LIGHT + (255,))
     return img
 
 
 def reshape_table_textures() -> dict[str, Image.Image]:
-    """重塑台三面贴图（顶 / 侧 / 正）。代码侧接入时按 `reshape_table_{top,side,front}` 引用。"""
+    """重塑台三面贴图（顶 / 侧 / 底），按原版附魔台的几何对齐。
+
+    几何（照抄 `block/enchanting_table`）：单个 element `[0,0,0] → [16,12,16]`，
+    侧面 uv `[0,4,16,16]`、顶/底 uv 取全图。所以这里只要三张 16×16，不要 `_front`：
+    附魔台这种台子四面对称、没有朝向。
+    """
     return {
         "reshape_table_top": _reshape_top(),
-        "reshape_table_side": _reshape_side(front=False),
-        "reshape_table_front": _reshape_side(front=True),
+        "reshape_table_side": _reshape_side(),
+        "reshape_table_bottom": _reshape_bottom(),
     }
 
 

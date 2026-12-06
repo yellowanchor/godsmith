@@ -663,6 +663,72 @@ def reshape_energy():
     save_animated(frames, "item/reshape_energy.png", frametime=2)
 
 
+# ---------------------------------------------------------------- 重塑台上的能量体（2026-12-06 新增）
+# 用户要「类似附魔台，但上方不渲染翻动的书，而是一团绿色能量体，会膨胀会收缩」。
+#
+# 分工（重要）：
+#   · **贴图只管「看起来像能量」**——一圈圈由亮到暗的辉光 + 三条会转的丝状能量；
+#   · **膨胀/收缩交给 Java 的 BER 做缩放**（`scale = 0.85 + 0.15*sin(t)`），不要画在贴图里：
+#     画进贴图就得重画 32 帧，而且方块实体渲染本来就带实体变换，缩放是免费的。
+#
+# 尺寸 64×64（不是 16×16）：这是实体贴图（`textures/entity/**`），原版附魔台的书就是 64×64；
+# 作为billboard 贴在 0.7 格宽的四边形上时，16×16 会被放大 4 倍，边缘全是锯齿。
+# 允许半透明：辉光必须靠 alpha 过渡，硬边圆形会像一块绿色饼干（这条是实体贴图的豁免，
+# 方块/物品贴图仍然禁止半透明，见 docs/贴图规范.md §1）。
+RESHAPE_ORB_FRAMES = 8
+RESHAPE_ORB_SIZE = 64
+
+
+def reshape_orb():
+    """重塑台上方的能量体：8 帧（丝状能量缓慢旋转 + 外圈辉光呼吸）。"""
+    size = RESHAPE_ORB_SIZE
+    c = (size - 1) / 2.0
+    core = (236, 255, 240, 255)
+    hot = (172, 246, 186, 255)
+    mid = (104, 218, 146, 255)
+    deep = (52, 170, 112, 255)
+    outer = (28, 120, 88, 210)
+    halo = (20, 92, 70, 120)
+    faint = (16, 72, 56, 60)
+    frames = []
+    for f in range(RESHAPE_ORB_FRAMES):
+        phase = 2.0 * math.pi * f / RESHAPE_ORB_FRAMES
+        img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+        px = img.load()
+        # 主体：由内到外的六档同心圆；外两档用棋盘 dither 打散边缘
+        for y in range(size):
+            for x in range(size):
+                r = math.hypot(x - c, y - c)
+                if r <= 8.0:
+                    color = core
+                elif r <= 15.0:
+                    color = hot
+                elif r <= 22.0:
+                    color = mid
+                elif r <= 27.0:
+                    color = deep
+                elif r <= 30.0:
+                    color = outer
+                elif r <= 31.6:
+                    color = halo if ((x + y + f) % 2 == 0) else faint
+                else:
+                    continue
+                px[x, y] = color
+        # 三条丝状能量：从核心往外甩的螺旋，随帧旋转（读作「在流动」而不是「一团死光」）
+        for arm in range(3):
+            base = phase + arm * (2.0 * math.pi / 3.0)
+            for step in range(16):
+                t = step / 15.0
+                r = 10.0 + t * 16.0
+                angle = base + t * 1.9
+                x = int(round(c + math.cos(angle) * r))
+                y = int(round(c + math.sin(angle) * r))
+                if 0 <= x < size and 0 <= y < size:
+                    px[x, y] = hot if t < 0.45 else mid
+        frames.append(img)
+    save_animated(frames, "entity/reshape_orb.png", frametime=3)
+
+
 # ---------------------------------------------------------------- 炉渣（2026-12-06 重画）
 # 旧版是「一团灰绿色不规则形状 + 一点绿高光」，看不出是「炼废的渣」。
 # 新版按真实炉渣画：多孔的深色渣块（表面有气孔）+ 2 粒还没凉透的余烬 + 一点锈红边。
@@ -2585,6 +2651,7 @@ def main():
     primordial_metal()
     word_spirit()
     reshape_energy()
+    reshape_orb()
     slag()
     reinforcement_stones()
     forge_anvil_textures()
