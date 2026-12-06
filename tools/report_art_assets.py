@@ -51,6 +51,19 @@ DOC_OUT = ROOT / "docs" / "美术资产清单.md"
 # 在 dev 环境里真正被加载的是 build/resources/main，源目录没同步时报告会误导人
 BUILT_RES = ROOT / "build" / "resources" / "main" / "assets" / "godsmith"
 
+# 「在原版贴图上改造」的贴图：原版本身就带十几档灰/橙，强行压到 4–6 色会和我们旁边
+# 真正使用它们的原版方块（高炉、熔岩）割裂。这类只豁免「色数」一条，尺寸/缺贴图/
+# mcmeta 照旧判定。新增这类贴图时把 id 加进来，并在 docs/贴图规范.md §1 的豁免表登记。
+VANILLA_DERIVED_TEX = {
+    "block/material_furnace_core_front",
+    "block/material_furnace_core_front_off",
+    "block/material_furnace_core_back",
+    "block/material_furnace_core_side",
+    "block/material_furnace_core_top",
+    "block/true_fire_lava_still",
+    "block/true_fire_lava_flow",
+}
+
 
 # ---------------------------------------------------------------- 基础工具
 
@@ -453,12 +466,18 @@ def audit() -> dict:
             #   「四边深色描边」只当参考值（border_dark 列），不升级为问题：
             #   模板、板材、灯具这类"有框的东西"本来就该有边。
             strict = kind == "item"
-            if info["colors"] <= 2:
-                f.append(f"P1 近似纯色（色数 {info['colors']}）")
-            elif info["colors"] == 3:
-                f.append(f"P2 色数偏少 3（规范 4–6，缺高光或暗部）")
-            if info["colors"] >= 14:
-                f.append(f"P2 色数 {info['colors']} 偏多（规范 4–6）")
+            vanilla_derived = path in VANILLA_DERIVED_TEX
+            if vanilla_derived:
+                # 原版改造贴图（高炉正面、熔岩重染色…）继承原版的十几档灰/橙，
+                # 压到 4-6 色反而和旁边的原版方块割裂 —— 只豁免「色数」这一条。
+                f.append(f"（原版改造贴图：色数 {info['colors']} 不计入判定）")
+            else:
+                if info["colors"] <= 2:
+                    f.append(f"P1 近似纯色（色数 {info['colors']}）")
+                elif info["colors"] == 3:
+                    f.append(f"P2 色数偏少 3（规范 4–6，缺高光或暗部）")
+                if info["colors"] >= 14:
+                    f.append(f"P2 色数 {info['colors']} 偏多（规范 4–6）")
             if strict and info["top_share"] >= 0.85:
                 f.append(f"P1 单色平面占 {info['top_share']:.0%}（疑似占位）")
             if strict and info["black"] >= 0.15:

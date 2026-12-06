@@ -118,84 +118,122 @@ def forging_hammer():
     save(img, "item/forging_hammer.png")
 
 
-# ---------------------------------------------------------------- 锻造模板（优化后定稿）
-# 调色板按 docs/贴图规范.md：深灰金属板 + 青色符文 + 一点金色描边，共 10 色（含透明）。
-AFFIX_TEMPLATE_PALETTE = {
-    ".": (0, 0, 0, 0),
-    "A": (32, 138, 150, 255),
-    "B": (78, 78, 90, 255),
-    "C": (79, 224, 224, 255),
-    "D": (104, 104, 116, 255),
-    "E": (132, 132, 144, 255),
-    "F": (150, 110, 24, 255),
-    "G": (150, 245, 246, 255),
-    "H": (160, 160, 172, 255),
-    "I": (186, 186, 198, 255),
-    "J": (216, 174, 60, 255),
-}
-AFFIX_TEMPLATE_ROWS = [
-    "................",
-    "......II........",
-    "......IHIIII....",
-    "......IHHHHHID..",
-    "......IHHHHHHDD.",
-    "......GGGGGGHDD.",
-    "......CCCCCAHDD.",
-    "......AAAAAAHDD.",
-    ".....IHHCAHHHDD.",
-    ".....IHHCAHHHDD.",
-    ".....IHHCAJFHDD.",
-    ".....IHHCAHHEBD.",
-    ".....IHACABBBBB.",
-    ".....IHEBBBB....",
-    ".....BBBBB......",
-    "......B.........",
-]
+# ---------------------------------------------------------------- 锻造模板（2026-12-06 重画）
+# 旧版是「一张斜放的灰色板 + 一道青色线」，放大看像贴纸。
+# 新版按「锻造模具」画：深灰钢板 + 一圈倒角 + 内凹的模腔 + 模腔里的铁砧符文。
+# 恰好 6 色（edge / plate / hi / recess / rune / rune_dim），符合 4-6 色规范。
+TEMPLATE_EDGE = (44, 44, 54, 255)
+TEMPLATE_PLATE = (104, 104, 116, 255)
+TEMPLATE_HI = (144, 144, 158, 255)
+TEMPLATE_RECESS = (66, 66, 78, 255)
+TEMPLATE_RUNE = (79, 224, 224, 255)
+TEMPLATE_RUNE_DIM = (32, 138, 150, 255)
 
 
 def affix_template():
-    """锻造模板：斜放的深色金属板 + 青色符文，参照原版锻造模板的构图。"""
+    """锻造模板：深灰模具钢板 + 内凹模腔 + 铁砧符文。"""
     img = new_image()
-    from_rows(img, AFFIX_TEMPLATE_ROWS, AFFIX_TEMPLATE_PALETTE)
+    px = img.load()
+
+    def put(x, y, color):
+        px[x, y] = color
+
+    # 钢板本体 x1..x14 / y2..y13
+    for y in range(2, 14):
+        for x in range(1, 15):
+            put(x, y, TEMPLATE_PLATE)
+    # 外圈 1px 暗边
+    for x in range(1, 15):
+        put(x, 2, TEMPLATE_EDGE)
+        put(x, 13, TEMPLATE_EDGE)
+    for y in range(2, 14):
+        put(1, y, TEMPLATE_EDGE)
+        put(14, y, TEMPLATE_EDGE)
+    # 倒角：左上受光、右下背光（各 1px，叠第二层就变成「两块板套着」）
+    for x in range(2, 14):
+        put(x, 3, TEMPLATE_HI)
+        put(x, 12, TEMPLATE_EDGE)
+    for y in range(3, 13):
+        put(2, y, TEMPLATE_HI)
+        put(13, y, TEMPLATE_EDGE)
+    # 内凹模腔 x4..x11 / y5..y10
+    for y in range(5, 11):
+        for x in range(4, 12):
+            put(x, y, TEMPLATE_RECESS)
+    # 模腔里的铁砧符文：顶面横梁（宽）→ 细腰（窄）→ 底座（中宽）
+    for x in range(5, 11):
+        put(x, 5, TEMPLATE_RUNE)          # 砧面
+    put(5, 6, TEMPLATE_RUNE_DIM)          # 左端切角
+    put(10, 6, TEMPLATE_RUNE_DIM)         # 右端切角
+    for x in range(7, 9):
+        put(x, 6, TEMPLATE_RUNE)
+        put(x, 7, TEMPLATE_RUNE_DIM)      # 细腰
+    for x in range(5, 11):
+        put(x, 8, TEMPLATE_RUNE)          # 底座
+    for x in range(6, 10):
+        put(x, 9, TEMPLATE_RUNE_DIM)      # 底座厚度
+    # 四角铆钉：左上亮、右下暗
+    put(3, 4, TEMPLATE_HI)
+    put(12, 4, TEMPLATE_EDGE)
+    put(3, 11, TEMPLATE_HI)
+    put(12, 11, TEMPLATE_EDGE)
+
+    colors = {p for p in img.get_flattened_data() if p[3] > 0}
+    assert 4 <= len(colors) <= 6, f"affix_template 色数 {len(colors)} 不在 4-6 之间"
     save(img, "item/affix_template.png")
 
 
-# ---------------------------------------------------------------- 保护护符（优化后定稿）
-# 金色圆牌 + 中央青色宝石 + 顶部挂环。
-PROTECTION_CHARM_PALETTE = {
-    ".": (0, 0, 0, 0),
-    "A": (32, 138, 150, 255),
-    "B": (78, 78, 90, 255),
-    "C": (79, 224, 224, 255),
-    "D": (150, 110, 24, 255),
-    "E": (150, 245, 246, 255),
-    "F": (216, 174, 60, 255),
-    "G": (242, 214, 140, 255),
-}
-PROTECTION_CHARM_ROWS = [
-    ".......GF.......",
-    ".......FD.......",
-    "................",
-    ".......FF.......",
-    ".....GGGGGG.....",
-    "....GBBBBBBF....",
-    "...FGBBECBBBF...",
-    "...FGBBEABBBF...",
-    "...FGBBCBBBBF...",
-    "...FGBBBBBBBF...",
-    "....FBBBBBBD....",
-    ".....FBBBBD.....",
-    "......FFFD......",
-    "................",
-    "................",
-    "................",
-]
+# ---------------------------------------------------------------- 保护护符（2026-12-06 重画）
+# 旧版是「金环 + 中间一块压暗的色块」，远看像一枚旧铜钱，读不出「护符」。
+# 新版用极坐标算：外金环（左上受光、右下背光）+ 内嵌青色菱形宝石（带高光棱）+ 顶端挂环。
+# 恰好 6 色。
+CHARM_GOLD_DK = (150, 110, 24, 255)
+CHARM_GOLD = (216, 174, 60, 255)
+CHARM_GOLD_HI = (242, 214, 140, 255)
+CHARM_GEM = (79, 224, 224, 255)
+CHARM_GEM_HI = (176, 248, 248, 255)
+CHARM_GEM_DK = (28, 128, 140, 255)
 
 
 def protection_charm():
-    """保护护符：金色圆牌 + 青色宝石 + 顶部挂环。"""
+    """保护护符：金色圆环 + 青色宝石 + 顶部挂环。"""
     img = new_image()
-    from_rows(img, PROTECTION_CHARM_ROWS, PROTECTION_CHARM_PALETTE)
+    px = img.load()
+
+    def put(x, y, color):
+        px[x, y] = color
+
+    # 挂环：两根 1px 竖杆 + 顶上一格亮金，像穿过一条链子
+    put(7, 1, CHARM_GOLD_HI)
+    put(8, 1, CHARM_GOLD)
+    put(7, 2, CHARM_GOLD)
+    put(8, 2, CHARM_GOLD_DK)
+
+    for y in range(16):
+        for x in range(16):
+            dx, dy = x - 7.5, y - 7.5
+            d2 = dx * dx + dy * dy
+            if 17.0 <= d2 <= 28.0:
+                # 金环：左上 1/4 提亮、右下 1/4 压暗，中间保持基色
+                if dx + dy < -3.0:
+                    put(x, y, CHARM_GOLD_HI)
+                elif dx + dy > 3.0:
+                    put(x, y, CHARM_GOLD_DK)
+                else:
+                    put(x, y, CHARM_GOLD)
+            elif d2 < 17.0:
+                # 内嵌宝石：菱形（曼哈顿距离），中心两格高光当棱面
+                m = abs(dx) + abs(dy)
+                if m <= 1.5:
+                    put(x, y, CHARM_GEM_HI)
+                elif m <= 4.0:
+                    # 上半亮、下半暗，宝石才有体积
+                    put(x, y, CHARM_GEM if dy <= 0.5 else CHARM_GEM_DK)
+                else:
+                    put(x, y, CHARM_GEM_DK)
+
+    colors = {p for p in img.get_flattened_data() if p[3] > 0}
+    assert 4 <= len(colors) <= 6, f"protection_charm 色数 {len(colors)} 不在 4-6 之间"
     save(img, "item/protection_charm.png")
 
 
@@ -374,23 +412,71 @@ AFFIX_CODEX_ROWS = [
 ]
 
 # 书壳/书页固定色；宝石（g）由稀有度决定
-CODEX_SHELL = (46, 38, 58, 255)
-CODEX_SHELL_DARK = (30, 24, 38, 255)
+# 2026-12-06 第二版把色阶抬亮一档：原来的 46/30/74 在背包 1:1 缩放下会糊成一块黑，
+# 提亮后书脊（亮）与封面（中）才区分得开，宝石也跳得出来。
+CODEX_SHELL = (74, 62, 96, 255)
+CODEX_SHELL_DARK = (44, 36, 58, 255)
+CODEX_SHELL_LIGHT = (108, 92, 136, 255)
 CODEX_PAGE = (222, 214, 194, 255)
 CODEX_PAGE_SHADE = (186, 176, 154, 255)
 
 
+def _codex_grid() -> list[list[str]]:
+    """
+    书灵图标的字符网格（16x16）。
+
+    2026-12-06 两次重画：旧版是「10x10 平面方块 + 中间一颗色点」，读不出书；
+    第二版加了书脊与书页，但四角是直角、宝石是个十字，缩到背包里像一张带标签的卡片。
+    最终版：左上角削掉两格做圆角、书脊 2px 且比外框亮一档、右侧 2px 书页带三道纸纹、
+    封面中央一颗菱形宝石（左上角一格高光）。16px 下这几个特征缺一个就认不出是书。
+    """
+    rows = [["."] * 16 for _ in range(16)]
+    # 封面主体 x2..x12 / y2..y11
+    for y in range(2, 12):
+        for x in range(2, 13):
+            rows[y][x] = "c"
+    # 书脊 x2..x3：比外框亮一档，能把「脊」和「边」分开
+    for y in range(3, 11):
+        rows[y][2] = "s"
+        rows[y][3] = "s"
+    # 书页 x11..x12：左列纸色、右列深色当侧面（只留 6 色，纸纹也用深色画）
+    for y in range(3, 11):
+        rows[y][11] = "p"
+        rows[y][12] = "d"
+    # 上沿受光 / 下沿背光
+    for x in range(4, 11):
+        rows[2][x] = "s"
+        rows[11][x] = "d"
+    # 圆角：左上、左下、右上、右下各削一格，秒变「有厚度的物件」
+    rows[2][2] = rows[2][12] = "."
+    rows[11][2] = rows[11][12] = "."
+    # 书页纸纹：三道短横线，间隔 3 行
+    for y in (4, 7, 10):
+        rows[y][11] = "d"   # 纸纹：深色短线，间隔 3 行
+    # 宝石：4 行菱形，中心两格最亮
+    rows[5][6] = rows[5][7] = "g"
+    rows[6][5] = rows[6][6] = rows[6][7] = rows[6][8] = "g"
+    rows[7][5] = rows[7][6] = rows[7][7] = rows[7][8] = "g"
+    rows[8][6] = rows[8][7] = "g"
+    rows[5][6] = "G"   # 左上角一格高光，宝石才有棱面
+    return rows
+
+
 def affix_codex(rarity: str, gem: tuple) -> None:
-    """画一张书灵图标：深色书壳 + 稀有度色宝石。"""
+    """画一张书灵图标：深色书壳 + 书页 + 稀有度色宝石（每张 6 色）。"""
     palette = {
-        ".": (0, 0, 0, 0),  # 透明：from_rows 遇到 alpha=0 会跳过，保留画布原样
-        "#": CODEX_SHELL,
-        "w": CODEX_PAGE,
-        "p": CODEX_PAGE_SHADE,
+        ".": (0, 0, 0, 0),          # 透明：from_rows 遇到 alpha=0 会跳过，保留画布原样
+        "d": CODEX_SHELL_DARK,      # 下沿 / 书页侧面 / 纸纹
+        "s": CODEX_SHELL_LIGHT,     # 书脊与上沿高光（同一色，省一格色阶）
+        "c": CODEX_SHELL,           # 封面
+        "p": CODEX_PAGE,            # 书页
         "g": gem,
+        "G": tuple(min(255, int(v * 1.35)) for v in gem[:3]) + (255,),   # 宝石左上高光
     }
     img = new_image()
-    from_rows(img, AFFIX_CODEX_ROWS, palette)
+    from_rows(img, _codex_grid(), palette)
+    colors = {px for px in img.get_flattened_data() if px[3] > 0}
+    assert 4 <= len(colors) <= 6, f"affix_codex_{rarity} 色数 {len(colors)} 不在 4-6 之间"
     save(img, f"item/affix_codex_{rarity}.png")
 
 
@@ -439,33 +525,6 @@ WORD_SPIRIT_PALETTE = {
 }
 
 # 炉渣 = 回炉失败的黑绿石块：不规则、有裂纹，捡起来像碎渣
-SLAG_ROWS = [
-    "................",
-    "................",
-    "................",
-    "....###.........",
-    "...##s###...###.",
-    "..##sss###.##s#.",
-    "..##ssss###ss##.",
-    "...###w#s###s##.",
-    "....######w###..",
-    ".....#####ss#...",
-    "......#######...",
-    "................",
-    "................",
-    "................",
-    "................",
-    "................",
-]
-
-SLAG_PALETTE = {
-    ".": (0, 0, 0, 0),
-    "#": (58, 62, 52, 255),        # 外层暗绿灰
-    "s": (86, 92, 74, 255),        # 内部稍亮（受光面）
-    "w": (52, 128, 92, 255),       # 残留的绿色淬火痕迹（唯一的高饱和色）
-}
-
-
 def word_spirit():
     """
     言灵：词条强化的唯一消耗品。一枚发光符文菱形（日程第 2 条「言灵等材质重绘」）。
@@ -510,10 +569,52 @@ def word_spirit():
     save(img, "item/word_spirit.png")
 
 
+# ---------------------------------------------------------------- 炉渣（2026-12-06 重画）
+# 旧版是「一团灰绿色不规则形状 + 一点绿高光」，看不出是「炼废的渣」。
+# 新版按真实炉渣画：多孔的深色渣块（表面有气孔）+ 2 粒还没凉透的余烬 + 一点锈红边。
+SLAG_DARK = (44, 40, 34, 255)
+SLAG_MID = (70, 62, 50, 255)
+SLAG_LIGHT = (98, 86, 68, 255)
+SLAG_RUST = (124, 74, 42, 255)
+SLAG_EMBER = (206, 116, 48, 255)
+
+
 def slag():
-    """炉渣：回炉失败的产物，能吃也能施肥。"""
+    """炉渣：多孔黑渣块 + 余烬点，回炉失败的产物。"""
     img = new_image()
-    from_rows(img, SLAG_ROWS, SLAG_PALETTE)
+    px = img.load()
+
+    def put(x, y, color):
+        px[x, y] = color
+
+    # 渣块轮廓：三个圆叠在一起，读起来是不规则的一坨（不是圆饼也不是方块）
+    blobs = ((5.5, 8.0, 3.4), (9.5, 7.0, 3.6), (7.5, 10.8, 3.0))
+    for y in range(16):
+        for x in range(16):
+            inside = any((x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 <= r * r for cx, cy, r in blobs)
+            if not inside:
+                continue
+            # 左上受光、右下背光：按「相对渣块中心的方向」分三档
+            dx, dy = (x + 0.5) - 7.5, (y + 0.5) - 8.0
+            if dx + dy < -3.0:
+                put(x, y, SLAG_LIGHT)
+            elif dx + dy > 3.5:
+                put(x, y, SLAG_DARK)
+            else:
+                put(x, y, SLAG_MID)
+
+    # 气孔：三处 1~2px 的深坑，是「渣」最直观的特征
+    for x, y in ((5, 7), (6, 7), (10, 9), (8, 11)):
+        put(x, y, SLAG_DARK)
+    # 铁锈边：贴着轮廓的两处偏红
+    for x, y in ((4, 9), (9, 12)):
+        put(x, y, SLAG_RUST)
+    # 两粒余烬：一亮一暗，位置错开，避免看起来像两只眼睛
+    put(10, 6, SLAG_EMBER)
+    put(6, 10, SLAG_EMBER)
+
+    colors = {p for p in img.get_flattened_data() if p[3] > 0}
+    assert 4 <= len(colors) <= 6, f"slag 色数 {len(colors)} 不在 4-6 之间"
     save(img, "item/slag.png")
 
 def enhancement_table_gui():
@@ -2121,9 +2222,223 @@ def material_furnace_core() -> None:
     save(img, "block/material_furnace_core.png")
 
 
+# ---------------------------------------------------------------- 强化石（2026-12-06 重画）
+# 旧版五档只换了配色、造型完全一样，玩家在背包里分不出「上品」和「极品」。
+# 新版保持同一个菱形轮廓（同一套字符几何方便对照），但每一档多一道工艺：
+#   下品 粗胚      —— 缺角、只有 3 档明暗（就是「没加工过的石头」）
+#   中品 打磨      —— 完整轮廓 + 中心一点亮核
+#   上品 切面      —— 中心十字刻面（两条暗线）
+#   极品 内星      —— 四角星芒 + 亮核
+#   终极 环纹      —— 内环 + 双星 + 两点外溢微光（唯一带画外光的档）
+REINFORCEMENT_TIERS = [
+    ("stone_inferior", (140, 140, 150), (88, 88, 100), (176, 176, 186)),
+    ("stone_common", (70, 136, 58), (36, 84, 28), (122, 180, 96)),
+    ("stone_superior", (58, 104, 196), (28, 56, 120), (128, 168, 244)),
+    ("stone_exquisite", (146, 78, 206), (82, 34, 128), (200, 148, 244)),
+    ("stone_ultimate", (216, 92, 60), (132, 44, 28), (248, 176, 108)),
+]
+# 菱形轮廓：自上而下每行的左右边界（x0, x1），共 10 行
+STONE_SPAN = [(7, 8), (6, 9), (5, 10), (4, 11), (3, 12), (3, 12), (4, 11), (5, 10), (6, 9), (7, 8)]
+
+
+def _shade_rgb(color, factor):
+    """把 RGB 乘一个系数并夹到 0-255（强化石用，返回带 alpha 的 4 元组）。"""
+    r, g, b = color
+    return (min(255, int(r * factor)), min(255, int(g * factor)), min(255, int(b * factor)), 255)
+
+
+def reinforcement_stone(tier: str, base, dark, light) -> None:
+    """按档位画一颗强化石。五档共用轮廓，靠「工艺」而不是只靠颜色区分。"""
+    img = new_image()
+    px = img.load()
+    accent = _shade_rgb(light, 1.18)   # 高光/星芒：比受光色再亮一档
+
+    for i, (x0, x1) in enumerate(STONE_SPAN):
+        y = 3 + i
+        for x in range(x0, x1 + 1):
+            px[x, y] = base + (255,)
+        px[x0, y] = light + (255,)                      # 左侧受光
+        px[x1, y] = dark + (255,)                       # 右侧背光
+        if x1 - 1 > x0:
+            px[x1 - 1, y] = _shade_rgb(base, 0.90)      # 倒数第二列过渡，三档转面才像石头
+
+    # 上下尖角压暗，轮廓才不糊
+    for x in (7, 8):
+        px[x, 3] = light + (255,)
+        px[x, 12] = dark + (255,)
+
+    if tier == "stone_inferior":
+        # 粗胚：敲掉左上与右下各一格，看起来「没打磨」
+        px[6, 4] = (0, 0, 0, 0)
+        px[9, 11] = (0, 0, 0, 0)
+        px[5, 6] = accent      # 缺角旁边留一点断口高光，粗胚也要有 4 色
+    elif tier == "stone_common":
+        px[7, 7] = accent
+        px[8, 8] = accent
+    elif tier == "stone_superior":
+        for i in range(3):
+            px[7 - i, 7 - i] = dark + (255,)
+            px[8 + i, 8 + i] = dark + (255,)
+        px[7, 7] = accent
+        px[8, 8] = accent
+    elif tier == "stone_exquisite":
+        # 四角星芒：中心两格亮核 + 上下左右各探出一格
+        for x, y in ((7, 6), (8, 6), (6, 7), (9, 7), (6, 8), (9, 8), (7, 9), (8, 9)):
+            px[x, y] = accent
+        px[7, 7] = px[8, 8] = (255, 255, 255, 255)
+    elif tier == "stone_ultimate":
+        # 内环（离轮廓 1px 的一圈暗色）+ 中心亮核 + 两点外溢微光
+        for y, x0, x1 in ((4, 6, 9), (5, 5, 10), (6, 4, 11), (7, 4, 11),
+                          (8, 5, 10), (9, 6, 9)):
+            px[x0, y] = dark + (255,)
+            px[x1, y] = dark + (255,)
+        px[7, 7] = px[8, 8] = accent
+        px[7, 8] = px[8, 7] = accent
+        px[11, 5] = accent
+        px[4, 10] = accent
+
+    colors = {p for p in img.get_flattened_data() if p[3] > 0}
+    assert 4 <= len(colors) <= 6, f"{tier} 色数 {len(colors)} 不在 4-6 之间"
+    save(img, f"item/{tier}.png")
+
+
+def reinforcement_stones() -> None:
+    """五档一次性生成（assets 里的正式产物）。"""
+    for tier, base, dark, light in REINFORCEMENT_TIERS:
+        reinforcement_stone(tier, base, dark, light)
+
+
+# ---------------------------------------------------------------- 装备锻造台（2026-12-06 重画）
+# 模型 forge_anvil 是三个叠起来的盒子，侧面贴图被 UV 切成三条横带：
+#   y=3..6 顶板边缘 / y=6..12 砧腰 / y=12..16 底座（见 models/block/forge_anvil.json）。
+# 所以侧面必须「顺着高度」设计：三条带各有自己的明暗与分界，整体才像一个砧子。
+ANVIL_HI = (172, 176, 186, 255)
+ANVIL_IRON = (134, 138, 148, 255)
+ANVIL_MID = (104, 108, 118, 255)
+ANVIL_DARK = (76, 80, 90, 255)
+ANVIL_BRASS = (198, 150, 54, 255)
+ANVIL_BRASS_HI = (236, 196, 104, 255)
+
+
+def forge_anvil_textures() -> None:
+    """装备锻造台三面：砧面（顶）/ 砧身（侧）/ 底座（底）。"""
+    # ---- 顶面：被打磨过的砧面，中间一块亮钢、四周暗边、左侧一个砧角
+    top = new_image()
+    px = top.load()
+    for y in range(16):
+        for x in range(16):
+            px[x, y] = ANVIL_MID
+    for x in range(1, 15):
+        px[x, 0] = ANVIL_DARK
+        px[x, 15] = ANVIL_DARK
+    for y in range(1, 15):
+        px[0, y] = ANVIL_DARK
+        px[15, y] = ANVIL_DARK
+    # 砧面钢板：x2..x13 / y2..y13，上/左提亮、下/右压暗
+    for y in range(2, 14):
+        for x in range(2, 14):
+            px[x, y] = ANVIL_IRON
+    for x in range(2, 14):
+        px[x, 2] = ANVIL_HI
+        px[x, 13] = ANVIL_DARK
+    for y in range(2, 14):
+        px[2, y] = ANVIL_HI
+        px[13, y] = ANVIL_DARK
+    # 锤痕：两处浅凹（用 mid 而不是纯暗，免得看起来像破洞）
+    for x, y in ((5, 5), (6, 5), (9, 9), (10, 9), (9, 10), (10, 10)):
+        px[x, y] = ANVIL_MID
+    # 左侧砧角缺口 + 右侧两个黄铜铆钉
+    for y in range(6, 10):
+        px[1, y] = ANVIL_BRASS if y in (7, 8) else ANVIL_DARK
+    px[12, 4] = ANVIL_BRASS_HI
+    px[12, 11] = ANVIL_BRASS
+    save(top, "block/forge_anvil_top.png")
+
+    # ---- 侧面：三条横带（顶板 / 砧腰 / 底座）
+    side = new_image()
+    px = side.load()
+
+    def row(y, color, x0=0, x1=15):
+        for x in range(x0, x1 + 1):
+            px[x, y] = color
+
+    # 顶板边缘带 y3..y5：受光钢面 + 底部分界线
+    row(3, ANVIL_IRON)
+    row(4, ANVIL_HI)
+    row(5, ANVIL_DARK)
+    for x in (7, 8):
+        px[x, 4] = ANVIL_BRASS_HI          # 顶板中间的黄铜铆钉
+    # 砧腰 y6..y11：竖向锻打纹（每 2px 换一次明暗），两侧留暗边
+    for y in range(6, 12):
+        for x in range(16):
+            px[x, y] = ANVIL_MID if (x // 2) % 2 == 0 else ANVIL_DARK
+        px[0, y] = ANVIL_DARK
+        px[15, y] = ANVIL_DARK
+    # 底座 y12..y15：一条黄铜箍 + 底沿暗
+    row(12, ANVIL_BRASS)
+    row(13, ANVIL_MID)
+    row(14, ANVIL_IRON)
+    row(15, ANVIL_DARK)
+    # 上两行（y0..y2）在模型里不采样，仍铺底色，避免有人单独看整张图时突兀
+    row(0, ANVIL_MID)
+    row(1, ANVIL_IRON)
+    row(2, ANVIL_MID)
+    save(side, "block/forge_anvil_side.png")
+
+    # ---- 底面：看不见的一面，只交代「这是个铸铁底座」
+    bottom = new_image()
+    px = bottom.load()
+    for y in range(16):
+        for x in range(16):
+            px[x, y] = ANVIL_MID if (x + y) % 4 < 2 else ANVIL_DARK
+    for x in range(16):
+        px[x, 0] = ANVIL_DARK
+        px[x, 15] = ANVIL_DARK
+    # 中间一道受光缝，底面也要有 4 色以上（否则体检判「缺高光或暗部」）
+    for x in range(16):
+        px[x, 7] = ANVIL_IRON
+    for y in (4, 11):
+        for x in (4, 11):
+            px[x, y] = ANVIL_BRASS
+    save(bottom, "block/forge_anvil_bottom.png")
+
+
+# ---------------------------------------------------------------- 熔炉核心「熄火」正面（2026-12-06 新增）
+# 用户要求：炉内是否在处理物品要一眼看出来。做法是同一张高炉正面出两版——
+# 有火（material_furnace_core_front）与熄火（本次新增），由方块状态切换。
+# 熄火版把原来发橙光的格栅换成「冷灰炭床」，下沿岩浆缝换成暗色渣壳。
+def material_furnace_core_front_off():
+    """熔炉核心正面（未熔炼）：格栅里的火熄灭，只剩冷灰与渣壳。"""
+    img = vanilla_texture("block/blast_furnace_front.png")
+    px = img.load()
+    ash_cold = (86, 80, 72, 255)
+    ash = (58, 54, 50, 255)
+    crust = (44, 40, 38, 255)
+    # 中部格栅 x3..x12 / y5..y11：原本偏暗的格子换成冷灰（不再发光）
+    for y in range(5, 12):
+        for x in range(3, 13):
+            current = px[x, y]
+            if current[3] == 0:
+                continue
+            if sum(current[:3]) < 420:
+                if (x * 3 + y * 5) % 7 == 0:
+                    px[x, y] = ash_cold
+                elif (x + y) % 3 == 0:
+                    px[x, y] = ash
+                else:
+                    px[x, y] = crust
+    # 下沿原本的岩浆缝 → 冷却后的渣壳
+    for x in range(4, 12):
+        px[x, 12] = crust if x % 3 else ash
+    colors = {p for p in img.get_flattened_data() if p[3] > 0}
+    # 这张是「在原版高炉正面上改的」，原版本身就带十几档灰，所以不做 4-6 色断言，
+    # 只防意外把它画成渐变（超过 24 色说明改坏了）。
+    assert len(colors) <= 24, f"material_furnace_core_front_off 色数 {len(colors)} 偏多"
+    save(img, "block/material_furnace_core_front_off.png")
+
+
 def main():
     print("生成神匠占位贴图……")
-    reinforcement_stone()
     forging_hammer()
     affix_template()
     protection_charm()
@@ -2144,12 +2459,15 @@ def main():
     primordial_metal()
     word_spirit()
     slag()
+    reinforcement_stones()
+    forge_anvil_textures()
     tabletop_top()
     enhancement_table_gui()
     true_fire_shard()
     true_fire_lava()
     truefire_magma_block()
     material_furnace_core_front()
+    material_furnace_core_front_off()
     material_furnace_core_side()
     material_furnace_core_back()
     material_furnace_core_top()
