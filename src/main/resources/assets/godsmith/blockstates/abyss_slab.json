@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "godsmith:block/abyss_slab"
+    },
+    "type=double": {
+      "model": "godsmith:block/abyss_block"
+    },
+    "type=top": {
+      "model": "godsmith:block/abyss_slab_top"
+    }
+  }
+}

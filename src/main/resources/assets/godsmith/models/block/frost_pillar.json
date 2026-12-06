@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "side": "godsmith:block/frost_pillar_side",
+    "end": "godsmith:block/frost_pillar_top"
+  }
+}

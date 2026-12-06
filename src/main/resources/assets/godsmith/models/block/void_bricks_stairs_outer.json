@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/outer_stairs",
+  "textures": {
+    "bottom": "godsmith:block/void_bricks",
+    "top": "godsmith:block/void_bricks",
+    "side": "godsmith:block/void_bricks"
+  }
+}

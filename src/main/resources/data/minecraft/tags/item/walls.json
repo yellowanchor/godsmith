@@ -9,6 +9,24 @@
     "godsmith:truefire_tiles_wall",
     "godsmith:rusted_iron_wall",
     "godsmith:rusted_iron_bricks_wall",
-    "godsmith:rusted_iron_tiles_wall"
+    "godsmith:rusted_iron_tiles_wall",
+    "godsmith:brass_wall",
+    "godsmith:brass_bricks_wall",
+    "godsmith:brass_tiles_wall",
+    "godsmith:starfall_wall",
+    "godsmith:starfall_bricks_wall",
+    "godsmith:starfall_tiles_wall",
+    "godsmith:frost_wall",
+    "godsmith:frost_bricks_wall",
+    "godsmith:frost_tiles_wall",
+    "godsmith:abyss_wall",
+    "godsmith:abyss_bricks_wall",
+    "godsmith:abyss_tiles_wall",
+    "godsmith:void_wall",
+    "godsmith:void_bricks_wall",
+    "godsmith:void_tiles_wall",
+    "godsmith:bone_wall",
+    "godsmith:bone_bricks_wall",
+    "godsmith:bone_tiles_wall"
   ]
 }

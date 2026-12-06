@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/outer_stairs",
+  "textures": {
+    "bottom": "godsmith:block/frost_block",
+    "top": "godsmith:block/frost_block",
+    "side": "godsmith:block/frost_block"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=y": {
+      "model": "godsmith:block/abyss_pillar"
+    },
+    "axis=z": {
+      "model": "godsmith:block/abyss_pillar",
+      "x": 90
+    },
+    "axis=x": {
+      "model": "godsmith:block/abyss_pillar",
+      "x": 90,
+      "y": 90
+    }
+  }
+}

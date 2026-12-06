@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/slab_top",
+  "textures": {
+    "bottom": "godsmith:block/starfall_block",
+    "top": "godsmith:block/starfall_block",
+    "side": "godsmith:block/starfall_block"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "side": "godsmith:block/abyss_pillar_side",
+    "end": "godsmith:block/abyss_pillar_top"
+  }
+}

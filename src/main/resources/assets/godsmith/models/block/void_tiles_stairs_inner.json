@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/inner_stairs",
+  "textures": {
+    "bottom": "godsmith:block/void_tiles",
+    "top": "godsmith:block/void_tiles",
+    "side": "godsmith:block/void_tiles"
+  }
+}

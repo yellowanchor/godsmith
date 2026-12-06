@@ -49,48 +49,8 @@ public final class BlockSetSelfTest {
 
     private static Map<String, DeferredBlock<? extends Block>> blocks() {
         Map<String, DeferredBlock<? extends Block>> map = new LinkedHashMap<>();
-        map.put("obsidian_block", ModBlocks.OBSIDIAN_BLOCK);
-        map.put("obsidian_bricks", ModBlocks.OBSIDIAN_BRICKS);
-        map.put("obsidian_tiles", ModBlocks.OBSIDIAN_TILES);
-        map.put("obsidian_pillar", ModBlocks.OBSIDIAN_PILLAR);
-        map.put("obsidian_chiseled", ModBlocks.OBSIDIAN_CHISELED);
-        map.put("obsidian_slab", ModBlocks.OBSIDIAN_SLAB);
-        map.put("obsidian_stairs", ModBlocks.OBSIDIAN_STAIRS);
-        map.put("obsidian_wall", ModBlocks.OBSIDIAN_WALL);
-        map.put("truefire_block", ModBlocks.TRUEFIRE_BLOCK);
-        map.put("truefire_bricks", ModBlocks.TRUEFIRE_BRICKS);
-        map.put("truefire_tiles", ModBlocks.TRUEFIRE_TILES);
-        map.put("truefire_pillar", ModBlocks.TRUEFIRE_PILLAR);
-        map.put("truefire_chiseled", ModBlocks.TRUEFIRE_CHISELED);
-        map.put("truefire_slab", ModBlocks.TRUEFIRE_SLAB);
-        map.put("truefire_stairs", ModBlocks.TRUEFIRE_STAIRS);
-        map.put("truefire_wall", ModBlocks.TRUEFIRE_WALL);
-        map.put("obsidian_bricks_slab", ModBlocks.OBSIDIAN_BRICKS_SLAB);
-        map.put("obsidian_bricks_stairs", ModBlocks.OBSIDIAN_BRICKS_STAIRS);
-        map.put("obsidian_bricks_wall", ModBlocks.OBSIDIAN_BRICKS_WALL);
-        map.put("obsidian_tiles_slab", ModBlocks.OBSIDIAN_TILES_SLAB);
-        map.put("obsidian_tiles_stairs", ModBlocks.OBSIDIAN_TILES_STAIRS);
-        map.put("obsidian_tiles_wall", ModBlocks.OBSIDIAN_TILES_WALL);
-        map.put("truefire_bricks_slab", ModBlocks.TRUEFIRE_BRICKS_SLAB);
-        map.put("truefire_bricks_stairs", ModBlocks.TRUEFIRE_BRICKS_STAIRS);
-        map.put("truefire_bricks_wall", ModBlocks.TRUEFIRE_BRICKS_WALL);
-        map.put("truefire_tiles_slab", ModBlocks.TRUEFIRE_TILES_SLAB);
-        map.put("truefire_tiles_stairs", ModBlocks.TRUEFIRE_TILES_STAIRS);
-        map.put("truefire_tiles_wall", ModBlocks.TRUEFIRE_TILES_WALL);
-        map.put("rusted_iron_block", ModBlocks.RUSTED_IRON_BLOCK);
-        map.put("rusted_iron_bricks", ModBlocks.RUSTED_IRON_BRICKS);
-        map.put("rusted_iron_tiles", ModBlocks.RUSTED_IRON_TILES);
-        map.put("rusted_iron_chiseled", ModBlocks.RUSTED_IRON_CHISELED);
-        map.put("rusted_iron_pillar", ModBlocks.RUSTED_IRON_PILLAR);
-        map.put("rusted_iron_slab", ModBlocks.RUSTED_IRON_SLAB);
-        map.put("rusted_iron_stairs", ModBlocks.RUSTED_IRON_STAIRS);
-        map.put("rusted_iron_wall", ModBlocks.RUSTED_IRON_WALL);
-        map.put("rusted_iron_bricks_slab", ModBlocks.RUSTED_IRON_BRICKS_SLAB);
-        map.put("rusted_iron_bricks_stairs", ModBlocks.RUSTED_IRON_BRICKS_STAIRS);
-        map.put("rusted_iron_bricks_wall", ModBlocks.RUSTED_IRON_BRICKS_WALL);
-        map.put("rusted_iron_tiles_slab", ModBlocks.RUSTED_IRON_TILES_SLAB);
-        map.put("rusted_iron_tiles_stairs", ModBlocks.RUSTED_IRON_TILES_STAIRS);
-        map.put("rusted_iron_tiles_wall", ModBlocks.RUSTED_IRON_TILES_WALL);
+        // 家族方块统一走 ModBlocks.FAMILY_BLOCKS（9 家族 × 14 形状），自检不再逐条复制清单
+        map.putAll(ModBlocks.FAMILY_BLOCKS);
         map.put("star_lantern", ModBlocks.STAR_LANTERN);
         map.put("ember_brazier", ModBlocks.EMBER_BRAZIER);
         map.put("frost_lamp", ModBlocks.FROST_LAMP);
@@ -227,7 +187,7 @@ public final class BlockSetSelfTest {
             }
         }
 
-        ItemStack wallStack = new ItemStack(ModBlocks.OBSIDIAN_WALL.get());
+        ItemStack wallStack = new ItemStack(ModBlocks.FAMILY_BLOCKS.get("obsidian_wall").get());
         BlockPos wallA = base.offset(0, 3, 0);
         BlockPos wallB = wallA.east();
         BlockState wallBState = placement(level, player, wallB, wallStack, 0.0F);
@@ -236,7 +196,7 @@ public final class BlockSetSelfTest {
         level.setBlockAndUpdate(wallA, wallAState);
         boolean linkedEast = wallAState.getValue(WallBlock.EAST_WALL) != WallSide.NONE;
         boolean neighbourInWallsTag = level.getBlockState(wallB).is(net.minecraft.tags.BlockTags.WALLS);
-        boolean selfInWallsTag = ModBlocks.OBSIDIAN_WALL.get().defaultBlockState().is(net.minecraft.tags.BlockTags.WALLS);
+        boolean selfInWallsTag = ModBlocks.FAMILY_BLOCKS.get("obsidian_wall").get().defaultBlockState().is(net.minecraft.tags.BlockTags.WALLS);
 
         // 叠第二层：同层两个都要叠，否则上面那层东侧本来就没有邻居，连不上是正确行为。
         // 旧 blockstate（侧面条件多了 up=false）在这一步会断：叠起来后只剩 post。
@@ -245,7 +205,7 @@ public final class BlockSetSelfTest {
         BlockState stacked = level.getBlockState(wallA.above());
         boolean stackedLinked = stacked.getValue(WallBlock.EAST_WALL) != WallSide.NONE && stacked.getValue(WallBlock.UP);
 
-        ItemStack stairStack = new ItemStack(ModBlocks.OBSIDIAN_STAIRS.get());
+        ItemStack stairStack = new ItemStack(ModBlocks.FAMILY_BLOCKS.get("obsidian_stairs").get());
         BlockPos stairA = base.offset(0, 6, 0);
         BlockPos stairB = stairA.east();
         // 玩家朝东放 B（B 的正面朝西），于是 B 的背面贴住 A 的东侧 = 一个左/右转角

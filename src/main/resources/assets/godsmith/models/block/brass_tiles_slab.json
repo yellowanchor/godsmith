@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/slab",
+  "textures": {
+    "bottom": "godsmith:block/brass_tiles",
+    "top": "godsmith:block/brass_tiles",
+    "side": "godsmith:block/brass_tiles"
+  }
+}

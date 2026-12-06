@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "godsmith:block/frost_slab"
+    },
+    "type=double": {
+      "model": "godsmith:block/frost_block"
+    },
+    "type=top": {
+      "model": "godsmith:block/frost_slab_top"
+    }
+  }
+}

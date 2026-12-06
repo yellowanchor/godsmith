@@ -95,6 +95,55 @@ FAMILIES = {
         "diamond_tool": False,
         "sound": "copper",
     },
+    # ---- 批 3：其余六个建筑家族（2026-12-06 用户要求「开始下一步其他家族」）----
+    "brass": {
+        "zh": "黄铜", "en": "Brass",
+        "palette": {
+            "deep": (58, 42, 16), "dark": (92, 68, 24), "mid": (132, 100, 36),
+            "light": (170, 134, 54), "accent": (214, 178, 96), "grout": (40, 28, 12),
+        },
+        "hardness": 4.0, "resistance": 6.0, "light": 0, "diamond_tool": False, "sound": "copper",
+    },
+    "starfall": {
+        "zh": "星陨石", "en": "Starfall Rock",
+        "palette": {
+            "deep": (22, 20, 34), "dark": (38, 34, 56), "mid": (58, 52, 82),
+            "light": (82, 74, 112), "accent": (140, 140, 220), "grout": (16, 14, 26),
+        },
+        "hardness": 6.0, "resistance": 18.0, "light": 0, "diamond_tool": False, "sound": "deepslate",
+    },
+    "frost": {
+        "zh": "霜石", "en": "Frost Stone",
+        "palette": {
+            "deep": (70, 100, 116), "dark": (104, 140, 158), "mid": (140, 176, 192),
+            "light": (176, 206, 218), "accent": (226, 246, 252), "grout": (52, 76, 92),
+        },
+        "hardness": 3.5, "resistance": 8.0, "light": 0, "diamond_tool": False, "sound": "calcite",
+    },
+    "abyss": {
+        "zh": "海渊石", "en": "Abyss Stone",
+        "palette": {
+            "deep": (12, 40, 44), "dark": (22, 62, 66), "mid": (36, 86, 90),
+            "light": (56, 112, 116), "accent": (96, 180, 178), "grout": (8, 28, 30),
+        },
+        "hardness": 4.5, "resistance": 12.0, "light": 0, "diamond_tool": False, "sound": "prismarine",
+    },
+    "void": {
+        "zh": "虚空石", "en": "Void Stone",
+        "palette": {
+            "deep": (14, 10, 22), "dark": (26, 18, 38), "mid": (40, 28, 56),
+            "light": (58, 42, 80), "accent": (122, 74, 168), "grout": (8, 6, 14),
+        },
+        "hardness": 6.0, "resistance": 24.0, "light": 0, "diamond_tool": False, "sound": "deepslate",
+    },
+    "bone": {
+        "zh": "骨石", "en": "Bone Stone",
+        "palette": {
+            "deep": (96, 88, 72), "dark": (130, 120, 100), "mid": (164, 154, 132),
+            "light": (196, 186, 164), "accent": (232, 226, 208), "grout": (74, 68, 56),
+        },
+        "hardness": 2.5, "resistance": 4.0, "light": 0, "diamond_tool": False, "sound": "bone",
+    },
 }
 
 # ---------------------------------------------------------------------------
@@ -103,9 +152,10 @@ FAMILIES = {
 # 灯：id -> (中文, 英文, 光等级, 主色, 芯色)
 LAMPS = {
     "star_lantern": ("星辉灯", "Starlight Lantern", 10, (196, 172, 96), (255, 246, 196)),
+    "ember_lantern": ("余烬灯", "Ember Lantern", 15, (150, 62, 26), (255, 196, 96)),
     "ember_brazier": ("余烬火盆", "Ember Brazier", 15, (150, 62, 26), (255, 196, 96)),
-    "frost_lamp": ("霜光灯笼", "Frost Lamp", 7, (112, 176, 196), (214, 246, 252)),
-    "sea_lamp": ("海光灯笼", "Sea Lantern", 10, (58, 148, 140), (176, 244, 232)),
+    "frost_lamp": ("霜光灯", "Frost Lamp", 7, (112, 176, 196), (214, 246, 252)),
+    "sea_lamp": ("海光灯", "Sea Lamp", 10, (58, 148, 140), (176, 244, 232)),
     "arc_lamp": ("弧光灯", "Arc Lamp", 15, (108, 116, 208), (226, 232, 255)),
     "void_lamp": ("虚空灯", "Void Lamp", 5, (78, 52, 104), (168, 122, 216)),
 }
@@ -123,7 +173,7 @@ ALTAR_BOSSES = [
 
 # 8 种形状：(后缀, 中文后缀, 英文后缀, 类型)
 SHAPES = [
-    ("block", "石", "Block", "cube"),
+    ("block", "", "Block", "cube"),   # 中文不加「石」：玄石 / 真火石 / 锈铁（用户 2026-12-06 定）
     ("bricks", "砖", "Bricks", "cube"),
     ("tiles", "瓦", "Tiles", "cube"),
     ("pillar", "柱", "Pillar", "pillar"),

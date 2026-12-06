@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "godsmith:block/void_slab"
+    },
+    "type=double": {
+      "model": "godsmith:block/void_block"
+    },
+    "type=top": {
+      "model": "godsmith:block/void_slab_top"
+    }
+  }
+}

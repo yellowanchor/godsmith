@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "godsmith:block/bone_slab"
+    },
+    "type=double": {
+      "model": "godsmith:block/bone_block"
+    },
+    "type=top": {
+      "model": "godsmith:block/bone_slab_top"
+    }
+  }
+}

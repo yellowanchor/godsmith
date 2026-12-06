@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "godsmith:block/starfall_slab"
+    },
+    "type=double": {
+      "model": "godsmith:block/starfall_block"
+    },
+    "type=top": {
+      "model": "godsmith:block/starfall_slab_top"
+    }
+  }
+}

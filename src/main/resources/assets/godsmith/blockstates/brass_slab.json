@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "godsmith:block/brass_slab"
+    },
+    "type=double": {
+      "model": "godsmith:block/brass_block"
+    },
+    "type=top": {
+      "model": "godsmith:block/brass_slab_top"
+    }
+  }
+}

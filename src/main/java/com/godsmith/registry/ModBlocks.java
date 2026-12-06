@@ -81,7 +81,6 @@ public final class ModBlocks {
     public static final DeferredItem<BlockItem> TRUEFIRE_MAGMA_BLOCK_ITEM =
             ModItems.ITEMS.registerSimpleBlockItem("truefire_magma_block", TRUEFIRE_MAGMA_BLOCK);
 
-
     public static final DeferredItem<BlockItem> MATERIAL_FURNACE_CORE_ITEM =
             ModItems.ITEMS.registerSimpleBlockItem("material_furnace_core", MATERIAL_FURNACE_CORE);
 
@@ -168,68 +167,58 @@ public final class ModBlocks {
     }
 
     // ---- M2-B 批 1：obsidian 家族（8 形状） ----
-    public static final DeferredBlock<Block> OBSIDIAN_BLOCK = stoneBlock("obsidian_block");
-    public static final DeferredBlock<Block> OBSIDIAN_BRICKS = stoneBlock("obsidian_bricks");
-    public static final DeferredBlock<Block> OBSIDIAN_TILES = stoneBlock("obsidian_tiles");
-    public static final DeferredBlock<Block> OBSIDIAN_CHISELED = stoneBlock("obsidian_chiseled");
-    public static final DeferredBlock<net.minecraft.world.level.block.RotatedPillarBlock> OBSIDIAN_PILLAR =
-            BLOCKS.registerBlock("obsidian_pillar",
-                    net.minecraft.world.level.block.RotatedPillarBlock::new,
-                    BlockBehaviour.Properties.of()
-                            .mapColor(MapColor.DEEPSLATE)
-                            .requiresCorrectToolForDrops()
-                            .strength(50.0F, 1200.0F)
-                            .sound(SoundType.DEEPSLATE));
-    public static final DeferredBlock<net.minecraft.world.level.block.SlabBlock> OBSIDIAN_SLAB =
-            stoneSlab("obsidian_slab");
-    public static final DeferredBlock<net.minecraft.world.level.block.StairBlock> OBSIDIAN_STAIRS =
-            stoneStairs("obsidian_stairs", OBSIDIAN_BLOCK);
-    public static final DeferredBlock<net.minecraft.world.level.block.WallBlock> OBSIDIAN_WALL =
-            stoneWall("obsidian_wall");
-    // 砖面变体：砖块与瓦片也能做台阶/楼梯/墙（用户要求「每种砖的各种变体」）
-    public static final DeferredBlock<net.minecraft.world.level.block.SlabBlock> OBSIDIAN_BRICKS_SLAB =
-            stoneSlab("obsidian_bricks_slab");
-    public static final DeferredBlock<net.minecraft.world.level.block.StairBlock> OBSIDIAN_BRICKS_STAIRS =
-            stoneStairs("obsidian_bricks_stairs", OBSIDIAN_BRICKS);
-    public static final DeferredBlock<net.minecraft.world.level.block.WallBlock> OBSIDIAN_BRICKS_WALL =
-            stoneWall("obsidian_bricks_wall");
-    public static final DeferredBlock<net.minecraft.world.level.block.SlabBlock> OBSIDIAN_TILES_SLAB =
-            stoneSlab("obsidian_tiles_slab");
-    public static final DeferredBlock<net.minecraft.world.level.block.StairBlock> OBSIDIAN_TILES_STAIRS =
-            stoneStairs("obsidian_tiles_stairs", OBSIDIAN_TILES);
-    public static final DeferredBlock<net.minecraft.world.level.block.WallBlock> OBSIDIAN_TILES_WALL =
-            stoneWall("obsidian_tiles_wall");
-    // ---- M2-B 批 1：truefire 家族（8 形状） ----
-    public static final DeferredBlock<Block> TRUEFIRE_BLOCK = stoneBlock("truefire_block");
-    public static final DeferredBlock<Block> TRUEFIRE_BRICKS = stoneBlock("truefire_bricks");
-    public static final DeferredBlock<Block> TRUEFIRE_TILES = stoneBlock("truefire_tiles");
-    public static final DeferredBlock<Block> TRUEFIRE_CHISELED = stoneBlock("truefire_chiseled");
-    public static final DeferredBlock<net.minecraft.world.level.block.RotatedPillarBlock> TRUEFIRE_PILLAR =
-            BLOCKS.registerBlock("truefire_pillar",
-                    net.minecraft.world.level.block.RotatedPillarBlock::new,
-                    BlockBehaviour.Properties.of()
-                            .mapColor(MapColor.DEEPSLATE)
-                            .requiresCorrectToolForDrops()
-                            .strength(4.5F, 12.0F)
-                            .sound(SoundType.DEEPSLATE));
-    public static final DeferredBlock<net.minecraft.world.level.block.SlabBlock> TRUEFIRE_SLAB =
-            stoneSlab("truefire_slab");
-    public static final DeferredBlock<net.minecraft.world.level.block.StairBlock> TRUEFIRE_STAIRS =
-            stoneStairs("truefire_stairs", TRUEFIRE_BLOCK);
-    public static final DeferredBlock<net.minecraft.world.level.block.WallBlock> TRUEFIRE_WALL =
-            stoneWall("truefire_wall");
-    public static final DeferredBlock<net.minecraft.world.level.block.SlabBlock> TRUEFIRE_BRICKS_SLAB =
-            stoneSlab("truefire_bricks_slab");
-    public static final DeferredBlock<net.minecraft.world.level.block.StairBlock> TRUEFIRE_BRICKS_STAIRS =
-            stoneStairs("truefire_bricks_stairs", TRUEFIRE_BRICKS);
-    public static final DeferredBlock<net.minecraft.world.level.block.WallBlock> TRUEFIRE_BRICKS_WALL =
-            stoneWall("truefire_bricks_wall");
-    public static final DeferredBlock<net.minecraft.world.level.block.SlabBlock> TRUEFIRE_TILES_SLAB =
-            stoneSlab("truefire_tiles_slab");
-    public static final DeferredBlock<net.minecraft.world.level.block.StairBlock> TRUEFIRE_TILES_STAIRS =
-            stoneStairs("truefire_tiles_stairs", TRUEFIRE_TILES);
-    public static final DeferredBlock<net.minecraft.world.level.block.WallBlock> TRUEFIRE_TILES_WALL =
-            stoneWall("truefire_tiles_wall");
+    /**
+     * 建筑家族的家族名清单（注册顺序 = 创造栏顺序）。
+     * <p>
+     * 9 个家族：玄石 / 真火石 / 锈铁 / 黄铜 / 星陨石 / 霜石 / 海渊石 / 虚空石 / 骨石。
+     * 家族名就是方块 id 的前缀，{@link #stoneProps(String)} 靠前缀决定硬度与音效。
+     */
+    public static final java.util.List<String> FAMILIES = java.util.List.of(
+            "obsidian", "truefire", "rusted_iron", "brass", "starfall", "frost", "abyss", "void", "bone");
+
+    /** 每个家族的 14 个形状：8 个基础形状 + 砖/瓦各 3 种台阶楼梯墙。 */
+    public static final java.util.List<String> FAMILY_SHAPES = java.util.List.of(
+            "block", "bricks", "tiles", "pillar", "chiseled",
+            "slab", "stairs", "wall",
+            "bricks_slab", "bricks_stairs", "bricks_wall",
+            "tiles_slab", "tiles_stairs", "tiles_wall");
+
+    /**
+     * 全部家族方块，key 是 {@code <家族>_<形状>}（例如 {@code obsidian_bricks_slab}）。
+     * <p>
+     * 用 map 而不是 126 个字段：创造栏、自检、战利品表都按这张表遍历，
+     * 新增一个家族只要往 {@link #FAMILIES} 加一行、跑了生成器就有资源。
+     */
+    public static final java.util.Map<String, DeferredBlock<? extends Block>> FAMILY_BLOCKS =
+            new java.util.LinkedHashMap<>();
+
+    static {
+        // 第一遍：整块与台阶（楼梯要引用它们的 defaultBlockState，必须先把它们建出来）。
+        for (String family : FAMILIES) {
+            for (String shape : FAMILY_SHAPES) {
+                if (shape.endsWith("stairs")) continue;
+                String id = family + "_" + shape;
+                DeferredBlock<? extends Block> block = shape.endsWith("slab") ? stoneSlab(id)
+                        : shape.equals("pillar") ? stonePillar(id) : stoneBlock(id);
+                FAMILY_BLOCKS.put(id, block);
+                ModItems.ITEMS.registerSimpleBlockItem(id, block);
+            }
+        }
+        // 第二遍：楼梯。砖面楼梯用 bricks 整块当 base，瓦面用 tiles，基础楼梯用 block。
+        for (String family : FAMILIES) {
+            for (String shape : FAMILY_SHAPES) {
+                if (!shape.endsWith("stairs")) continue;
+                String id = family + "_" + shape;
+                String baseName = shape.startsWith("bricks") ? family + "_bricks"
+                        : shape.startsWith("tiles") ? family + "_tiles" : family + "_block";
+                DeferredBlock<? extends Block> block = stoneStairs(id, FAMILY_BLOCKS.get(baseName));
+                FAMILY_BLOCKS.put(id, block);
+                ModItems.ITEMS.registerSimpleBlockItem(id, block);
+            }
+        }
+    }
+
+    /** 墙：14 个形状里的 {@code *_wall} 用同一套属性。 */
 
     /**
      * M2-B 方块家族里的「整块」形状（block / bricks / tiles / chiseled）。
@@ -239,6 +228,12 @@ public final class ModBlocks {
      */
     private static DeferredBlock<Block> stoneBlock(String id) {
         return BLOCKS.registerBlock(id, Block::new, stoneProps(id));
+    }
+
+    /** 柱：三轴朝向的 RotatedPillarBlock（blockstate 里 axis=x/y/z 三态）。 */
+    private static DeferredBlock<net.minecraft.world.level.block.RotatedPillarBlock> stonePillar(String id) {
+        return BLOCKS.registerBlock(id,
+                net.minecraft.world.level.block.RotatedPillarBlock::new, stoneProps(id));
     }
 
     /** 台阶：三个工厂共用同一份方块属性，靠 id 前缀区分玄石/真火石。 */
@@ -251,7 +246,7 @@ public final class ModBlocks {
      * 注意 base 必须是「同材质的整块」——砖面楼梯用 bricks，瓦面楼梯用 tiles。
      */
     private static DeferredBlock<net.minecraft.world.level.block.StairBlock> stoneStairs(
-            String id, DeferredBlock<Block> base) {
+            String id, DeferredBlock<? extends Block> base) {
         return BLOCKS.registerBlock(id,
                 props -> new net.minecraft.world.level.block.StairBlock(base.get().defaultBlockState(), props),
                 stoneProps(id));
@@ -272,11 +267,47 @@ public final class ModBlocks {
                     .strength(5.0F, 6.0F)
                     .sound(SoundType.COPPER);
         }
+        if (id.startsWith("brass")) {
+            // 黄铜：金属手感，比锈铁软一点
+            return BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.GOLD)
+                    .requiresCorrectToolForDrops()
+                    .strength(4.0F, 6.0F)
+                    .sound(SoundType.COPPER);
+        }
+        if (id.startsWith("frost")) {
+            // 霜石：脆，像方解石/冰
+            return BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.DIAMOND)
+                    .requiresCorrectToolForDrops()
+                    .strength(3.5F, 8.0F)
+                    .sound(SoundType.CALCITE);
+        }
+        if (id.startsWith("abyss")) {
+            // 海渊石：潮湿的石头，带一点海晶石的回声感
+            return BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.WARPED_NYLIUM)
+                    .requiresCorrectToolForDrops()
+                    .strength(4.5F, 12.0F)
+                    .sound(SoundType.CORAL_BLOCK);
+        }
+        if (id.startsWith("bone")) {
+            // 骨石：轻、脆，音效像骨头
+            return BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.SAND)
+                    .requiresCorrectToolForDrops()
+                    .strength(2.5F, 4.0F)
+                    .sound(SoundType.BONE_BLOCK);
+        }
         boolean obsidian = id.startsWith("obsidian");
+        boolean starfall = id.startsWith("starfall");
+        boolean voidStone = id.startsWith("void");
+        float hardness = obsidian ? 50.0F : starfall ? 6.0F : voidStone ? 6.0F : 4.5F;
+        float resistance = obsidian ? 1200.0F : starfall ? 18.0F : voidStone ? 24.0F : 12.0F;
         return BlockBehaviour.Properties.of()
                 .mapColor(MapColor.DEEPSLATE)
                 .requiresCorrectToolForDrops()
-                .strength(obsidian ? 50.0F : 4.5F, obsidian ? 1200.0F : 12.0F)
+                .strength(hardness, resistance)
                 .sound(SoundType.DEEPSLATE);
     }
 
@@ -294,32 +325,6 @@ public final class ModBlocks {
                 .sound(SoundType.LANTERN);
     }
 
-    // ---- 批 2：锈铁家族（与玄石/真火石同构，14 个方块） ----
-    public static final DeferredBlock<Block> RUSTED_IRON_BLOCK = stoneBlock("rusted_iron_block");
-    public static final DeferredBlock<Block> RUSTED_IRON_BRICKS = stoneBlock("rusted_iron_bricks");
-    public static final DeferredBlock<Block> RUSTED_IRON_TILES = stoneBlock("rusted_iron_tiles");
-    public static final DeferredBlock<Block> RUSTED_IRON_CHISELED = stoneBlock("rusted_iron_chiseled");
-    public static final DeferredBlock<net.minecraft.world.level.block.RotatedPillarBlock> RUSTED_IRON_PILLAR =
-            BLOCKS.registerBlock("rusted_iron_pillar",
-                    net.minecraft.world.level.block.RotatedPillarBlock::new, stoneProps("rusted_iron_pillar"));
-    public static final DeferredBlock<net.minecraft.world.level.block.SlabBlock> RUSTED_IRON_SLAB =
-            stoneSlab("rusted_iron_slab");
-    public static final DeferredBlock<net.minecraft.world.level.block.StairBlock> RUSTED_IRON_STAIRS =
-            stoneStairs("rusted_iron_stairs", RUSTED_IRON_BLOCK);
-    public static final DeferredBlock<net.minecraft.world.level.block.WallBlock> RUSTED_IRON_WALL =
-            stoneWall("rusted_iron_wall");
-    public static final DeferredBlock<net.minecraft.world.level.block.SlabBlock> RUSTED_IRON_BRICKS_SLAB =
-            stoneSlab("rusted_iron_bricks_slab");
-    public static final DeferredBlock<net.minecraft.world.level.block.StairBlock> RUSTED_IRON_BRICKS_STAIRS =
-            stoneStairs("rusted_iron_bricks_stairs", RUSTED_IRON_BRICKS);
-    public static final DeferredBlock<net.minecraft.world.level.block.WallBlock> RUSTED_IRON_BRICKS_WALL =
-            stoneWall("rusted_iron_bricks_wall");
-    public static final DeferredBlock<net.minecraft.world.level.block.SlabBlock> RUSTED_IRON_TILES_SLAB =
-            stoneSlab("rusted_iron_tiles_slab");
-    public static final DeferredBlock<net.minecraft.world.level.block.StairBlock> RUSTED_IRON_TILES_STAIRS =
-            stoneStairs("rusted_iron_tiles_stairs", RUSTED_IRON_TILES);
-    public static final DeferredBlock<net.minecraft.world.level.block.WallBlock> RUSTED_IRON_TILES_WALL =
-            stoneWall("rusted_iron_tiles_wall");
 
     // ---- 批 2：六盏灯（光等级 5/7/10/15） ----
     public static final DeferredBlock<Block> STAR_LANTERN = lampBlock("star_lantern", 10);
@@ -329,6 +334,11 @@ public final class ModBlocks {
      */
     public static final DeferredBlock<Block> EMBER_BRAZIER = BLOCKS.registerBlock("ember_brazier",
             com.godsmith.block.EmberBrazierBlock::new, lampProps(15).noOcclusion());
+    /**
+     * 余烬灯：原来的「立方体灯」形态（2026-12-06 用户要求把灯的形态加回来；火盆另做三维版）。
+     * 亮 15，模型走普通 cube_all，不参与 BRAZIER_MODEL。
+     */
+    public static final DeferredBlock<Block> EMBER_LANTERN = lampBlock("ember_lantern", 15);
     public static final DeferredBlock<Block> FROST_LAMP = lampBlock("frost_lamp", 7);
     public static final DeferredBlock<Block> SEA_LAMP = lampBlock("sea_lamp", 10);
     public static final DeferredBlock<Block> ARC_LAMP = lampBlock("arc_lamp", 15);
@@ -367,51 +377,10 @@ public final class ModBlocks {
 
     // M2-B 批 1 的方块物品：必须在 static 块里注册，类体里不能直接写语句
     static {
-            ModItems.ITEMS.registerSimpleBlockItem("obsidian_block", OBSIDIAN_BLOCK);
-            ModItems.ITEMS.registerSimpleBlockItem("obsidian_bricks", OBSIDIAN_BRICKS);
-            ModItems.ITEMS.registerSimpleBlockItem("obsidian_tiles", OBSIDIAN_TILES);
-            ModItems.ITEMS.registerSimpleBlockItem("obsidian_pillar", OBSIDIAN_PILLAR);
-            ModItems.ITEMS.registerSimpleBlockItem("obsidian_chiseled", OBSIDIAN_CHISELED);
-            ModItems.ITEMS.registerSimpleBlockItem("obsidian_slab", OBSIDIAN_SLAB);
-            ModItems.ITEMS.registerSimpleBlockItem("obsidian_stairs", OBSIDIAN_STAIRS);
-            ModItems.ITEMS.registerSimpleBlockItem("obsidian_wall", OBSIDIAN_WALL);
-            ModItems.ITEMS.registerSimpleBlockItem("truefire_block", TRUEFIRE_BLOCK);
-            ModItems.ITEMS.registerSimpleBlockItem("truefire_bricks", TRUEFIRE_BRICKS);
-            ModItems.ITEMS.registerSimpleBlockItem("truefire_tiles", TRUEFIRE_TILES);
-            ModItems.ITEMS.registerSimpleBlockItem("truefire_pillar", TRUEFIRE_PILLAR);
-            ModItems.ITEMS.registerSimpleBlockItem("truefire_chiseled", TRUEFIRE_CHISELED);
-            ModItems.ITEMS.registerSimpleBlockItem("truefire_slab", TRUEFIRE_SLAB);
-            ModItems.ITEMS.registerSimpleBlockItem("truefire_stairs", TRUEFIRE_STAIRS);
-            ModItems.ITEMS.registerSimpleBlockItem("truefire_wall", TRUEFIRE_WALL);
-            ModItems.ITEMS.registerSimpleBlockItem("obsidian_bricks_slab", OBSIDIAN_BRICKS_SLAB);
-            ModItems.ITEMS.registerSimpleBlockItem("obsidian_bricks_stairs", OBSIDIAN_BRICKS_STAIRS);
-            ModItems.ITEMS.registerSimpleBlockItem("obsidian_bricks_wall", OBSIDIAN_BRICKS_WALL);
-            ModItems.ITEMS.registerSimpleBlockItem("obsidian_tiles_slab", OBSIDIAN_TILES_SLAB);
-            ModItems.ITEMS.registerSimpleBlockItem("obsidian_tiles_stairs", OBSIDIAN_TILES_STAIRS);
-            ModItems.ITEMS.registerSimpleBlockItem("obsidian_tiles_wall", OBSIDIAN_TILES_WALL);
-            ModItems.ITEMS.registerSimpleBlockItem("truefire_bricks_slab", TRUEFIRE_BRICKS_SLAB);
-            ModItems.ITEMS.registerSimpleBlockItem("truefire_bricks_stairs", TRUEFIRE_BRICKS_STAIRS);
-            ModItems.ITEMS.registerSimpleBlockItem("truefire_bricks_wall", TRUEFIRE_BRICKS_WALL);
-            ModItems.ITEMS.registerSimpleBlockItem("truefire_tiles_slab", TRUEFIRE_TILES_SLAB);
-            ModItems.ITEMS.registerSimpleBlockItem("truefire_tiles_stairs", TRUEFIRE_TILES_STAIRS);
-            ModItems.ITEMS.registerSimpleBlockItem("truefire_tiles_wall", TRUEFIRE_TILES_WALL);
             // 批 2：锈铁家族 14 个
-            ModItems.ITEMS.registerSimpleBlockItem("rusted_iron_block", RUSTED_IRON_BLOCK);
-            ModItems.ITEMS.registerSimpleBlockItem("rusted_iron_bricks", RUSTED_IRON_BRICKS);
-            ModItems.ITEMS.registerSimpleBlockItem("rusted_iron_tiles", RUSTED_IRON_TILES);
-            ModItems.ITEMS.registerSimpleBlockItem("rusted_iron_pillar", RUSTED_IRON_PILLAR);
-            ModItems.ITEMS.registerSimpleBlockItem("rusted_iron_chiseled", RUSTED_IRON_CHISELED);
-            ModItems.ITEMS.registerSimpleBlockItem("rusted_iron_slab", RUSTED_IRON_SLAB);
-            ModItems.ITEMS.registerSimpleBlockItem("rusted_iron_stairs", RUSTED_IRON_STAIRS);
-            ModItems.ITEMS.registerSimpleBlockItem("rusted_iron_wall", RUSTED_IRON_WALL);
-            ModItems.ITEMS.registerSimpleBlockItem("rusted_iron_bricks_slab", RUSTED_IRON_BRICKS_SLAB);
-            ModItems.ITEMS.registerSimpleBlockItem("rusted_iron_bricks_stairs", RUSTED_IRON_BRICKS_STAIRS);
-            ModItems.ITEMS.registerSimpleBlockItem("rusted_iron_bricks_wall", RUSTED_IRON_BRICKS_WALL);
-            ModItems.ITEMS.registerSimpleBlockItem("rusted_iron_tiles_slab", RUSTED_IRON_TILES_SLAB);
-            ModItems.ITEMS.registerSimpleBlockItem("rusted_iron_tiles_stairs", RUSTED_IRON_TILES_STAIRS);
-            ModItems.ITEMS.registerSimpleBlockItem("rusted_iron_tiles_wall", RUSTED_IRON_TILES_WALL);
             // 批 2：六盏灯 + 祭坛
             ModItems.ITEMS.registerSimpleBlockItem("star_lantern", STAR_LANTERN);
+        ModItems.ITEMS.registerSimpleBlockItem("ember_lantern", EMBER_LANTERN);
             ModItems.ITEMS.registerSimpleBlockItem("ember_brazier", EMBER_BRAZIER);
             ModItems.ITEMS.registerSimpleBlockItem("frost_lamp", FROST_LAMP);
             ModItems.ITEMS.registerSimpleBlockItem("sea_lamp", SEA_LAMP);

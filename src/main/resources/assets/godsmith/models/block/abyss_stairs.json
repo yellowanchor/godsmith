@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/stairs",
+  "textures": {
+    "bottom": "godsmith:block/abyss_block",
+    "top": "godsmith:block/abyss_block",
+    "side": "godsmith:block/abyss_block"
+  }
+}
