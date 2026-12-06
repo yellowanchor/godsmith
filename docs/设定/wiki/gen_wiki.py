@@ -230,6 +230,8 @@ PLACEHOLDER = (
 
 # ---------- 条目 ----------
 def card(name, desc, tags=(), meta="", kind="item", ident=None, tier=None, note="", glyph=None):
+    if kind == "block" and ident in BLOCK_LORE:
+        desc = BLOCK_LORE[ident]
     # 标签去重且保持顺序：「天地造物」可能既是品级又是分组标签，不该出现两枚
     uniq = []
     for tg in tags:
@@ -237,6 +239,24 @@ def card(name, desc, tags=(), meta="", kind="item", ident=None, tier=None, note=
             uniq.append(tg)
     return dict(name=name, desc=desc, tags=uniq, meta=meta, kind=kind, ident=ident, tier=tier,
                 note=note, glyph=glyph)
+
+BLOCK_LORE = {}
+
+
+def load_block_lore():
+    """从 docs/设定/blocks.md 读「id | 名称 | 一句话来历」，方块卡优先用它。"""
+    path = ROOT / "docs" / "设定" / "blocks.md"
+    if not path.exists():
+        return
+    for line in io.open(path, encoding="utf-8"):
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) < 3:
+            continue
+        m = re.fullmatch(r"`([a-z0-9_]+)`", cells[0])
+        if not m:
+            continue
+        BLOCK_LORE[m.group(1)] = cells[2]
+
 
 MATERIAL_NOTES = {}
 
@@ -259,6 +279,7 @@ def load_material_notes():
 
 
 load_material_notes()
+load_block_lore()
 
 
 def mat_card(ident, extra_tags=(), desc=None, name=None):
@@ -550,7 +571,8 @@ add("material", "材料", "品级与特性取自游戏数据（material 注册�
 
 blocks = [card("真火熔岩", "四级炉的燃料：真火碎片 + 八桶岩浆。一池能炼一万件。", ["燃料"], kind="block", ident="true_fire_lava_still"),
           card("真火岩浆块", "三级炉炼制。走上去 10 点伤害并点燃——比原版岩浆块更不讲道理。", ["危险"], kind="block", ident="truefire_magma_block")]
-blocks += [card(nm + "家族", d, ["家族", "工地"], kind="block", ident=f + "_bricks", note=site) for f, nm, site, d in FAMILIES]
+blocks += [card(nm + "家族", BLOCK_LORE.get(f, d), ["家族", "工地"], kind="block", ident=f + "_bricks", note=site)
+           for f, nm, site, d in FAMILIES]
 blocks += [card(nm, "光照 " + lv + "。灯面有动效：一圈光从中心往外走。", ["灯", "光 " + lv], kind="block", ident=i) for i, nm, lv in LAMPS]
 # 会干活 / 能右键的那批装饰归「工作方块」（见下），这里只留纯装饰
 WORK_DECOR = {"seal_block", "display_pedestal", "catalyst_basin", "forge_bellows",
