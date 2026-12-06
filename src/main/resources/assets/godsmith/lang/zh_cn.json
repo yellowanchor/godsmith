@@ -624,5 +624,10 @@
   "block.godsmith.coal_pile": "煤堆",
   "block.godsmith.slag_heap": "矿渣堆",
   "block.godsmith.cracked_tile": "裂瓦",
-  "block.godsmith.rubble": "碎石"
+  "block.godsmith.rubble": "碎石",
+  "item.godsmith.masterwork_everfrost": "匠心·霜寂",
+  "item.godsmith.masterwork_emberheart": "匠心·熔心",
+  "item.godsmith.masterwork_earthroot": "匠心·地脉",
+  "item.godsmith.masterwork_windstride": "匠心·疾风",
+  "item.godsmith.masterwork_mountain": "匠心·山岳"
 }

@@ -361,6 +361,12 @@ EN = {
 
 ZH.update({
     "container.godsmith.material_furnace": "材料熔炉",
+    # 五件匠心之作的中文名（英文名在 EN 字典里早已存在，中文侧漏了 → 游戏里显示原始键名）
+    "item.godsmith.masterwork_everfrost": "匠心·霜寂",
+    "item.godsmith.masterwork_emberheart": "匠心·熔心",
+    "item.godsmith.masterwork_earthroot": "匠心·地脉",
+    "item.godsmith.masterwork_windstride": "匠心·疾风",
+    "item.godsmith.masterwork_mountain": "匠心·山岳",
     "message.godsmith.furnace_formed": "材料熔炉成型：%1$s（Lv.%2$s）",
     "message.godsmith.furnace_missing": "结构不完整，还缺：%1$s",
     "message.godsmith.furnace_input_full": "原料槽已满",
