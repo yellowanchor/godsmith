@@ -1414,6 +1414,11 @@ def divine_item_preview():
 # 形状填好后按邻居关系再分三档明暗（左上亮 / 中间 / 右下暗），做出原版矿石那种凹凸感。
 ORE_SHAPE_CACHE = {}
 
+# 个别矿的矿脉要往中间收（2026-12-06 用户对锌矿的要求：矿物表面尽量靠中间）：
+# 值 = 往中心收的比例，0 = 用原锚点，0.6 = 锚点向中心缩 60%。
+# 只影响形状，不影响配色，所以主世界锌矿与深板岩锌矿可以用同一个比例保持"同一族"。
+ORE_CENTER_PULL = {"zinc_ore": 0.62, "deepslate_zinc_ore": 0.62}
+
 
 def _ore_shape(key):
     """同一个 id 永远得到同一张形状（random 用 id 做种子），改配色不影响形状。"""
@@ -1441,13 +1446,25 @@ def _ore_shape(key):
                 return False
         return True
 
+    pull = ORE_CENTER_PULL.get(key, 0.0)
+    if pull > 0:
+        # 「矿脉往中间收」的矿（目前只有锌）：不用 9 锚点网格，改成围着中心的一圈紧凑槽位。
+        # 直接把锚点按比例往中心拉会让矿块互相撞掉（间距校验失败 → 整块地图只剩 1~2 坨），
+        # 所以这里给一组已经保证 ≥1 像素间距的固定槽位，再抖动 ±1。
+        slots = [(4, 4), (9, 4), (4, 9), (9, 9), (7, 6)]
+        rnd.shuffle(slots)
+        chunk_count = 4
     for ax, ay in slots[:chunk_count]:
+        # 往中心收：把锚点按比例向 (7.5, 7.5) 拉，矿脉就会聚在方块中间而不是贴着四边
+        # 紧凑槽位本身已经围着中心，不能再乘一次 pull（会二次收缩撞在一起）
+        tx = float(ax) if pull > 0 else 7.5 + (ax - 7.5) * (1.0 - pull)
+        ty = float(ay) if pull > 0 else 7.5 + (ay - 7.5) * (1.0 - pull)
         placed = None
         for _ in range(14):
-            w = rnd.choice((3, 3, 3, 4))
-            h = rnd.choice((3, 3, 3, 4))
-            x0 = max(1, min(15 - w, ax + rnd.choice((-1, 0, 0, 1))))
-            y0 = max(1, min(15 - h, ay + rnd.choice((-1, 0, 0, 1))))
+            w = rnd.choice((3, 3, 3, 4)) if pull == 0 else 3
+            h = rnd.choice((3, 3, 3, 4)) if pull == 0 else 3
+            x0 = max(1, min(15 - w, int(round(tx)) + rnd.choice((-1, 0, 0, 1))))
+            y0 = max(1, min(15 - h, int(round(ty)) + rnd.choice((-1, 0, 0, 1))))
             if _free(x0, y0, w, h):
                 placed = (x0, y0, w, h)
                 break
