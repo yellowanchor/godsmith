@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "side": "godsmith:block/arena_banner_core_side",
+    "end": "godsmith:block/arena_banner_core_top"
+  }
+}

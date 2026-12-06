@@ -205,6 +205,9 @@
     "godsmith:bone_fence",
     "godsmith:coal_pile",
     "godsmith:slag_heap",
-    "godsmith:rubble"
+    "godsmith:rubble",
+    "godsmith:seal_block",
+    "godsmith:keyhole",
+    "godsmith:arena_banner_core"
   ]
 }

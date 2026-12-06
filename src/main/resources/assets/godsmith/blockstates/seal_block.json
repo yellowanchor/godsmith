@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "locked=true": {
+      "model": "godsmith:block/seal_block"
+    },
+    "locked=false": {
+      "model": "godsmith:block/seal_block_open"
+    }
+  }
+}

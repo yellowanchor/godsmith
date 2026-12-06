@@ -1,8 +1,11 @@
 package com.godsmith.registry;
 
+import com.godsmith.block.BellowsBlock;
 import com.godsmith.block.CrystalClusterBlock;
+import com.godsmith.block.KeyholeBlock;
 import com.godsmith.block.NaturalPlantBlock;
 import com.godsmith.block.PipeBlock;
+import com.godsmith.block.SealBlock;
 import com.godsmith.block.ShapeBlock;
 
 import com.godsmith.Godsmith;
@@ -553,6 +556,53 @@ public final class ModBlocks {
                     p2 -> new ShapeBlock(p2, shape), props);
             DECOR_BLOCKS.put(entry.getKey(), block);
             ModItems.ITEMS.registerSimpleBlockItem(entry.getKey(), block);
+        }
+    }
+
+    /*
+     * 功能方块（M2-B 批 6）：封印块 / 钥匙孔 / 战旗柱 / 风箱。
+     * 本批只做「外观 + 状态」，玩法（破坏解封印、boss 血条、给熔炉加速）留给 M2-C。
+     * 单独一张表而不是塞进 DECOR_BLOCKS：装饰件是「像不像」的问题，功能件以后会挂方块实体与交互，
+     * 分表以后加逻辑时不会牵动装饰方块的注册顺序。
+     */
+    public static final java.util.Map<String, DeferredBlock<? extends Block>> FUNCTION_BLOCKS =
+            new java.util.LinkedHashMap<>();
+
+    static {
+        // 封印块：紫铜质地，很硬（破坏它就是解封印，不能一镐就碎）
+        {
+            var props = BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_PURPLE)
+                    .strength(5.0F, 1200.0F).sound(SoundType.COPPER).requiresCorrectToolForDrops();
+            DeferredBlock<SealBlock> block = BLOCKS.registerBlock("seal_block", SealBlock::new, props);
+            FUNCTION_BLOCKS.put("seal_block", block);
+            ModItems.ITEMS.registerSimpleBlockItem("seal_block", block);
+        }
+        // 钥匙孔：2px 薄面板，必须 noOcclusion，否则贴着它的方块面被剔除、面板四周发黑
+        {
+            var props = BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_ORANGE)
+                    .strength(3.0F, 6.0F).sound(SoundType.COPPER)
+                    .noOcclusion().requiresCorrectToolForDrops();
+            DeferredBlock<KeyholeBlock> block = BLOCKS.registerBlock("keyhole", KeyholeBlock::new, props);
+            FUNCTION_BLOCKS.put("keyhole", block);
+            ModItems.ITEMS.registerSimpleBlockItem("keyhole", block);
+        }
+        // 战旗柱：RotatedPillarBlock 直接给三轴状态，不用自己写
+        {
+            var props = BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_RED)
+                    .strength(3.0F, 6.0F).sound(SoundType.WOOD).lightLevel(state -> 4);
+            DeferredBlock<net.minecraft.world.level.block.RotatedPillarBlock> block =
+                    BLOCKS.registerBlock("arena_banner_core",
+                            net.minecraft.world.level.block.RotatedPillarBlock::new, props);
+            FUNCTION_BLOCKS.put("arena_banner_core", block);
+            ModItems.ITEMS.registerSimpleBlockItem("arena_banner_core", block);
+        }
+        // 风箱：木件，不满格（铜嘴伸出 3px），同样要 noOcclusion
+        {
+            var props = BlockBehaviour.Properties.of().mapColor(MapColor.WOOD)
+                    .strength(2.0F, 3.0F).sound(SoundType.WOOD).noOcclusion();
+            DeferredBlock<BellowsBlock> block = BLOCKS.registerBlock("forge_bellows", BellowsBlock::new, props);
+            FUNCTION_BLOCKS.put("forge_bellows", block);
+            ModItems.ITEMS.registerSimpleBlockItem("forge_bellows", block);
         }
     }
 }

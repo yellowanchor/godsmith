@@ -638,5 +638,9 @@
   "block.godsmith.coal_pile": "Coal Pile",
   "block.godsmith.slag_heap": "Slag Heap",
   "block.godsmith.cracked_tile": "Cracked Tile",
-  "block.godsmith.rubble": "Rubble"
+  "block.godsmith.rubble": "Rubble",
+  "block.godsmith.seal_block": "Seal Block",
+  "block.godsmith.keyhole": "Keyhole",
+  "block.godsmith.arena_banner_core": "Arena Banner Core",
+  "block.godsmith.forge_bellows": "Forge Bellows"
 }

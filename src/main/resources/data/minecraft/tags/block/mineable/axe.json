@@ -2,6 +2,7 @@
   "replace": false,
   "values": [
     "godsmith:bone_fence",
-    "godsmith:mold_rack"
+    "godsmith:mold_rack",
+    "godsmith:forge_bellows"
   ]
 }

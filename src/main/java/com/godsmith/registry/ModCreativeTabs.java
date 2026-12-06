@@ -101,6 +101,7 @@ public final class ModCreativeTabs {
                         ModBlocks.FAMILY_BLOCKS.values().forEach(block -> output.accept(block.get()));
         ModBlocks.NATURAL_BLOCKS.values().forEach(block -> output.accept(block.get()));
         ModBlocks.DECOR_BLOCKS.values().forEach(block -> output.accept(block.get()));
+        ModBlocks.FUNCTION_BLOCKS.values().forEach(block -> output.accept(block.get()));
         // 砖面变体：砖块/瓦片各有台阶、楼梯、墙
         output.accept(ModBlocks.STAR_LANTERN.get());
         output.accept(ModBlocks.EMBER_BRAZIER.get());

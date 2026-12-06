@@ -1712,6 +1712,334 @@ def cleanup_stale() -> None:
         print(f"  - removed stale model {path.name}")
 
 
+# ==========================================================================
+# 功能方块（M2-B 批 6）：封印块 / 钥匙孔 / 战旗柱 / 风箱
+# --------------------------------------------------------------------------
+# 这一批只做「外观 + 状态」，不带玩法逻辑（破坏解封印、给熔炉加速等都属 M2-C）。
+# 但**状态属性现在就要定下来**：封印块的 locked、钥匙孔/风箱的 facing、战旗柱的 axis，
+# 少一个后期就要改 blockstate 变体数，等于把已经摆好的结构全打乱。
+# ==========================================================================
+
+# id -> (中文, 英文, kind, 主色, 次色, 自发光)
+FUNCTION_SPECS = {
+    "seal_block": ("封印块", "Seal Block", "seal", (76, 60, 82), (168, 96, 200), 0),
+    "keyhole": ("钥匙孔", "Keyhole", "keyhole", (126, 96, 56), (46, 40, 34), 0),
+    "arena_banner_core": ("战旗柱", "Arena Banner Core", "banner", (58, 34, 40), (222, 176, 72), 4),
+    "forge_bellows": ("风箱", "Forge Bellows", "bellows", (108, 74, 44), (168, 132, 52), 0),
+}
+
+
+def _function_seal(main, rune, open_state: bool) -> Image.Image:
+    """封印块：暗紫铜底 + 中央符文方框，四角铆钉。
+
+    open_state=True 时符文熄灭、方框变成一道横线 —— 「已解封」要能一眼看出来，
+    否则玩家只能靠 tooltip 猜这块封印还锁着没有。
+    """
+    img = _img()
+    rnd = _rng("seal", "open" if open_state else "locked")
+    pal = {"dark": _shade(main, 0.72), "mid": main, "light": _shade(main, 1.22)}
+    noise = _noise_field(rnd)
+    for y in range(16):
+        for x in range(16):
+            img.putpixel((x, y), _tone(noise[y][x], pal) + (255,))
+    # 1px 暗边（原版方块习惯：四边压一档，看起来像一块有厚度的板）
+    for i in range(16):
+        for (x, y) in ((i, 0), (i, 15), (0, i), (15, i)):
+            img.putpixel((x, y), _shade(main, 0.6) + (255,))
+    # 中央 8×8 符文框（解封后变成一道横线：框线留一点灰紫，别压成一团脏块）
+    frame = rune if not open_state else _mix(_shade(main, 1.3), rune, 0.25)
+    for i in range(4, 12):
+        for (x, y) in ((i, 4), (i, 11), (4, i), (11, i)):
+            img.putpixel((x, y), frame + (255,))
+    inner = _shade(frame, 1.35)
+    if open_state:
+        # 解封：框里只剩一道横线（比框线亮一档，像符文已经熄灭只剩刻痕）
+        for x in range(6, 10):
+            img.putpixel((x, 7), _shade(frame, 1.55) + (255,))
+    else:
+        # 上锁：十字 + 中心亮点（钥匙孔的意象）
+        for i in range(6, 10):
+            img.putpixel((7, i), inner + (255,))
+            img.putpixel((i, 7), inner + (255,))
+        img.putpixel((7, 7), (255, 240, 255, 255))
+    # 四角铆钉：左上亮、右下暗，光源约定在左上
+    for (x, y, c) in ((2, 2, _shade(main, 1.5)), (13, 2, _shade(main, 1.2)),
+                      (2, 13, _shade(main, 1.2)), (13, 13, _shade(main, 0.85))):
+        img.putpixel((x, y), c + (255,))
+    return img
+
+
+def _function_keyhole(main, hole) -> Image.Image:
+    """钥匙孔面板：铜板 + 1px 暗边 + 中央钥匙孔（圆孔 2×2 + 下方梯形槽）。"""
+    img = _img()
+    rnd = _rng("keyhole")
+    for y in range(16):
+        for x in range(16):
+            # 纵向缓变明暗：金属板靠「上亮下暗」而不是噪点表达反光
+            t = y / 15.0
+            img.putpixel((x, y), _mix(_shade(main, 1.14), _shade(main, 0.88), t) + (255,))
+    for i in range(16):
+        for (x, y) in ((i, 0), (i, 15), (0, i), (15, i)):
+            img.putpixel((x, y), _shade(main, 0.58) + (255,))
+    # 内框：左上一道高光、右下一道暗边，让面板像嵌在封印块里
+    for i in range(2, 14):
+        img.putpixel((i, 2), _shade(main, 1.3) + (255,))
+        img.putpixel((2, i), _shade(main, 1.3) + (255,))
+        img.putpixel((i, 13), _shade(main, 0.75) + (255,))
+        img.putpixel((13, i), _shade(main, 0.75) + (255,))
+    # 钥匙孔：上面是圆的锁孔（3×3 挖角成八边形），下面是 1px 宽的钥匙槽。
+    # 第一版圆孔只有 2×2、和 2px 宽的槽连成一条竖缝，看起来像「通风格栅」而不是锁孔。
+    for (x, y) in ((7, 4), (8, 4), (7, 5), (8, 5), (7, 6), (8, 6), (6, 5), (9, 5)):
+        img.putpixel((x, y), hole + (255,))
+    for y in range(7, 12):
+        img.putpixel((7, y), hole + (255,))
+        img.putpixel((8, y), hole + (255,) if y < 9 else _shade(main, 0.9) + (255,))
+    # 孔沿左上打亮、右下压暗，孔才有「凹进去」的厚度
+    for (x, y) in ((6, 4), (7, 3), (8, 3), (9, 4)):
+        img.putpixel((x, y), _shade(hole, 1.9) + (255,))
+    for (x, y) in ((6, 6), (8, 8), (8, 11)):
+        img.putpixel((x, y), _shade(hole, 1.35) + (255,))
+    rnd.randint(0, 1)  # 保持随机源确定性（当前不用噪点，留占位以防将来加磨损）
+    return img
+
+
+def _function_banner_side(main, gold) -> Image.Image:
+    """战旗柱侧面：深红布面 + 中央金边竖旗 + 上下金箍。"""
+    img = _img()
+    rnd = _rng("banner_side")
+    cloth = _shade(main, 1.0)
+    noise = _noise_field(rnd)
+    for y in range(16):
+        for x in range(16):
+            # 布面：竖纹为主（垂下来的一块布）
+            weave = 0.06 * math.sin(y * 0.9)
+            base = _tone(noise[y][x] * 0.55 + 0.3, {"dark": _shade(cloth, 0.82), "mid": cloth, "light": _shade(cloth, 1.16)})
+            img.putpixel((x, y), _shade(base, 1.0 + weave) + (255,))
+    # 上下金箍
+    for y in (0, 1, 14, 15):
+        for x in range(16):
+            img.putpixel((x, y), _shade(gold, 1.05 if y in (0, 14) else 0.8) + (255,))
+    # 中央竖旗：4px 宽金条，两侧压暗一档
+    for y in range(2, 14):
+        for x in (5, 10):
+            img.putpixel((x, y), _shade(gold, 0.72) + (255,))
+        for x in range(6, 10):
+            img.putpixel((x, y), gold + (255,) if (x + y) % 2 == 0 else _shade(gold, 0.92) + (255,))
+    # 旗心一颗菱形星（十字太像「加号」，菱形在 16px 里才读得出是纹章）
+    # 颜色用「深红布面提亮」而不是金色：金条上的金色星会糊成一片（实测第一版远看只剩一块黄）
+    star = _shade(main, 1.75)
+    for (x, y) in ((7, 3), (8, 3), (6, 4), (7, 4), (8, 4), (9, 4),
+                   (7, 5), (8, 5), (6, 5), (9, 5), (7, 6), (8, 6)):
+        img.putpixel((x, y), star + (255,))
+    for (x, y) in ((6, 3), (9, 3), (6, 6), (9, 6)):
+        img.putpixel((x, y), _shade(star, 0.7) + (255,))
+    return img
+
+
+def _function_banner_top(main, gold) -> Image.Image:
+    """战旗柱顶面：木箍 + 金心。"""
+    img = _img()
+    for y in range(16):
+        for x in range(16):
+            ring = max(abs(x - 7.5), abs(y - 7.5))
+            if ring > 6.5:
+                color = _shade(main, 0.72)
+            elif ring > 4.5:
+                color = _shade(main, 1.0)
+            elif ring > 2.5:
+                color = _shade(gold, 0.86)
+            else:
+                color = gold
+            img.putpixel((x, y), color + (255,))
+    for i in range(16):
+        for (x, y) in ((i, 0), (i, 15), (0, i), (15, i)):
+            img.putpixel((x, y), _shade(main, 0.55) + (255,))
+    return img
+
+
+def _function_bellows_side(main, nozzle) -> Image.Image:
+    """风箱侧/顶面：横向木板 + 中段皮革褶（暗带）+ 两枚铜钉。"""
+    img = _img()
+    rnd = _rng("bellows_side")
+    for y in range(16):
+        for x in range(16):
+            plank = y // 4
+            tone = 1.0 + 0.05 * math.sin(plank * 2.3 + x * 0.2)
+            color = _shade(main, tone)
+            if y % 4 == 3:  # 板缝
+                color = _shade(main, 0.7)
+            img.putpixel((x, y), color + (255,))
+    # 皮革褶：中段 6..9 行压暗，两侧留 1px 高光（像折起来的皮）
+    for y in range(6, 10):
+        for x in range(1, 15):
+            img.putpixel((x, y), _shade((72, 48, 28), 1.0 if y in (6, 9) else 0.85) + (255,))
+    for x in range(2, 14, 3):
+        img.putpixel((x, 6), _shade(nozzle, 0.9) + (255,))
+        img.putpixel((x, 12), _shade(nozzle, 0.9) + (255,))
+    for i in range(16):
+        for (x, y) in ((i, 0), (i, 15), (0, i), (15, i)):
+            img.putpixel((x, y), _shade(main, 0.6) + (255,))
+    rnd.randint(0, 1)
+    return img
+
+
+def _function_bellows_front(main, nozzle) -> Image.Image:
+    """风箱正面：木框 + 中央铜嘴（同心圆，越往里越暗，中心是透气的黑孔）。"""
+    img = _img()
+    for y in range(16):
+        for x in range(16):
+            plank = y // 4
+            color = _shade(main, 1.0 + 0.05 * math.sin(plank * 2.3))
+            if y % 4 == 3:
+                color = _shade(main, 0.7)
+            img.putpixel((x, y), color + (255,))
+    # 铜嘴同心圆
+    for y in range(16):
+        for x in range(16):
+            d = math.hypot(x - 7.5, y - 7.5)
+            if d <= 5.6:
+                if d <= 2.0:
+                    color = (30, 26, 24)
+                elif d <= 3.2:
+                    color = _shade(nozzle, 0.62)
+                elif d <= 4.6:
+                    color = nozzle
+                else:
+                    color = _shade(nozzle, 1.22)
+                img.putpixel((x, y), color + (255,))
+    for i in range(16):
+        for (x, y) in ((i, 0), (i, 15), (0, i), (15, i)):
+            img.putpixel((x, y), _shade(main, 0.6) + (255,))
+    return img
+
+
+def _function_textures() -> dict[str, Image.Image]:
+    out: dict[str, Image.Image] = {}
+    seal_main, seal_rune = FUNCTION_SPECS["seal_block"][3], FUNCTION_SPECS["seal_block"][4]
+    out["seal_block"] = _function_seal(seal_main, seal_rune, False)
+    out["seal_block_open"] = _function_seal(seal_main, seal_rune, True)
+    key_main, key_hole = FUNCTION_SPECS["keyhole"][3], FUNCTION_SPECS["keyhole"][4]
+    out["keyhole"] = _function_keyhole(key_main, key_hole)
+    ban_main, ban_gold = FUNCTION_SPECS["arena_banner_core"][3], FUNCTION_SPECS["arena_banner_core"][4]
+    out["arena_banner_core_side"] = _function_banner_side(ban_main, ban_gold)
+    out["arena_banner_core_top"] = _function_banner_top(ban_main, ban_gold)
+    bel_main, bel_nozzle = FUNCTION_SPECS["forge_bellows"][3], FUNCTION_SPECS["forge_bellows"][4]
+    out["forge_bellows_side"] = _function_bellows_side(bel_main, bel_nozzle)
+    out["forge_bellows_front"] = _function_bellows_front(bel_main, bel_nozzle)
+    return out
+
+
+def _function_model(did: str) -> dict:
+    if did == "seal_block":
+        return {"parent": "minecraft:block/cube_all", "textures": {"all": "godsmith:block/seal_block"}}
+    if did == "keyhole":
+        # 贴在正面的薄面板：只有 2px 厚，模型朝向 北 = blockstate 的 facing=north
+        return {"textures": {"particle": "godsmith:block/keyhole", "all": "godsmith:block/keyhole"},
+                "elements": [{
+                    "from": [3, 3, 0], "to": [13, 13, 2],
+                    "faces": {
+                        "north": {"uv": [0, 0, 16, 16], "texture": "#all"},
+                        "south": {"uv": [0, 0, 16, 16], "texture": "#all"},
+                        "east": {"uv": [0, 0, 2, 16], "texture": "#all"},
+                        "west": {"uv": [0, 0, 2, 16], "texture": "#all"},
+                        "up": {"uv": [0, 0, 16, 2], "texture": "#all"},
+                        "down": {"uv": [0, 0, 16, 2], "texture": "#all"},
+                    },
+                }]}
+    if did == "arena_banner_core":
+        return {"parent": "minecraft:block/cube_column",
+                "textures": {"side": "godsmith:block/arena_banner_core_side",
+                             "end": "godsmith:block/arena_banner_core_top"}}
+    # 风箱：木箱本体 + 正面铜嘴（z 更小 = 朝北 = 吹嘴方向）
+    return {"textures": {"particle": "godsmith:block/forge_bellows_side",
+                         "side": "godsmith:block/forge_bellows_side",
+                         "front": "godsmith:block/forge_bellows_front"},
+            "elements": [
+                {"from": [1, 2, 3], "to": [15, 14, 15],
+                 "faces": {
+                     "north": {"uv": [0, 0, 16, 16], "texture": "#front"},
+                     "south": {"uv": [0, 0, 16, 16], "texture": "#side"},
+                     "east": {"uv": [0, 0, 16, 16], "texture": "#side"},
+                     "west": {"uv": [0, 0, 16, 16], "texture": "#side"},
+                     "up": {"uv": [0, 0, 16, 16], "texture": "#side"},
+                     "down": {"uv": [0, 0, 16, 16], "texture": "#side"},
+                 }},
+                {"from": [6, 6, 0], "to": [10, 10, 3],
+                 "faces": {
+                     "north": {"uv": [0, 0, 16, 16], "texture": "#front"},
+                     "east": {"uv": [0, 0, 4, 4], "texture": "#front"},
+                     "west": {"uv": [0, 0, 4, 4], "texture": "#front"},
+                     "up": {"uv": [0, 0, 4, 4], "texture": "#front"},
+                     "down": {"uv": [0, 0, 4, 4], "texture": "#front"},
+                 }},
+            ]}
+
+
+def gen_function() -> list[str]:
+    """生成 4 个功能方块的贴图 / 模型 / blockstate / 战利品 / lang / 标签。
+
+    blockstate 里的状态名必须和 Java 侧属性名逐字一致（locked / facing / axis），
+    写错的表现不是报错，而是「方块放下去变成紫黑」，很难和模型写错区分。
+    """
+    ids: list[str] = []
+    for name, img in _function_textures().items():
+        path = ASSETS / "textures" / "block" / f"{name}.png"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        img.save(path)
+        print(f"  + {path.relative_to(ROOT)}")
+
+    # 模型：封印块要两张（locked / 已解封），其余各一张
+    dump(ASSETS / "models/block/seal_block.json", _function_model("seal_block"))
+    dump(ASSETS / "models/block/seal_block_open.json",
+         {"parent": "minecraft:block/cube_all", "textures": {"all": "godsmith:block/seal_block_open"}})
+    dump(ASSETS / "models/block/keyhole.json", _function_model("keyhole"))
+    dump(ASSETS / "models/block/arena_banner_core.json", _function_model("arena_banner_core"))
+    dump(ASSETS / "models/block/forge_bellows.json", _function_model("forge_bellows"))
+
+    # 物品模型：keyhole 是 2px 薄片，物品栏里用方块模型会看成一条缝 → 单独一张 2D 图标
+    dump(ASSETS / "models/item/seal_block.json", {"parent": "godsmith:block/seal_block"})
+    dump(ASSETS / "models/item/keyhole.json", {"parent": "minecraft:item/generated",
+                                               "textures": {"layer0": "godsmith:block/keyhole"}})
+    dump(ASSETS / "models/item/arena_banner_core.json", {"parent": "godsmith:block/arena_banner_core"})
+    dump(ASSETS / "models/item/forge_bellows.json", {"parent": "godsmith:block/forge_bellows"})
+
+    # blockstate
+    dump(ASSETS / "blockstates/seal_block.json", {"variants": {
+        "locked=true": {"model": "godsmith:block/seal_block"},
+        "locked=false": {"model": "godsmith:block/seal_block_open"},
+    }})
+    dump(ASSETS / "blockstates/keyhole.json", {"variants": {
+        "facing=north": {"model": "godsmith:block/keyhole"},
+        "facing=east": {"model": "godsmith:block/keyhole", "y": 90},
+        "facing=south": {"model": "godsmith:block/keyhole", "y": 180},
+        "facing=west": {"model": "godsmith:block/keyhole", "y": 270},
+    }})
+    dump(ASSETS / "blockstates/arena_banner_core.json", {"variants": {
+        "axis=y": {"model": "godsmith:block/arena_banner_core"},
+        "axis=x": {"model": "godsmith:block/arena_banner_core", "x": 90, "y": 90},
+        "axis=z": {"model": "godsmith:block/arena_banner_core", "x": 90},
+    }})
+    dump(ASSETS / "blockstates/forge_bellows.json", {"variants": {
+        "facing=north": {"model": "godsmith:block/forge_bellows"},
+        "facing=east": {"model": "godsmith:block/forge_bellows", "y": 90},
+        "facing=south": {"model": "godsmith:block/forge_bellows", "y": 180},
+        "facing=west": {"model": "godsmith:block/forge_bellows", "y": 270},
+    }})
+
+    for did, (zh, en, kind, main, second, light) in FUNCTION_SPECS.items():
+        dump(DATA / f"godsmith/loot_table/blocks/{did}.json",
+             {"type": "minecraft:block", "pools": [{"rolls": 1, "bonus_rolls": 0,
+              "conditions": [{"condition": "minecraft:survives_explosion"}],
+              "entries": [{"type": "minecraft:item", "name": f"godsmith:{did}"}]}]})
+        ZH[f"block.godsmith.{did}"] = zh
+        EN[f"block.godsmith.{did}"] = en
+        ids.append(did)
+
+    # 风箱是木头 → 斧头挖；其余三件是金属/石件 → 镐
+    merge_tag_file("minecraft/tags/block/mineable/axe.json", ["godsmith:forge_bellows"])
+    return ids
+
+
 def main() -> None:
     cleanup_stale()
     want_preview = "--preview" in sys.argv
@@ -1763,12 +2091,13 @@ def main() -> None:
     decor_ids = gen_decor()
     natural_ids = gen_natural()
     decor5_ids = gen_decor_batch5()
+    function_ids = gen_function()
     merge_lang()
 
     # 所有方块 id（生成器与 Java 侧 registry 必须一致，这里是唯一事实来源）
     all_ids = [rid_for(fam, shape, material)
                for fam in FAMILIES for shape, *_ in SHAPES
-               for material in SHAPE_MATERIALS.get(shape, ("block",))] + decor_ids + natural_ids + decor5_ids
+               for material in SHAPE_MATERIALS.get(shape, ("block",))] + decor_ids + natural_ids + decor5_ids + function_ids
 
     # 挖掘标签：**必须与已有内容合并**，不能整文件覆盖
     # —— data/minecraft/tags/... 这些文件是 gen_data.py 也在写的（矿石、熔炉外壳），
@@ -1779,7 +2108,9 @@ def main() -> None:
         merged = list(dict.fromkeys(list(existing.get("values", [])) + values))
         dump(path, {"replace": False, "values": merged})
 
-    merge_tag("minecraft/tags/block/mineable/pickaxe.json", [f"godsmith:{rid}" for rid in all_ids])
+    # 风箱是木件，走 axe（gen_function 里已写），这里不要把它塞进 pickaxe
+    merge_tag("minecraft/tags/block/mineable/pickaxe.json",
+              [f"godsmith:{rid}" for rid in all_ids if rid != "forge_bellows"])
     merge_tag("minecraft/tags/block/needs_diamond_tool.json",
               [f"godsmith:{rid}" for fam, spec in FAMILIES.items() if spec["diamond_tool"]
                for shape, *_ in SHAPES for material in SHAPE_MATERIALS.get(shape, ("block",))

@@ -165,6 +165,7 @@ public final class BlockSetSelfTest {
         map.putAll(ModBlocks.FAMILY_BLOCKS);
         map.putAll(ModBlocks.NATURAL_BLOCKS);
         map.putAll(ModBlocks.DECOR_BLOCKS);
+        map.putAll(ModBlocks.FUNCTION_BLOCKS);
         map.put("star_lantern", ModBlocks.STAR_LANTERN);
         map.put("ember_brazier", ModBlocks.EMBER_BRAZIER);
         map.put("frost_lamp", ModBlocks.FROST_LAMP);
@@ -201,8 +202,14 @@ public final class BlockSetSelfTest {
             BlockPos pos = base.offset(0, 0, total - 1);
             ItemStack stack = new ItemStack(block.asItem());
             boolean hasItem = !stack.isEmpty();
-            level.setBlockAndUpdate(pos, block.defaultBlockState());
-            boolean placed = level.getBlockState(pos).is(block);
+            boolean placed = false;
+            try {
+                level.setBlockAndUpdate(pos, block.defaultBlockState());
+                placed = level.getBlockState(pos).is(block);
+            } catch (RuntimeException e) {
+                // 例如方块忘了把属性加进 stateDefinition：setValue 会抛 IllegalArgumentException
+                Godsmith.LOGGER.error("[M2B] block id={} place failed: {}", entry.getKey(), e.toString());
+            }
             if (placed && hasItem) {
                 ok++;
             }
@@ -216,8 +223,21 @@ public final class BlockSetSelfTest {
         checkNatural(level, player, base);
         checkFence(level, base);
         checkChainAndPipe(level, base);
-        checkLampsAndAltar(level, player, base);
-        checkConnections(level, player, base);
+        // 每段单独 try/catch：某件方块自己的 bug 只该让这一段变红，不能把整个客户端带崩。
+        // 2026-12-06 实测教训：forge_bellows 少了 FACING 属性，setValue 抛 IllegalArgumentException，
+        // 异常从 ServerTickEvent 一路抛到主循环 → 客户端直接 BUILD FAILED 退出，看起来像「模组崩了」。
+        guard("functional", () -> checkFunctional(level, player, base));
+        guard("lamps", () -> checkLampsAndAltar(level, player, base));
+        guard("connections", () -> checkConnections(level, player, base));
+    }
+
+    /** 跑一段自检并把异常拦在这一段内，日志留 ASCII 锚点方便 grep。 */
+    private static void guard(String name, Runnable body) {
+        try {
+            body.run();
+        } catch (Throwable t) {
+            Godsmith.LOGGER.error("[M2B] selftest section={} crashed: {}", name, t.toString(), t);
+        }
     }
 
     /**
@@ -245,6 +265,96 @@ public final class BlockSetSelfTest {
         String cls = pipeState.getBlock().getClass().getSimpleName();
         Godsmith.LOGGER.info("[M2B] pipe axis_prop={} class={} ok={}", pipeAxis, cls, pipeAxis && "PipeBlock".equals(cls));
         level.setBlockAndUpdate(chainPos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+    }
+
+    /**
+     * 功能方块四件（封印块 / 钥匙孔 / 战旗柱 / 风箱）：验的是「状态与形状」，不是「能放下」。
+     *
+     * <p>这一批最容易犯的错是 <b>blockstate 与 Java 属性不同名</b>（资源里写 locked、代码里写 sealed），
+     * 服务端照样能放置成功，客户端却渲染成紫黑缺失模型 —— 所以每条都断言属性存在、并且 setValue 不抛异常。
+     * 另外薄片/不满格的方块要量厚度：满格碰撞盒会让「贴着墙的钥匙孔」挡路、风箱看起来像整块木头。
+     */
+    private static void checkFunctional(ServerLevel level, ServerPlayer player, BlockPos base) {
+        int ok = 0;
+        int total = 0;
+
+        // 1) 封印块：locked 属性 + 默认上锁 + 解封状态可切换
+        {
+            total++;
+            BlockState state = ModBlocks.FUNCTION_BLOCKS.get("seal_block").get().defaultBlockState();
+            String cls = state.getBlock().getClass().getSimpleName();
+            boolean hasLocked = state.hasProperty(com.godsmith.block.SealBlock.LOCKED);
+            boolean defaultLocked = hasLocked && state.getValue(com.godsmith.block.SealBlock.LOCKED);
+            boolean toggles = false;
+            if (hasLocked) {
+                try {
+                    toggles = !state.setValue(com.godsmith.block.SealBlock.LOCKED, false)
+                            .getValue(com.godsmith.block.SealBlock.LOCKED);
+                } catch (IllegalArgumentException e) {
+                    toggles = false;
+                }
+            }
+            boolean pass = "SealBlock".equals(cls) && hasLocked && defaultLocked && toggles;
+            if (pass) {
+                ok++;
+            }
+            Godsmith.LOGGER.info("[M2B] functional id=seal_block class={} locked_prop={} default_locked={} toggles={} ok={}",
+                    cls, hasLocked, defaultLocked, toggles, pass);
+        }
+
+        // 2) 钥匙孔：facing 属性 + 面板厚度 2px（0.125 格）
+        {
+            total++;
+            BlockState state = ModBlocks.FUNCTION_BLOCKS.get("keyhole").get().defaultBlockState();
+            String cls = state.getBlock().getClass().getSimpleName();
+            boolean hasFacing = state.hasProperty(
+                    net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING);
+            double thickness = com.godsmith.block.KeyholeBlock.thickness();
+            boolean thin = Math.abs(thickness - 2.0 / 16.0) < 1e-6;
+            boolean pass = "KeyholeBlock".equals(cls) && hasFacing && thin;
+            if (pass) {
+                ok++;
+            }
+            Godsmith.LOGGER.info("[M2B] functional id=keyhole class={} facing_prop={} thickness_px={} ok={}",
+                    cls, hasFacing, String.format("%.2f", thickness * 16.0), pass);
+        }
+
+        // 3) 战旗柱：三轴状态 + 发光 4（竞技场主柱是「微光」，不是灯）
+        {
+            total++;
+            BlockState state = ModBlocks.FUNCTION_BLOCKS.get("arena_banner_core").get().defaultBlockState();
+            String cls = state.getBlock().getClass().getSimpleName();
+            boolean hasAxis = state.hasProperty(net.minecraft.world.level.block.RotatedPillarBlock.AXIS);
+            BlockPos pos = base.offset(6, 1, 0);
+            level.setBlockAndUpdate(pos, state);
+            int light = level.getBlockState(pos).getLightEmission(level, pos);
+            boolean pass = "RotatedPillarBlock".equals(cls) && hasAxis && light == 4;
+            if (pass) {
+                ok++;
+            }
+            Godsmith.LOGGER.info("[M2B] functional id=arena_banner_core class={} axis_prop={} light={} ok={}",
+                    cls, hasAxis, light, pass);
+            level.setBlockAndUpdate(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+        }
+
+        // 4) 风箱：facing 属性 + 不满格（箱体只到 14px，顶部留 2px）
+        {
+            total++;
+            BlockState state = ModBlocks.FUNCTION_BLOCKS.get("forge_bellows").get().defaultBlockState();
+            String cls = state.getBlock().getClass().getSimpleName();
+            boolean hasFacing = state.hasProperty(
+                    net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING);
+            double height = com.godsmith.block.BellowsBlock.heightRatio();
+            boolean notFull = height < 1.0 - 1e-6;
+            boolean pass = "BellowsBlock".equals(cls) && hasFacing && notFull;
+            if (pass) {
+                ok++;
+            }
+            Godsmith.LOGGER.info("[M2B] functional id=forge_bellows class={} facing_prop={} height_px={} not_full={} ok={}",
+                    cls, hasFacing, String.format("%.2f", height * 16.0), notFull, pass);
+        }
+
+        Godsmith.LOGGER.info("[M2B] functional result ok={} total={}", ok, total);
     }
 
     private static void checkLampsAndAltar(ServerLevel level, ServerPlayer player, BlockPos base) {

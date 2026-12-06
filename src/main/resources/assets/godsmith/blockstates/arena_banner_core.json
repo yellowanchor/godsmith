@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=y": {
+      "model": "godsmith:block/arena_banner_core"
+    },
+    "axis=x": {
+      "model": "godsmith:block/arena_banner_core",
+      "x": 90,
+      "y": 90
+    },
+    "axis=z": {
+      "model": "godsmith:block/arena_banner_core",
+      "x": 90
+    }
+  }
+}

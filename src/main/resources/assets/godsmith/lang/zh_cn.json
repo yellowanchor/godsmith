@@ -629,5 +629,9 @@
   "item.godsmith.masterwork_emberheart": "匠心·熔心",
   "item.godsmith.masterwork_earthroot": "匠心·地脉",
   "item.godsmith.masterwork_windstride": "匠心·疾风",
-  "item.godsmith.masterwork_mountain": "匠心·山岳"
+  "item.godsmith.masterwork_mountain": "匠心·山岳",
+  "block.godsmith.seal_block": "封印块",
+  "block.godsmith.keyhole": "钥匙孔",
+  "block.godsmith.arena_banner_core": "战旗柱",
+  "block.godsmith.forge_bellows": "风箱"
 }
