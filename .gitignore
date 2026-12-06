@@ -31,3 +31,4 @@ desktop.ini
 # 第三方前置 jar（本机缓存，不入库；下载命令见 docs/交接文档.md）
 libs/
 
+__pycache__/
