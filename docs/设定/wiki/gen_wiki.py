@@ -344,7 +344,7 @@ def load_future():
                 group = "lore"
             elif "材料" in head:
                 group = "material"
-            elif "装备" in head:
+            elif any(k in head for k in ("装备", "形制", "远程", "弹药", "饰品")):
                 group = "equip"
             elif "词条" in head:
                 group = "affix"
