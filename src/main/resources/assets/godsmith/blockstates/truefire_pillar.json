@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=y": {
+      "model": "godsmith:block/truefire_pillar"
+    },
+    "axis=z": {
+      "model": "godsmith:block/truefire_pillar",
+      "x": 90
+    },
+    "axis=x": {
+      "model": "godsmith:block/truefire_pillar",
+      "x": 90,
+      "y": 90
+    }
+  }
+}

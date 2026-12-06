@@ -439,5 +439,21 @@
   "material.godsmith.heart_of_the_sea.desc": "海洋之心：深海祭坛的核心，导魔极强，也能当淬冷介质。",
   "material.godsmith.rabbit_hide.desc": "兔子皮：薄而有弹性，做内衬与缠绳。",
   "material.godsmith.armadillo_scute.desc": "犰狳鳞甲：层叠甲片，轻而抗冲击。",
-  "material.godsmith.shulker_shell.desc": "潜影壳：空间折叠的外壳，致密且导魔。"
+  "material.godsmith.shulker_shell.desc": "潜影壳：空间折叠的外壳，致密且导魔。",
+  "block.godsmith.obsidian_block": "玄石石",
+  "block.godsmith.obsidian_bricks": "玄石砖",
+  "block.godsmith.obsidian_tiles": "玄石瓦",
+  "block.godsmith.obsidian_pillar": "玄石柱",
+  "block.godsmith.obsidian_chiseled": "玄石嵌纹",
+  "block.godsmith.obsidian_slab": "玄石台阶",
+  "block.godsmith.obsidian_stairs": "玄石楼梯",
+  "block.godsmith.obsidian_wall": "玄石墙",
+  "block.godsmith.truefire_block": "真火石石",
+  "block.godsmith.truefire_bricks": "真火石砖",
+  "block.godsmith.truefire_tiles": "真火石瓦",
+  "block.godsmith.truefire_pillar": "真火石柱",
+  "block.godsmith.truefire_chiseled": "真火石嵌纹",
+  "block.godsmith.truefire_slab": "真火石台阶",
+  "block.godsmith.truefire_stairs": "真火石楼梯",
+  "block.godsmith.truefire_wall": "真火石墙"
 }

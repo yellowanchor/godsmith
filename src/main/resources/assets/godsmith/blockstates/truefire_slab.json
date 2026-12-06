@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "godsmith:block/truefire_slab"
+    },
+    "type=top": {
+      "model": "godsmith:block/truefire_slab_top"
+    },
+    "type=double": {
+      "model": "godsmith:block/truefire_block"
+    }
+  }
+}

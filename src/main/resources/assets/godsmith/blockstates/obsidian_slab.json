@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "godsmith:block/obsidian_slab"
+    },
+    "type=top": {
+      "model": "godsmith:block/obsidian_slab_top"
+    },
+    "type=double": {
+      "model": "godsmith:block/obsidian_block"
+    }
+  }
+}

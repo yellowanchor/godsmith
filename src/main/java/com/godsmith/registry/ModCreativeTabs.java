@@ -98,6 +98,22 @@ public final class ModCreativeTabs {
             output.accept(ModBlocks.TRUEFIRE_MAGMA_BLOCK_ITEM.get());
             // 24 个矿石方块（M2-A）：顺序与 ModBlocks 的注册顺序一致，方便对照
             ModBlocks.ORE_ITEMS.values().forEach(ore -> output.accept(ore.get()));
+        output.accept(ModBlocks.OBSIDIAN_BLOCK.get());
+        output.accept(ModBlocks.OBSIDIAN_BRICKS.get());
+        output.accept(ModBlocks.OBSIDIAN_TILES.get());
+        output.accept(ModBlocks.OBSIDIAN_PILLAR.get());
+        output.accept(ModBlocks.OBSIDIAN_CHISELED.get());
+        output.accept(ModBlocks.OBSIDIAN_SLAB.get());
+        output.accept(ModBlocks.OBSIDIAN_STAIRS.get());
+        output.accept(ModBlocks.OBSIDIAN_WALL.get());
+        output.accept(ModBlocks.TRUEFIRE_BLOCK.get());
+        output.accept(ModBlocks.TRUEFIRE_BRICKS.get());
+        output.accept(ModBlocks.TRUEFIRE_TILES.get());
+        output.accept(ModBlocks.TRUEFIRE_PILLAR.get());
+        output.accept(ModBlocks.TRUEFIRE_CHISELED.get());
+        output.accept(ModBlocks.TRUEFIRE_SLAB.get());
+        output.accept(ModBlocks.TRUEFIRE_STAIRS.get());
+        output.accept(ModBlocks.TRUEFIRE_WALL.get());
                     })
                     .build());
 }

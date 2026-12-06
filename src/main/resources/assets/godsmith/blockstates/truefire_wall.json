@@ -1,0 +1,100 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "up": "true"
+      },
+      "apply": {
+        "model": "godsmith:block/truefire_wall_post"
+      }
+    },
+    {
+      "when": {
+        "up": "false",
+        "north": "low"
+      },
+      "apply": {
+        "model": "godsmith:block/truefire_wall_side",
+        "y": 270,
+        "uvlock": true
+      }
+    },
+    {
+      "when": {
+        "up": "false",
+        "north": "tall"
+      },
+      "apply": {
+        "model": "godsmith:block/truefire_wall_side_tall",
+        "y": 270,
+        "uvlock": true
+      }
+    },
+    {
+      "when": {
+        "up": "false",
+        "east": "low"
+      },
+      "apply": {
+        "model": "godsmith:block/truefire_wall_side",
+        "y": 0,
+        "uvlock": true
+      }
+    },
+    {
+      "when": {
+        "up": "false",
+        "east": "tall"
+      },
+      "apply": {
+        "model": "godsmith:block/truefire_wall_side_tall",
+        "y": 0,
+        "uvlock": true
+      }
+    },
+    {
+      "when": {
+        "up": "false",
+        "south": "low"
+      },
+      "apply": {
+        "model": "godsmith:block/truefire_wall_side",
+        "y": 90,
+        "uvlock": true
+      }
+    },
+    {
+      "when": {
+        "up": "false",
+        "south": "tall"
+      },
+      "apply": {
+        "model": "godsmith:block/truefire_wall_side_tall",
+        "y": 90,
+        "uvlock": true
+      }
+    },
+    {
+      "when": {
+        "up": "false",
+        "west": "low"
+      },
+      "apply": {
+        "model": "godsmith:block/truefire_wall_side",
+        "y": 180,
+        "uvlock": true
+      }
+    },
+    {
+      "when": {
+        "up": "false",
+        "west": "tall"
+      },
+      "apply": {
+        "model": "godsmith:block/truefire_wall_side_tall",
+        "y": 180,
+        "uvlock": true
+      }
+    }
+  ]
+}

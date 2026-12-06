@@ -3,6 +3,7 @@ package com.godsmith.registry;
 import com.godsmith.Godsmith;
 import com.godsmith.block.EnhancementTableBlock;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
@@ -79,6 +80,7 @@ public final class ModBlocks {
 
     public static final DeferredItem<BlockItem> TRUEFIRE_MAGMA_BLOCK_ITEM =
             ModItems.ITEMS.registerSimpleBlockItem("truefire_magma_block", TRUEFIRE_MAGMA_BLOCK);
+
 
     public static final DeferredItem<BlockItem> MATERIAL_FURNACE_CORE_ITEM =
             ModItems.ITEMS.registerSimpleBlockItem("material_furnace_core", MATERIAL_FURNACE_CORE);
@@ -165,6 +167,93 @@ public final class ModBlocks {
         registerOre("earth_vein_ore", OreBase.DEEPSLATE, 7);
     }
 
+    // ---- M2-B 批 1：obsidian 家族（8 形状） ----
+    public static final DeferredBlock<Block> OBSIDIAN_BLOCK = stoneBlock("obsidian_block");
+    public static final DeferredBlock<Block> OBSIDIAN_BRICKS = stoneBlock("obsidian_bricks");
+    public static final DeferredBlock<Block> OBSIDIAN_TILES = stoneBlock("obsidian_tiles");
+    public static final DeferredBlock<Block> OBSIDIAN_CHISELED = stoneBlock("obsidian_chiseled");
+    public static final DeferredBlock<net.minecraft.world.level.block.RotatedPillarBlock> OBSIDIAN_PILLAR =
+            BLOCKS.registerBlock("obsidian_pillar",
+                    net.minecraft.world.level.block.RotatedPillarBlock::new,
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.DEEPSLATE)
+                            .requiresCorrectToolForDrops()
+                            .strength(50.0F, 1200.0F)
+                            .sound(SoundType.DEEPSLATE));
+    public static final DeferredBlock<net.minecraft.world.level.block.SlabBlock> OBSIDIAN_SLAB =
+            BLOCKS.registerBlock("obsidian_slab", net.minecraft.world.level.block.SlabBlock::new,
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.DEEPSLATE)
+                            .requiresCorrectToolForDrops()
+                            .strength(50.0F, 1200.0F)
+                            .sound(SoundType.DEEPSLATE));
+    public static final DeferredBlock<net.minecraft.world.level.block.StairBlock> OBSIDIAN_STAIRS =
+            BLOCKS.registerBlock("obsidian_stairs",
+                    props -> new net.minecraft.world.level.block.StairBlock(OBSIDIAN_BLOCK.get().defaultBlockState(), props),
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.DEEPSLATE)
+                            .requiresCorrectToolForDrops()
+                            .strength(50.0F, 1200.0F)
+                            .sound(SoundType.DEEPSLATE));
+    public static final DeferredBlock<net.minecraft.world.level.block.WallBlock> OBSIDIAN_WALL =
+            BLOCKS.registerBlock("obsidian_wall", net.minecraft.world.level.block.WallBlock::new,
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.DEEPSLATE)
+                            .requiresCorrectToolForDrops()
+                            .strength(50.0F, 1200.0F)
+                            .sound(SoundType.DEEPSLATE));
+    // ---- M2-B 批 1：truefire 家族（8 形状） ----
+    public static final DeferredBlock<Block> TRUEFIRE_BLOCK = stoneBlock("truefire_block");
+    public static final DeferredBlock<Block> TRUEFIRE_BRICKS = stoneBlock("truefire_bricks");
+    public static final DeferredBlock<Block> TRUEFIRE_TILES = stoneBlock("truefire_tiles");
+    public static final DeferredBlock<Block> TRUEFIRE_CHISELED = stoneBlock("truefire_chiseled");
+    public static final DeferredBlock<net.minecraft.world.level.block.RotatedPillarBlock> TRUEFIRE_PILLAR =
+            BLOCKS.registerBlock("truefire_pillar",
+                    net.minecraft.world.level.block.RotatedPillarBlock::new,
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.DEEPSLATE)
+                            .requiresCorrectToolForDrops()
+                            .strength(4.5F, 12.0F)
+                            .sound(SoundType.DEEPSLATE));
+    public static final DeferredBlock<net.minecraft.world.level.block.SlabBlock> TRUEFIRE_SLAB =
+            BLOCKS.registerBlock("truefire_slab", net.minecraft.world.level.block.SlabBlock::new,
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.DEEPSLATE)
+                            .requiresCorrectToolForDrops()
+                            .strength(4.5F, 12.0F)
+                            .sound(SoundType.DEEPSLATE));
+    public static final DeferredBlock<net.minecraft.world.level.block.StairBlock> TRUEFIRE_STAIRS =
+            BLOCKS.registerBlock("truefire_stairs",
+                    props -> new net.minecraft.world.level.block.StairBlock(TRUEFIRE_BLOCK.get().defaultBlockState(), props),
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.DEEPSLATE)
+                            .requiresCorrectToolForDrops()
+                            .strength(4.5F, 12.0F)
+                            .sound(SoundType.DEEPSLATE));
+    public static final DeferredBlock<net.minecraft.world.level.block.WallBlock> TRUEFIRE_WALL =
+            BLOCKS.registerBlock("truefire_wall", net.minecraft.world.level.block.WallBlock::new,
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.DEEPSLATE)
+                            .requiresCorrectToolForDrops()
+                            .strength(4.5F, 12.0F)
+                            .sound(SoundType.DEEPSLATE));
+
+    /**
+     * M2-B 方块家族里的「整块」形状（block / bricks / tiles / chiseled）。
+     * <p>
+     * 四个形状的方块行为完全一样，只有贴图不同，所以共用这一个工厂方法；
+     * 玄石家族用 {@code strength(50, 1200)}（和黑曜石齐平），真火石家族是普通石头的硬度。
+     */
+    private static DeferredBlock<Block> stoneBlock(String id) {
+        boolean obsidian = id.startsWith("obsidian");
+        return BLOCKS.registerBlock(id, Block::new,
+                BlockBehaviour.Properties.of()
+                        .mapColor(MapColor.DEEPSLATE)
+                        .requiresCorrectToolForDrops()
+                        .strength(obsidian ? 50.0F : 4.5F, obsidian ? 1200.0F : 12.0F)
+                        .sound(SoundType.DEEPSLATE));
+    }
+
     /**
      * 真火熔岩（流体方块）。
      * <p>
@@ -185,4 +274,24 @@ public final class ModBlocks {
                             .noLootTable()
                             .liquid()
                             .sound(SoundType.EMPTY)));
+
+    // M2-B 批 1 的方块物品：必须在 static 块里注册，类体里不能直接写语句
+    static {
+            ModItems.ITEMS.registerSimpleBlockItem("obsidian_block", OBSIDIAN_BLOCK);
+            ModItems.ITEMS.registerSimpleBlockItem("obsidian_bricks", OBSIDIAN_BRICKS);
+            ModItems.ITEMS.registerSimpleBlockItem("obsidian_tiles", OBSIDIAN_TILES);
+            ModItems.ITEMS.registerSimpleBlockItem("obsidian_pillar", OBSIDIAN_PILLAR);
+            ModItems.ITEMS.registerSimpleBlockItem("obsidian_chiseled", OBSIDIAN_CHISELED);
+            ModItems.ITEMS.registerSimpleBlockItem("obsidian_slab", OBSIDIAN_SLAB);
+            ModItems.ITEMS.registerSimpleBlockItem("obsidian_stairs", OBSIDIAN_STAIRS);
+            ModItems.ITEMS.registerSimpleBlockItem("obsidian_wall", OBSIDIAN_WALL);
+            ModItems.ITEMS.registerSimpleBlockItem("truefire_block", TRUEFIRE_BLOCK);
+            ModItems.ITEMS.registerSimpleBlockItem("truefire_bricks", TRUEFIRE_BRICKS);
+            ModItems.ITEMS.registerSimpleBlockItem("truefire_tiles", TRUEFIRE_TILES);
+            ModItems.ITEMS.registerSimpleBlockItem("truefire_pillar", TRUEFIRE_PILLAR);
+            ModItems.ITEMS.registerSimpleBlockItem("truefire_chiseled", TRUEFIRE_CHISELED);
+            ModItems.ITEMS.registerSimpleBlockItem("truefire_slab", TRUEFIRE_SLAB);
+            ModItems.ITEMS.registerSimpleBlockItem("truefire_stairs", TRUEFIRE_STAIRS);
+            ModItems.ITEMS.registerSimpleBlockItem("truefire_wall", TRUEFIRE_WALL);
+    }
 }

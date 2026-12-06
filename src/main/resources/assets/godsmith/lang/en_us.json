@@ -453,5 +453,21 @@
   "material.godsmith.heart_of_the_sea.desc": "Heart of the sea. An arcane core from the ocean monument, and a fine quenchant.",
   "material.godsmith.rabbit_hide.desc": "Rabbit hide. Thin and elastic; good for lining and wrapping.",
   "material.godsmith.armadillo_scute.desc": "Armadillo scute. Layered plating: light, and it soaks impact.",
-  "material.godsmith.shulker_shell.desc": "Shulker shell. A folded-space shell: dense and arcane."
+  "material.godsmith.shulker_shell.desc": "Shulker shell. A folded-space shell: dense and arcane.",
+  "block.godsmith.obsidian_block": "Obsidian Block",
+  "block.godsmith.obsidian_bricks": "Obsidian Bricks",
+  "block.godsmith.obsidian_tiles": "Obsidian Tiles",
+  "block.godsmith.obsidian_pillar": "Obsidian Pillar",
+  "block.godsmith.obsidian_chiseled": "Obsidian Chiseled",
+  "block.godsmith.obsidian_slab": "Obsidian Slab",
+  "block.godsmith.obsidian_stairs": "Obsidian Stairs",
+  "block.godsmith.obsidian_wall": "Obsidian Wall",
+  "block.godsmith.truefire_block": "Truefire Block",
+  "block.godsmith.truefire_bricks": "Truefire Bricks",
+  "block.godsmith.truefire_tiles": "Truefire Tiles",
+  "block.godsmith.truefire_pillar": "Truefire Pillar",
+  "block.godsmith.truefire_chiseled": "Truefire Chiseled",
+  "block.godsmith.truefire_slab": "Truefire Slab",
+  "block.godsmith.truefire_stairs": "Truefire Stairs",
+  "block.godsmith.truefire_wall": "Truefire Wall"
 }

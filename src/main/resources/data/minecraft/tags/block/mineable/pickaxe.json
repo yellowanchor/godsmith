@@ -1,4 +1,5 @@
 {
+  "replace": false,
   "values": [
     "godsmith:enhancement_table",
     "godsmith:material_furnace_core",
@@ -26,6 +27,22 @@
     "godsmith:star_ore",
     "godsmith:true_fire_ore",
     "godsmith:primordial_ore",
-    "godsmith:earth_vein_ore"
+    "godsmith:earth_vein_ore",
+    "godsmith:obsidian_block",
+    "godsmith:obsidian_bricks",
+    "godsmith:obsidian_tiles",
+    "godsmith:obsidian_pillar",
+    "godsmith:obsidian_chiseled",
+    "godsmith:obsidian_slab",
+    "godsmith:obsidian_stairs",
+    "godsmith:obsidian_wall",
+    "godsmith:truefire_block",
+    "godsmith:truefire_bricks",
+    "godsmith:truefire_tiles",
+    "godsmith:truefire_pillar",
+    "godsmith:truefire_chiseled",
+    "godsmith:truefire_slab",
+    "godsmith:truefire_stairs",
+    "godsmith:truefire_wall"
   ]
 }

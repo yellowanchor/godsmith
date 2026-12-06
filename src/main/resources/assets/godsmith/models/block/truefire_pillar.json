@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "side": "godsmith:block/truefire_pillar_side",
+    "end": "godsmith:block/truefire_pillar_top"
+  }
+}

@@ -1,4 +1,5 @@
 {
+  "replace": false,
   "values": [
     "godsmith:cobalt_ore",
     "godsmith:chromite_ore",
@@ -10,6 +11,14 @@
     "godsmith:star_ore",
     "godsmith:true_fire_ore",
     "godsmith:primordial_ore",
-    "godsmith:earth_vein_ore"
+    "godsmith:earth_vein_ore",
+    "godsmith:obsidian_block",
+    "godsmith:obsidian_bricks",
+    "godsmith:obsidian_tiles",
+    "godsmith:obsidian_pillar",
+    "godsmith:obsidian_chiseled",
+    "godsmith:obsidian_slab",
+    "godsmith:obsidian_stairs",
+    "godsmith:obsidian_wall"
   ]
 }
