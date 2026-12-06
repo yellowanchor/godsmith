@@ -24,6 +24,9 @@ ROOT = _find_root(Path(__file__).resolve().parent)
 LANG = ROOT / "src/main/resources/assets/godsmith/lang/zh_cn.json"
 MAT = ROOT / "src/main/resources/data/godsmith/godsmith/material"
 TEX = ROOT / "src/main/resources/assets/godsmith/textures"
+# 3D（elements）物品的预渲染图，由 render_item3d.py 生成；有图就优先用它
+RENDER = ROOT / "docs/设定/wiki/render"
+RENDERED = []   # 本次用到了哪些 3D 预渲染图（用于给卡片加「3D」角标）
 OUT = ROOT / "docs/设定/wiki/index.html"
 
 lang = json.loads(io.open(LANG, encoding="utf-8").read())
@@ -68,6 +71,12 @@ def icon_uri(kind, ident):
     ck = (kind, ident)
     if ck in _cache:
         return _cache[ck]
+    if kind == "item":
+        rp = RENDER / (ident + ".png")
+        if rp.is_file():
+            _cache[ck] = _data_uri(rp)
+            RENDERED.append(ident)
+            return _cache[ck]
     names = [ident, ident + "_side", ident + "_front", ident + "_top", ident + "_bottom"]
     cand = []
     for n in names:
@@ -77,12 +86,18 @@ def icon_uri(kind, ident):
     uri = None
     for p in cand:
         if p.exists():
-            buf = io.BytesIO()
-            _median_frame(p).save(buf, format="PNG", optimize=True)
-            uri = "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+            uri = _data_uri(p)
             break
     _cache[ck] = uri
     return uri
+
+
+def _data_uri(path):
+    """把贴图文件编成 data URI；动画贴图（宽 16 × 高 16N）只取中位帧。"""
+    img = _median_frame(path)
+    buf = io.BytesIO()
+    img.save(buf, format="PNG", optimize=True)
+    return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
 
 PLACEHOLDER = (
     "data:image/svg+xml;utf8,"
@@ -301,7 +316,9 @@ def add(sid, title, sub, cards):
 add("world", "世界观", "一条世界律：金属有记性。其余全从它推出来。", W)
 
 gear = [card(t("item.godsmith.forging_hammer", "锻造锤"),
-             "落锤即问话。锤的次数、落点与时机，决定金属往哪个方向长。", ["工具"], kind="item", ident="forging_hammer"),
+             "落锤即问话。锤的次数、落点与时机，决定金属往哪个方向长。"
+             "图标是按模型 JSON 等轴测渲染的立体造型；45 个等级/强化变体共用同一套几何，只换调色板。",
+             ["工具"], kind="item", ident="forging_hammer"),
         card("装备品质七档", "劣质 → 普通 → 耐用 → 优品 → 精良 → 史诗 → 传说。品质只决定两件事：容得下几条习性（词条）、保底从哪一档起。",
              ["品质", "保底"], meta="§三·A·2–3")]
 gear += [card(nm, d, ["匠心之作", mat], kind="item", ident=i) for i, nm, mat, d in MASTERWORK]
@@ -344,14 +361,18 @@ def render_card(c):
     chips = "".join(chip(x, "tier" if x in [v[0] for v in TIERS.values()] else "") for x in c["tags"])
     if uri == PLACEHOLDER:
         chips = '<span class="chip ph">占位图</span>' + chips
+    elif c["ident"] and c["ident"] in RENDERED:
+        chips = '<span class="chip d3d">3D 模型</span>' + chips
     meta = ('<div class="meta">%s</div>' % esc(c["meta"])) if c["meta"] else ""
     note = ('<div class="note">%s</div>' % esc(c["note"])) if c["note"] else ""
     desc = ('<p class="desc">%s</p>' % esc(c["desc"])) if c["desc"] else ""
     data = esc(c["name"] + " " + " ".join(c["tags"]) + " " + c["desc"])
     return ('<article class="card%s" data-s="%s"%s>'
-            '<div class="ico"><img src="%s" alt="" loading="lazy"></div>'
+            '<div class="ico"><img src="%s" alt="" loading="lazy"%s></div>'
             '<div class="body"><h3>%s</h3>%s%s%s%s</div></article>'
-            % (tier_cls, data, tcol, uri, esc(c["name"]), chips and '<div class="chips">%s</div>' % chips, desc, meta, note))
+            % (tier_cls, data, tcol, uri,
+               ' class="smooth"' if (c["ident"] and c["ident"] in RENDERED) else "",
+               esc(c["name"]), chips and '<div class="chips">%s</div>' % chips, desc, meta, note))
 
 nav = "".join('<a href="#%s">%s<i>%d</i></a>' % (s["id"], esc(s["title"]), len(s["cards"])) for s in SECTIONS)
 body = []
@@ -450,6 +471,7 @@ header.sec p{margin:10px 0 20px;color:var(--dim2);font-size:13px}
   background:radial-gradient(circle at 50% 40%,#3a2a20,#20181450);border-radius:2px;position:relative}
 .card .ico:after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 18px #ff7a1a18;pointer-events:none}
 .card .ico img{width:48px;height:48px;image-rendering:pixelated}
+.card .ico img.smooth{image-rendering:auto}   /* 3D 等轴测渲染图：平滑缩放 */
 .card .body{min-width:0;flex:1}
 .card h3{margin:0 0 6px;font-size:16px;color:#ffe0b8;letter-spacing:.03em}
 .chips{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 8px}
@@ -457,6 +479,7 @@ header.sec p{margin:10px 0 20px;color:var(--dim2);font-size:13px}
   color:#d8b186;background:#2e2118}
 .chip.tier{color:var(--tc,#d8b186);border-color:currentColor;background:#00000022}
 .chip.ph{color:#8d7a66;border-style:dashed;background:#00000033}
+.chip.d3d{color:#ffd9a0;border-color:#7a5322;background:#2a1c10}
 .card .desc{margin:0;color:var(--dim);font-size:13px;line-height:1.72}
 .card .meta{margin-top:7px;font-size:11px;color:#7d6a58;letter-spacing:.04em}
 .card .note{margin-top:6px;font-size:11px;color:#a9855c;font-style:italic}
