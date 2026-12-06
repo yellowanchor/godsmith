@@ -238,13 +238,39 @@ def card(name, desc, tags=(), meta="", kind="item", ident=None, tier=None, note=
     return dict(name=name, desc=desc, tags=uniq, meta=meta, kind=kind, ident=ident, tier=tier,
                 note=note, glyph=glyph)
 
+MATERIAL_NOTES = {}
+
+
+def load_material_notes():
+    """docs/设定/materials.md 是材料描述的单一事实来源：解析它的表，覆盖游戏 lang 里的旧文案。"""
+    path = ROOT / "docs" / "设定" / "materials.md"
+    if not path.exists():
+        return
+    for line in io.open(path, encoding="utf-8").read().splitlines():
+        if not line.startswith("| `"):
+            continue
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) < 3:
+            continue
+        ident = cells[0].strip("` ")
+        note = cells[-1]
+        if ident and note and not note.startswith("---"):
+            MATERIAL_NOTES[ident] = note
+
+
+load_material_notes()
+
+
 def mat_card(ident, extra_tags=(), desc=None, name=None):
     p = profiles.get(ident, {})
     tier = p.get("tier")
     traits = p.get("traits", [])
     tiers = [TIERS[x][0] for x in [tier] if x in TIERS]
     tname = [t("trait.godsmith." + tr, tr) for tr in traits]
-    d = desc if desc is not None else t(p.get("note") or ("material.godsmith.%s.desc" % ident), "")
+    if desc is not None:
+        d = desc
+    else:
+        d = MATERIAL_NOTES.get(ident) or t(p.get("note") or ("material.godsmith.%s.desc" % ident), "")
     nm = name or t("item.godsmith." + ident, ident)
     for pre in (nm + "：", nm + ":"):
         if d.startswith(pre):
@@ -278,22 +304,22 @@ NAMES = [
 
 # ===== 二、装备 =====
 MASTERWORK = [
-    ("masterwork_starshine", "匠心·星辉", "下界之星", "被凋灵烧过一遍的那块初忆，答案已经被人答过，所以它只够做最弱的一件。保底封顶精良。"),
-    ("masterwork_emberfall", "匠心·焚天", "真火碎片", "炉膛还在烧的那一圈结出来的火种。它记得热，所以武器也带着「继续烧」的意思。"),
-    ("masterwork_moment", "匠心·刹那", "时之砂", "古人锁进城市里的一小段「还没发生」。它只肯给你一瞬间的好处。"),
-    ("masterwork_abyss", "匠心·深渊", "深渊之瞳", "监守者守着的那个眼睛。看得见暗处，也替暗处看。"),
-    ("masterwork_thunder", "匠心·雷狱", "雷霆之核", "雷暴天被引雷针凝住的一瞬。它不是闪电，是闪电的形状。"),
-    ("masterwork_moonslash", "匠心·斩月", "掌中星辰", "末地冷壳上碎出来、还在往外飘的渣。握在手里仍在缓慢上浮。"),
-    ("masterwork_mountain", "匠心·山岳", "原初金属", "还没被问过、也没有形状可以给的那块铁。直接保底传说。"),
-    ("masterwork_dragon", "匠心·龙魂", "龙蛋", "用一块回声打出来的剑：它记得所有被问过的问题，所以样样都会一点，没有一样是新的。"),
-    ("masterwork_godsight", "匠心·神射", "智慧核心", "第二稿装满了「怎么造」，装不下一句「造什么」。它给出的答案是一支终于不是它缩小版的箭。"),
-    ("masterwork_emberheart", "匠心·熔心", "熔心赤核", "第四稿烧不完，所以从来没有成形。穿上它的人替它挨了那一锤。"),
-    ("masterwork_everfrost", "匠心·霜寂", "永冻晶核", "第三稿把自己的那一瞬冻住了，连自己一起。它的遗产只能是「不让时间碰到我」——只能戴在头上。"),
-    ("masterwork_earthroot", "匠心·地脉", "地脉之核", "深板岩那一层被锤得最实的地方结出来的东西。它管的是「站得住」。"),
-    ("masterwork_tidecaller", "匠心·潮汐", "深海之心", "第五稿一直在动，从没停下成为形状；这份遗产也是「一直在动」。"),
-    ("masterwork_voidpierce", "匠心·虚空", "虚空之核", "第七稿连「没答完」也装了进去。它送给你的是一把能穿过边界的匕首。"),
-    ("masterwork_windstride", "匠心·疾风", "风暴之羽", "第六稿快到只落地过一次。鞋底记住的是那一次落地之前的形。"),
-    ("masterwork_gearforge", "匠心·齿轮", "远古齿轮", "第一稿造出了能守住自己的东西，却答不出门后放什么。这是它留下的那枚齿轮。"),
+    ("masterwork_starshine", "匠心·星辉", "下界之星", "最便宜的一件：比钻石剑略强。它证明的是「你能做出来」，不是「你变强了」。怎么用：当把手使，别指望它救场。"),
+    ("masterwork_emberfall", "匠心·焚天", "真火碎片", "命中即点燃，对已经着火的东西多五成伤害——它只信「继续烧」这一件事。怎么用：先点一次，再捅第二刀。"),
+    ("masterwork_moment", "匠心·刹那", "时之砂", "攻速 2.5，每次命中叠一层「加速」：它给的是一瞬间，不是一直强。怎么用：贴身连击，别停手。"),
+    ("masterwork_abyss", "匠心·深渊", "深渊之瞳", "看得见暗处，也替暗处看着。怎么用：持在手里自带夜视；从背后捅进去的东西翻倍。"),
+    ("masterwork_thunder", "匠心·雷狱", "雷霆之核", "雷不是它放的，是它把天上的引了下来。怎么用：战锤蓄力，落雷落在你砸的地方。"),
+    ("masterwork_moonslash", "匠心·斩月", "掌中星辰", "它记得月亮：夜里多五成伤害，白天只剩一把好剑。怎么用：白天收着，入夜再拔。"),
+    ("masterwork_mountain", "匠心·山岳", "原初金属", "还没被问过、也没有形状可以给的那块铁，直接保底传说。怎么用：大锤蓄力，一锤就是一座山压下来，挥得慢是代价。"),
+    ("masterwork_dragon", "匠心·龙魂", "龙蛋", "用一块回声打出来的巨剑：它记得所有被问过的问题，所以样样都会一点，没有一样是新的。怎么用：对飞行生物多两成半伤害——它记得自己曾经会飞。"),
+    ("masterwork_godsight", "匠心·神射", "智慧核心", "第二稿装满了「怎么造」，装不下一句「造什么」。它给出的答案是一支终于不是它缩小版的箭。怎么用：八刻满蓄力，箭自己找视野里的目标。"),
+    ("masterwork_emberheart", "匠心·熔心", "熔心赤核", "第四稿烧不完，所以从来没有成形；穿上它的人替它挨了那一锤。怎么用：火焰与岩浆不再伤你，谁打你谁自己被烫。"),
+    ("masterwork_everfrost", "匠心·霜寂", "永冻晶核", "第三稿把自己那一瞬冻住了，连自己一起。它的遗产只能是「不让时间碰到我」——只能戴在头上。怎么用：不减速、冰上不打滑、水下能呼吸。"),
+    ("masterwork_earthroot", "匠心·地脉", "地脉之核", "深板岩那一层被锤得最实的地方结出来的东西，它管的是「站得住」。怎么用：站着就在回血，站着就在扛。"),
+    ("masterwork_tidecaller", "匠心·潮汐", "深海之心", "第五稿一直在动，从没停下成为形状；这份遗产也是「一直在动」。怎么用：水里比岸上快，扔出去会自己回到手里。"),
+    ("masterwork_voidpierce", "匠心·虚空", "虚空之核", "第七稿连「没答完」也装了进去。它送给你的是一把能穿过边境的匕首。怎么用：无视一半护甲，背刺翻倍——它找的是边界上的那道缝。"),
+    ("masterwork_windstride", "匠心·疾风", "风暴之羽", "第六稿快到只落地过一次。鞋底记住的是那一次落地之前的形。怎么用：二段跳、不摔伤，落地带一圈冲击。"),
+    ("masterwork_gearforge", "匠心·齿轮", "远古齿轮", "第一稿造出了能守住自己的东西，却答不出门后放什么。这是它留下的那枚齿轮。怎么用：挖得跟效率五一样快，还一次挖九个格。"),
 ]
 
 CODEX = [
@@ -520,7 +546,7 @@ for i, d in WORLD:
     world_cards.append(mat_card(i, tags, desc=WORLD_DESC.get(i, d), name=WORLD_NAMES.get(i)))
 mats += world_cards
 mats += [card(nm, d, ["辅料"], kind="item", ident=i) for i, nm, d in EXTRA]
-add("material", "材料", "品级与特性直接取自游戏数据（material 注册表），描述与 tooltip 同源。", mats)
+add("material", "材料", "品级与特性取自游戏数据（material 注册表）；描述取自 docs/设定/materials.md，与将在游戏里显示的那句同源。", mats)
 
 blocks = [card("真火熔岩", "四级炉的燃料：真火碎片 + 八桶岩浆。一池能炼一万件。", ["燃料"], kind="block", ident="true_fire_lava_still"),
           card("真火岩浆块", "三级炉炼制。走上去 10 点伤害并点燃——比原版岩浆块更不讲道理。", ["危险"], kind="block", ident="truefire_magma_block")]
