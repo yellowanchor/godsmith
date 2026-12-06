@@ -485,7 +485,9 @@ WORLD_ARTICLE_EN = [
     '<p>The Nether is the <b>firebox</b>, still burning; the Overworld (deepslate included) is the <b>anvil face</b>, where blows land; '
     'the End is the <b>cold shell</b> — the crust outside a casting, light and hollow. Hotter downward, thinner upward: the furnace at the '
     'bottom, the shell at the top. Build your furnace on the anvil face: build it in the firebox and you are asking your question into the '
-    'fire, which will answer for the metal; the cold shell never warms at all. Each tier takes its stone from deeper in the firebox, '
+    'fire, which will answer for the metal; the cold shell never warms at all. '
+    '<b>Primordial metal</b> lies under the anvil seat, where no hammer ever reached — not in the firebox, because anything '
+    'that has been through the fire is already an answer. Each tier takes its stone from deeper in the firebox, '
     'so every tier means rebuilding — not stacking another ring on top.</p>',
     '<h3>First memory and echo</h3>',
     '<p>Worldstuff is metal that has never been asked anything. Scholars call it a <b>first memory</b>: the furnace asks what it wants to '
@@ -625,7 +627,7 @@ RAW = ["raw_aluminium", "raw_magnesium", "raw_zinc", "raw_lead", "raw_silver", "
        "raw_iridium"]
 WORLD = [
     ("true_fire_shard", "下界炉膛还在烧的那一圈结出来的火种；火焰免疫，掉进岩浆也不化。"),
-    ("primordial_metal", "炉膛最底下、火够不到的地方那块还没被问过的铁。不可熔炼，保底直接传说。"),
+    ("primordial_metal", "压在砧座底下、锤一次也没够到的那块还没被问过的铁。不可熔炼，保底直接传说。"),
     ("earth_vein", "深板岩那一层——砧面被锤得最实的地方——结出的脉。"),
     ("palm_star", "末地冷壳上碎出来的渣，握在手里还在缓慢上浮。"),
     ("nether_star", "被凋灵拿去当心脏烧过一遍的初忆；答案被答过一次，只剩残缺记性。"),
@@ -692,7 +694,7 @@ DECOR = [("rusted_chain", "锈铁链", "第一稿挂在工坊门后的链子—�
          ("forge_banner", "工坊旗", "挂起来的意思是：这里有人开工。")]
 NATURE = [("star_ore", "星辰矿", "末地外岛 Y50–78 · 掌中星辰", "block"),
           ("true_fire_ore", "真火矿", "下界 Y28–40 · 真火碎片", "block"),
-          ("primordial_ore", "原初矿", "下界 Y8–30 · 原初金属", "block"),
+          ("primordial_ore", "原初矿", "主世界 Y−60~−32 · 原初金属", "block"),
           ("earth_vein_ore", "地脉矿", "深板岩 Y−32~−8 · 地脉之核", "block"),
           ("stardust_cluster", "星尘晶簇", "末地 · 掌中星辰", "block"),
           ("thunder_crystal", "雷晶", "高空 · 雷霆之核 1%", "block"),
@@ -761,8 +763,9 @@ WORLD_ARTICLE = [
     '<h3>三层：炉膛、砧面、冷壳</h3>',
     '<p>下界是<b>炉膛</b>，还在烧；主世界（含深板岩）是<b>砧面</b>，挨锤的地方；末地是<b>冷壳</b>，铸件外面那层硬壳，'
     '轻、空。越往下越热，越往上越薄——最下面是炉，最上面是壳。你的炉子要砌在砧面上：'
-    '在炉膛里砌炉，等于把问题问进火里，炉膛会替金属回答；冷壳根本不升温。四级炉子一级比一级更深地从炉膛取石，'
-    '所以每换一级就得重砌一座，而不是往上叠。</p>',
+    '在炉膛里砌炉，等于把问题问进火里，炉膛会替金属回答；冷壳根本不升温。'
+    '而<b>原初金属</b>压在砧座底下、锤一次也没够到的地方——它不在炉膛里，因为进过火的料就已经是答案了。'
+    '四级炉子一级比一级更深地从炉膛取石，所以每换一级就得重砌一座，而不是往上叠。</p>',
 
     '<h3>初忆与回声</h3>',
     '<p>天地造物是还没被问过的金属，学界叫它<b>初忆</b>：熔炉问它「你想成为什么」，它答不出，所以不可熔炼、'
@@ -828,7 +831,7 @@ blocks += [card(nm, d, ["装饰"], kind="block", ident=i) for i, nm, d in DECOR 
 NATURE_LORE = {
     "star_ore": "冷壳里那块初忆的矿脉：挖开它，里面是一颗会往上飘的星。",
     "true_fire_ore": "炉膛里没熄的那口火结成了矿——它还记得自己烧过什么。",
-    "primordial_ore": "世界成形之前就在的那块铁，火够不到，所以谁也问不动它。",
+    "primordial_ore": "世界成形之前就在的那块铁：被压在砧座底下，火也够不到，所以谁也问不动它。",
     "earth_vein_ore": "砧面被压了几十亿年的那一层，压出了一条还在跳的脉。",
     "stardust_cluster": "冷壳上结的星尘，敲碎时掉下来的就是掌中星辰。",
     "thunder_crystal": "雷暴天被引雷针钉住的电，在石头上结了晶。",

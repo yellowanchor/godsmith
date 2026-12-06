@@ -140,7 +140,7 @@ for ore, spots in (("earth_vein_ore", [(300, 150), (860, 176)]),
     except (FileNotFoundError, KeyError):
         pass
 
-put(ImageEnhance.Brightness(tex("primordial_ore")).enhance(0.9), 360, 330)
+put(ImageEnhance.Brightness(tex("primordial_ore")).enhance(0.86), 360, 196)
 put(ImageEnhance.Brightness(tex("truefire_magma_block")).enhance(0.95), 800, 316)
 put(ImageEnhance.Brightness(tex("void_stone")).enhance(0.6), 620, 40)
 put(ImageEnhance.Brightness(tex("starfall_rock")).enhance(0.72), 980, 52)
