@@ -1142,6 +1142,111 @@ dump(DATA / "neoforge/data_maps/item/furnace_fuels.json", {
         "godsmith:true_fire_lava_bucket": {"burn_time": 2000000},
     },
 })
+# ---------------------------------------------------------------- 世界生成（M2-A / A3）
+# 三件套：configured_feature（长什么样）→ placed_feature（长在哪）→ biome_modifier（加进哪些群系）。
+# 三者缺一：游戏不报错、矿就是不生成 —— 所以每个矿都用同一张表生成，避免手抄漏字段。
+#
+# 关于「原版 tag 会连带替换别的方块」：stone_ore_replaceables 含 stone/granite/diorite/andesite，
+# deepslate_ore_replaceables 含 deepslate/tuff。跟着原版走的好处是玩家在花岗岩里也能挖到矿，
+# 和原版体验一致；所以这里刻意**不**改成只匹配 stone。
+_STONE = {"predicate_type": "minecraft:tag_match", "tag": "minecraft:stone_ore_replaceables"}
+_DEEPSLATE = {"predicate_type": "minecraft:tag_match", "tag": "minecraft:deepslate_ore_replaceables"}
+_NETHER = {"predicate_type": "minecraft:tag_match", "tag": "minecraft:base_stone_nether"}
+# 注意：原版**没有** end_stone_ore_replaceables 这个标签（只有 stone_ / deepslate_ 两个 ore_replaceables），
+# 写成 tag_match 会解析成空集合 → 特征一块都放不出来且不报错（末地 0 矿就是这么来的）。
+# 所以末地必须用 block_match 精确匹配末地石。
+_END = {"predicate_type": "minecraft:block_match", "block": "minecraft:end_stone"}
+
+# (feature_id, [(矿方块 id, 替换目标)], 矿脉大小, 每区块次数, y_min, y_max, 稀有度分母, 维度)
+# 稀有度分母 1 = 每区块都尝试；>1 表示「平均每 N 个区块才尝试一次」（原版 rarity_filter）
+ORE_WORLDGEN = [
+    ("aluminium_ore", [("bauxite_ore", _STONE), ("deepslate_bauxite_ore", _DEEPSLATE)], 8, 6, 40, 120, 1, "overworld"),
+    ("magnesium_ore", [("magnesite_ore", _STONE)], 6, 3, 20, 80, 1, "overworld"),
+    ("zinc_ore", [("zinc_ore", _STONE), ("deepslate_zinc_ore", _DEEPSLATE)], 7, 5, -16, 64, 1, "overworld"),
+    ("lead_ore", [("galena_ore", _STONE), ("deepslate_galena_ore", _DEEPSLATE)], 6, 4, -40, 30, 1, "overworld"),
+    ("silver_ore", [("silver_ore", _STONE), ("deepslate_silver_ore", _DEEPSLATE)], 5, 3, -48, 24, 1, "overworld"),
+    ("nickel_ore", [("nickel_ore", _STONE), ("deepslate_nickel_ore", _DEEPSLATE)], 4, 2, -56, 8, 1, "overworld"),
+    ("cobalt_ore", [("cobalt_ore", _NETHER)], 4, 2, 8, 56, 1, "nether"),
+    ("chromium_ore", [("chromite_ore", _DEEPSLATE)], 3, 1, -60, -30, 1, "overworld"),
+    ("titanium_ore", [("ilmenite_ore", _DEEPSLATE)], 3, 1, -60, -40, 1, "overworld"),
+    ("osmium_ore", [("osmium_ore", _DEEPSLATE)], 2, 1, -60, -48, 3, "overworld"),
+    ("tungsten_ore", [("wolframite_ore", _DEEPSLATE)], 2, 1, -60, -44, 3, "overworld"),
+    ("platinum_ore", [("platinum_ore", _DEEPSLATE)], 2, 1, -60, -40, 6, "overworld"),
+    ("iridium_ore", [("iridium_ore", _END)], 2, 1, 20, 60, 8, "end"),
+    # 锡矿单独走一个 biome_modifier（带兼容条件）：整合包里别的模组已经有锡时不再刷第二份。
+    # 条件类型 godsmith:tin_ore_worldgen 在 Java 侧（worldgen/TinOreCondition）实现，读 compat.tinOreWorldgen。
+    ("tin_ore", [("tin_ore", _STONE), ("deepslate_tin_ore", _DEEPSLATE)], 7, 5, -10, 90, 1, "overworld_tin"),
+    # 天地造物矿
+    # 末地外岛实际地形高度约 y50~80，原设计写的 Y100–140 会落在空气里（生成不到任何东西），
+    # 这里按真实地形改成 50~78，并把群系限制到外岛（主岛不含，避免刷在出生岛）。
+    # count 用 IntProvider 的 uniform 形态：min/max 必须在对象**顶层**，嵌套一层 value 会解析失败
+    # （报错长这样：Failed to parse either. First: Not a number ... Second: No key max_inclusive in Map）。
+    ("star_ore", [("star_ore", _END)], 3, {"type": "minecraft:uniform", "min_inclusive": 1, "max_inclusive": 3}, 50, 78, 1, "end_outer"),
+    ("true_fire_ore", [("true_fire_ore", _NETHER)], 2, 1, 106, 115, 1, "nether"),
+    ("primordial_ore", [("primordial_ore", _NETHER)], 2, 1, 80, 115, 1, "nether"),
+    ("earth_vein_ore", [("earth_vein_ore", _DEEPSLATE)], 2, 1, -32, -8, 1, "overworld"),
+]
+
+# 维度 → (biome modifier 的 biomes 字段, 收集哪些 placed feature)
+_ORE_BY_DIMENSION = {"overworld": [], "nether": [], "end": [], "end_outer": [], "overworld_tin": []}
+
+for _fid, _targets, _size, _count, _ymin, _ymax, _rarity, _dim in ORE_WORLDGEN:
+    # 1) configured_feature：矿脉长什么样（size + 替换目标列表）
+    dump(DATA / f"godsmith/worldgen/configured_feature/{_fid}.json", {
+        "type": "minecraft:ore",
+        "config": {
+            "discard_chance_on_air_exposure": 0.0,
+            "size": _size,
+            "targets": [{"state": {"Name": f"godsmith:{ore}"}, "target": target}
+                        for ore, target in _targets],
+        },
+    })
+
+    # 2) placed_feature：每区块试几次、在哪个高度、哪个群系（biome 过滤器必须放最后）
+    _placement = [{"type": "minecraft:count", "count": _count}]
+    if _rarity > 1:
+        _placement.append({"type": "minecraft:rarity_filter", "chance": _rarity})
+    _placement += [
+        {"type": "minecraft:in_square"},
+        {"type": "minecraft:height_range", "height": {
+            "type": "minecraft:uniform",
+            "min_inclusive": {"absolute": _ymin},
+            "max_inclusive": {"absolute": _ymax},
+        }},
+        {"type": "minecraft:biome"},
+    ]
+    dump(DATA / f"godsmith/worldgen/placed_feature/{_fid}.json", {
+        "feature": f"godsmith:{_fid}",
+        "placement": _placement,
+    })
+    _ORE_BY_DIMENSION[_dim].append(f"godsmith:{_fid}")
+
+# 3) biome_modifier：把 placed feature 加进对应维度的群系
+#    路径必须是 data/<ns>/neoforge/biome_modifier/（写成 worldgen/biome_modifier 会静默不加载）
+_BIOME_TARGET = {
+    "overworld": "#minecraft:is_overworld",
+    # 锡矿与主世界共用群系，但它是**单独一个** modifier，好挂兼容条件
+    "overworld_tin": "#minecraft:is_overworld",
+    "nether": "#minecraft:is_nether",
+    "end": "#minecraft:is_end",
+    # 末地外岛：主岛（the_end）不在列表里，避免星辰矿刷在出生岛
+    "end_outer": ["minecraft:end_highlands", "minecraft:end_midlands",
+                  "minecraft:end_barrens", "minecraft:small_end_islands"],
+}
+for _dim, _features in _ORE_BY_DIMENSION.items():
+    if not _features:
+        continue
+    _modifier = {
+        "type": "neoforge:add_features",
+        "biomes": _BIOME_TARGET[_dim],
+        "features": _features,
+        "step": "underground_ores",
+    }
+    if _dim == "overworld_tin":
+        # 数据包条目顶层的条件数组：条件不满足时这条 biome_modifier 整条不加载（log 里是 debug 级）
+        _modifier["neoforge:conditions"] = [{"type": "godsmith:tin_ore_worldgen"}]
+    dump(DATA / f"godsmith/neoforge/biome_modifier/ore_{_dim}.json", _modifier)
+
 # 语言文件必须最后统一落盘：前面每一段都是往 ZH/EN 里 add 词条，
 # 分散 dump 会让「后面才 add 的词条」静默丢失（矿石方块名曾因此全为空 = 游戏里显示 block.godsmith.xxx）
 dump(ASSETS / "lang/zh_cn.json", ZH)

@@ -55,6 +55,19 @@ public final class GodsmithConfig {
     public static final ModConfigSpec.IntValue FORGE_MAX_ADDITIVES;
     public static final ModConfigSpec.BooleanValue FORGE_CONSUME_ON_FAIL;
 
+    /* 兼容 */
+    public static final ModConfigSpec.EnumValue<TinOreMode> TIN_ORE_WORLDGEN;
+
+    /** 锡矿世界生成的三种策略（见 {@code worldgen/TinOreCondition}）。 */
+    public enum TinOreMode {
+        /** 不管别人有没有锡，都生成我们的锡矿。 */
+        ALWAYS,
+        /** 装了已知自带锡的模组就不生成，否则生成（默认）。 */
+        AUTO,
+        /** 永不生成（整合包作者自己安排锡的来源）。 */
+        NEVER
+    }
+
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
 
@@ -121,6 +134,7 @@ public final class GodsmithConfig {
         TRUEFIRE_LAVA_USES = b
                 .comment("四级炉一池真火熔岩能炼多少件物品（默认 10000，对应桶的 2,000,000 刻燃烧时长）")
                 .defineInRange("truefireLavaUses", 10000, 1, 1000000);
+        b.pop();
 
         b.comment("锻造锤").push("hammer");
         HAMMER_SOULBOUND = b
@@ -163,6 +177,16 @@ public final class GodsmithConfig {
         FORGE_CONSUME_ON_FAIL = b
                 .comment("锻造失败时是否连主料一起消失（false = 只损失添加剂，主料留下）")
                 .define("consumeOnFail", false);
+        b.pop();
+
+        b.comment("与其他模组的兼容（docs/内容清单.md §二·E）").push("compat");
+        TIN_ORE_WORLDGEN = b
+                .comment("锡矿世界生成策略：",
+                        "auto   = 装了已知自带锡的模组（热力/通用机械/沉浸工程/匠魂/IC2/星光物语）就不生成我们自己的锡矿",
+                        "always = 总是生成（整合包里想要双份锡 / 只有我们提供锡时用）",
+                        "never  = 永不生成（锡由整合包自己安排）",
+                        "注意：世界生成在新建世界时烘死，老存档改了也不会补锡矿")
+                .defineEnum("tinOreWorldgen", TinOreMode.AUTO);
         b.pop();
 
         SPEC = b.build();

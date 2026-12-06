@@ -54,6 +54,8 @@ public class Godsmith {
         // "Trying to access unbound value: ResourceKey[minecraft:recipe_type / godsmith:xxx]"
         com.godsmith.registry.ModRecipeTypes.RECIPE_TYPES.register(modBus);
         ModCreativeTabs.TABS.register(modBus);
+        // 世界生成条件（锡矿兼容）：数据包里的 biome_modifier 会引用它，漏注册会导致数据包加载失败
+        com.godsmith.worldgen.ModWorldgenConditions.CONDITIONS.register(modBus);
 
         LOGGER.info("神匠 Godsmith 已加载");
     }

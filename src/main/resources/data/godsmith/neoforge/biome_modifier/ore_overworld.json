@@ -1,0 +1,19 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#minecraft:is_overworld",
+  "features": [
+    "godsmith:aluminium_ore",
+    "godsmith:magnesium_ore",
+    "godsmith:zinc_ore",
+    "godsmith:lead_ore",
+    "godsmith:silver_ore",
+    "godsmith:nickel_ore",
+    "godsmith:chromium_ore",
+    "godsmith:titanium_ore",
+    "godsmith:osmium_ore",
+    "godsmith:tungsten_ore",
+    "godsmith:platinum_ore",
+    "godsmith:earth_vein_ore"
+  ],
+  "step": "underground_ores"
+}

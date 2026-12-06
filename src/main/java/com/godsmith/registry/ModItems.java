@@ -166,7 +166,9 @@ public final class ModItems {
 
     public static final DeferredItem<ColoredNameItem> TRUE_FIRE_SHARD =
             ITEMS.registerItem("true_fire_shard", properties -> new ColoredNameItem(0xFF8C1A, properties),
-                    new Item.Properties().rarity(Rarity.EPIC));
+                    // fireResistant：原版判定链是 ItemEntity#fireImmune → Entity#lavaHurt 直接短路，
+                    // 所以掉进岩浆不会被烧掉（水本来就不销毁掉落物），不需要自定义 ItemEntity
+                    new Item.Properties().rarity(Rarity.EPIC).fireResistant());
 
     /**
      * 炉渣：回炉失败的产物。能吃（10 饱食 + 中毒/头晕/失明），也能当骨粉直接催熟作物。

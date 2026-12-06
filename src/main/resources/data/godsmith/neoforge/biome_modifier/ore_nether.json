@@ -1,0 +1,10 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#minecraft:is_nether",
+  "features": [
+    "godsmith:cobalt_ore",
+    "godsmith:true_fire_ore",
+    "godsmith:primordial_ore"
+  ],
+  "step": "underground_ores"
+}

@@ -127,6 +127,106 @@ public final class WorldgenSelfTest {
                 com.godsmith.registry.ModBlocks.ORES.size(), blockMissing);
     }
 
+    /** 世界生成扫描要等世界稳定一点再跑（出生点区块生成期间强行扫远处区块容易卡）。 */
+    private static int scanTicks;
+    private static boolean scanDone;
+
+    /**
+     * 进游戏第 60 刻自动扫三个维度：主世界（13 金属 + 锡 + 地脉）、下界（钴 / 真火 / 原初）、
+     * 末地外岛（铱 / 星辰）。这一步才是「世界生成真的生效」的证据 —— 只检查 JSON 文件存在是不够的。
+     */
+    @SubscribeEvent
+    public static void onServerTick(net.neoforged.neoforge.event.tick.ServerTickEvent.Post event) {
+        if (scanDone || !TestMode.isAutoSelfTest()) {
+            return;
+        }
+        if (++scanTicks < 60) {
+            return;
+        }
+        scanDone = true;
+
+        // 先扫原点附近（那里一定生成过真实地形）当「计数逻辑对照」：
+        // 如果原点石头 > 0，说明扫描代码没问题，远处扫出 0 就是世界生成/区块本身的问题。
+        scanDimension(event.getServer(), net.minecraft.world.level.Level.OVERWORLD, 2, 0, 0, "世界生成对照");
+        scanDimension(event.getServer(), net.minecraft.world.level.Level.OVERWORLD, 5, -1600, -1600, "世界生成自检");
+        // 下界换一片更大的区域：真火（Y118+）、原初（Y90+）都贴着天花板，概率本来就低，
+        // 扫太小会把「概率低」误判成「没生效」。
+        scanDimension(event.getServer(), net.minecraft.world.level.Level.NETHER, 8, 1800, 1800, "世界生成自检");
+        // 末地只扫**一片新区块**：区块一旦生成就永久烘死，之前用坏掉的目标标签生成过的区块
+        // （origin、80,80 都已经被扫过）无论怎么改数据包都不会再出现矿，只会得到「改完还是 0」的假象。
+        // 外岛（end_highlands 等）与主岛（the_end）都在 #minecraft:is_end 里，铱与星辰一趟能一起验。
+        scanDimension(event.getServer(), net.minecraft.world.level.Level.END, 10, 260, 260, "世界生成自检(末地)");
+        // 稀有矿的「特征接线」不能靠概率样本：铱 1/8、铂 1/6、锇/钨 1/3，几十个区块里 0 块既可能是概率也可能是坏了。
+        // 这里把目标方块放好，直接让 configured_feature 在那一格跑一次 —— 只验「特征能识别目标方块并替换成我们的矿」，
+        // 不验放置修饰符（count/rarity/height 那部分由上面的区块扫描负责）。
+        probeFeature(event.getServer(), net.minecraft.world.level.Level.OVERWORLD, "bauxite_ore",
+                net.minecraft.world.level.block.Blocks.STONE, new net.minecraft.core.BlockPos(8, -20, 8), "对照");
+        probeFeature(event.getServer(), net.minecraft.world.level.Level.OVERWORLD, "earth_vein_ore",
+                net.minecraft.world.level.block.Blocks.DEEPSLATE, new net.minecraft.core.BlockPos(8, -24, 8), "");
+        probeFeature(event.getServer(), net.minecraft.world.level.Level.OVERWORLD, "osmium_ore",
+                net.minecraft.world.level.block.Blocks.DEEPSLATE, new net.minecraft.core.BlockPos(8, -28, 8), "");
+        probeFeature(event.getServer(), net.minecraft.world.level.Level.OVERWORLD, "tungsten_ore",
+                net.minecraft.world.level.block.Blocks.DEEPSLATE, new net.minecraft.core.BlockPos(8, -32, 8), "");
+        probeFeature(event.getServer(), net.minecraft.world.level.Level.OVERWORLD, "platinum_ore",
+                net.minecraft.world.level.block.Blocks.DEEPSLATE, new net.minecraft.core.BlockPos(8, -36, 8), "");
+        probeFeature(event.getServer(), net.minecraft.world.level.Level.NETHER, "true_fire_ore",
+                net.minecraft.world.level.block.Blocks.NETHERRACK, new net.minecraft.core.BlockPos(8, 110, 8), "");
+        probeFeature(event.getServer(), net.minecraft.world.level.Level.NETHER, "primordial_ore",
+                net.minecraft.world.level.block.Blocks.NETHERRACK, new net.minecraft.core.BlockPos(8, 100, 8), "");
+        probeFeature(event.getServer(), net.minecraft.world.level.Level.END, "iridium_ore",
+                net.minecraft.world.level.block.Blocks.END_STONE, new net.minecraft.core.BlockPos(8, 40, 8), "");
+    }
+
+    private static void scanDimension(net.minecraft.server.MinecraftServer server,
+                                      net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> key,
+                                      int radius) {
+        scanDimension(server, key, radius, 600, 600, "世界生成自检");
+    }
+
+    private static void scanDimension(net.minecraft.server.MinecraftServer server,
+                                      net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> key,
+                                      int radius, int baseX, int baseZ, String tag) {
+        net.minecraft.server.level.ServerLevel level = server.getLevel(key);
+        if (level == null) {
+            Godsmith.LOGGER.warn("[世界生成自检] 维度 {} 没有加载，跳过", key.location());
+            return;
+        }
+        com.godsmith.worldgen.WorldgenScan.log(tag,
+                com.godsmith.worldgen.WorldgenScan.scan(level, radius, baseX, baseZ));
+    }
+
+
+    /**
+     * 直接跑一次 configured_feature：先把目标方块写进世界，再让特征在同一格生成，最后看方块有没有被换成我们的矿。
+     * 这是「特征接线」的确定性证明，与概率无关。
+     */
+    private static void probeFeature(net.minecraft.server.MinecraftServer server,
+                                     net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> key,
+                                     String oreId, net.minecraft.world.level.block.Block ground,
+                                     net.minecraft.core.BlockPos pos, String label) {
+        net.minecraft.server.level.ServerLevel level = server.getLevel(key);
+        if (level == null) {
+            return;
+        }
+        level.getChunk(pos); // 先确保区块已生成/加载，避免在未加载区块上写方块
+        level.setBlockAndUpdate(pos, ground.defaultBlockState());
+        var featureKey = net.minecraft.resources.ResourceKey.create(
+                net.minecraft.core.registries.Registries.CONFIGURED_FEATURE,
+                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(Godsmith.MODID, oreId));
+        var holder = level.registryAccess()
+                .registryOrThrow(net.minecraft.core.registries.Registries.CONFIGURED_FEATURE)
+                .getHolder(featureKey);
+        if (holder.isEmpty()) {
+            Godsmith.LOGGER.warn("[特征接线] {} 未注册（数据包没加载到）", oreId);
+            return;
+        }
+        holder.get().value().place(level, level.getChunkSource().getGenerator(), level.getRandom(), pos);
+        var ore = com.godsmith.registry.ModBlocks.ORES.get(oreId);
+        boolean ok = ore != null && level.getBlockState(pos).is(ore.get());
+        Godsmith.LOGGER.info("[特征接线] {}{} 目标={} 生成后=命中{}", label.isEmpty() ? "" : label + " ",
+                oreId, ground.builtInRegistryHolder().key().location(), ok);
+    }
+
     /** 类路径上有没有这个文件（dev 的 run 目录与正式 jar 里都是同一套路径）。 */
     private static boolean hasClasspath(String path) {
         return WorldgenSelfTest.class.getResource(path) != null;

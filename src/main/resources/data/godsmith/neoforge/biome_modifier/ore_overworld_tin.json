@@ -1,0 +1,13 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#minecraft:is_overworld",
+  "features": [
+    "godsmith:tin_ore"
+  ],
+  "step": "underground_ores",
+  "neoforge:conditions": [
+    {
+      "type": "godsmith:tin_ore_worldgen"
+    }
+  ]
+}

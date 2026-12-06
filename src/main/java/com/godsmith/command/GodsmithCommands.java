@@ -84,7 +84,14 @@ public final class GodsmithCommands {
                         // 打印当前共鸣状态（等级 / 飞行 / 药水 / 最大生命）
                         .then(Commands.literal("setbonus")
                                 .requires(source -> source.hasPermission(0))
-                                .executes(context -> reportSetBonus(context.getSource()))));
+                                .executes(context -> reportSetBonus(context.getSource())))
+                        // 世界生成自检：强制生成一块「新区域」并统计 24 种矿各生成多少
+                        .then(Commands.literal("worldgen")
+                                .requires(source -> source.hasPermission(2))
+                                .executes(context -> scanWorldgen(context.getSource(), 4))
+                                .then(Commands.argument("radius", IntegerArgumentType.integer(1, 12))
+                                        .executes(context -> scanWorldgen(context.getSource(),
+                                                IntegerArgumentType.getInteger(context, "radius"))))));
 
         // 测试模式才注册 /gs（热重载等开发期命令）；正式环境里这条命令不存在。
         if (com.godsmith.test.TestMode.isEnabled()) {
@@ -282,5 +289,26 @@ public final class GodsmithCommands {
     /** 把药水效果格式化成「等级/剩余刻」，没有就给 none。 */
     private static String describe(MobEffectInstance effect) {
         return effect == null ? "none" : (effect.getAmplifier() + 1) + "级/" + effect.getDuration() + "刻";
+    }
+
+    /**
+     * 世界生成自检：强制生成远处区块并统计 24 种矿的出现次数。
+     * <p>
+     * 为什么不用 {@code /place feature}：那条命令只能证明「特征本身能放」，
+     * 证明不了「biome_modifier 把特征加进了生物群系、且维度/高度写对了」。
+     * 第三件事才是世界生成环节最容易静默失效的部分（JSON 路径写错游戏根本不报错）。
+     */
+    private static int scanWorldgen(CommandSourceStack source, int radius) {
+        ServerLevel level = source.getLevel();
+        com.godsmith.worldgen.WorldgenScan.Result result =
+                com.godsmith.worldgen.WorldgenScan.scan(level, radius);
+        com.godsmith.worldgen.WorldgenScan.log("世界生成自检", result);
+
+        int total = result.total();
+        int missing = result.missingKinds();
+        long chunks = result.chunks();
+        source.sendSuccess(() -> Component.literal("[世界生成自检] 区块=" + chunks
+                + " 矿石总数=" + total + " 缺失种类=" + missing + "（详情见日志）"), false);
+        return Command.SINGLE_SUCCESS;
     }
 }
