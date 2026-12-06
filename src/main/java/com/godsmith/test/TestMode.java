@@ -43,7 +43,9 @@ public final class TestMode {
     static {
         // 每次启动都打一行，避免「到底有没有开自检」靠猜（排查过两次均因日志里没有这一行）。
         // 只用 ASCII：控制台编码会把中文写成 U+FFFD，中文日志靠 grep 是找不到的。
-        Godsmith.LOGGER.info("[test] testMode={} autoSelfTest={} (flag: -Dgodsmith.selftest / GODSMITH_SELFTEST)",
+        // 这一行故意分成两个字段：devTools 是「测试命令能不能用」，autoSelfTest 才是「进游戏会不会自己跑」。
+        // 以前只写 "testMode=ON" 会让人以为每次启动都在自动自检（实际那是另一个开关）。
+        Godsmith.LOGGER.info("[test] devTools={} autoSelfTest={} (selftest 仅在 -Dgodsmith.selftest=true / GODSMITH_SELFTEST=true 时开启)",
                 ENABLED ? "ON" : "OFF", ENABLED && autoSelfTest ? "ON" : "OFF");
     }
 
@@ -99,7 +101,7 @@ public final class TestMode {
         }
         boolean dev = !FMLLoader.isProduction();
         if (dev) {
-            Godsmith.LOGGER.info("[test] 测试模式：开发工作区自动开启（正式环境需显式开启）");
+            Godsmith.LOGGER.info("[test] 开发工作区：测试命令（/gs …）可用；自动自检默认关闭");
         }
         return dev;
     }

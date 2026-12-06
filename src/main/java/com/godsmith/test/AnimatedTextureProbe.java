@@ -35,6 +35,11 @@ public final class AnimatedTextureProbe {
 
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
+        // 这个探针以前只判 done，导致每次启动都刷 5 行「[动画贴图] …」
+        // ——用户看到的「一进游戏就自动跑自检」就是它。门控必须和其他自检一致。
+        if (!TestMode.isAutoSelfTest()) {
+            return;
+        }
         if (done) {
             return;
         }
