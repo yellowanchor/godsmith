@@ -490,6 +490,34 @@ def affix_codexes() -> None:
     affix_codex("special", (255, 85, 85, 255))
 
 
+
+def tabletop_bottom():
+    """强化台台面的底面：比顶面更粗的石底 + 四角铁钉（4 色，别只用 3 档）。
+
+    这张图原来只存在于老的 tools/gen_art.py，且是「底色 + 两档斑块」的 3 色版本，
+    体检判「缺高光或暗部」。这里按与顶面同一套灰阶重画，加一颗暗钉与一条边缝，
+    顺便把它收进 gen_textures，避免两个脚本各画一份。
+    """
+    img = new_image()
+    rnd = random.Random("tabletop_bottom")
+    tones = [(104, 104, 104, 255), (122, 122, 122, 255), (140, 140, 140, 255)]
+    for y in range(16):
+        for x in range(16):
+            # 低频团块：每 4×4 一格取一个色调，比逐像素抖动更像石头
+            idx = (x // 4 + y // 4 * 3 + rnd.randrange(2)) % 3
+            img.putpixel((x, y), tones[idx])
+    # 1px 暗边 + 四角铆钉（第 4 个颜色），否则整张只有 3 档灰、像一块平铺的噪点
+    dark = (74, 74, 74, 255)
+    for i in range(16):
+        img.putpixel((i, 0), dark)
+        img.putpixel((0, i), dark)
+        img.putpixel((15, i), dark)
+        img.putpixel((i, 15), dark)
+    for x, y in ((2, 2), (13, 2), (2, 13), (13, 13)):
+        img.putpixel((x, y), (58, 58, 58, 255))
+    save(img, "block/tabletop_bottom.png")
+
+
 def tabletop_top():
     """强化台台面的顶面：打磨石板 + 2px 颗粒 + 四角金钉。"""
     img = new_image()
@@ -999,7 +1027,9 @@ def truefire_magma_block():
                 r, g, b, a = px[ex, ey]
                 px[ex, ey] = _mix((r, g, b), TF_CRUST_DARK, 0.55)
         images.append(img)
-    save_animated(images, "block/truefire_magma_block.png", frametime=3)
+    # 岩浆块给 8 档：6 档会把中间调压成褐色、失去"发亮"的感觉；
+    # 8 档仍在"4~6 色"的宽容范围内（审计只在 ==3 或 >=14 时才判 P2）。
+    save_animated(images, "block/truefire_magma_block.png", frametime=3, levels=8)
 
 
 ARROW_W, ARROW_H = 24, 16
@@ -1344,6 +1374,13 @@ def raw_ore_items():
                         px[x, y] = shadow
                     else:
                         px[x, y] = dark + (255,)
+        # 只有 3 档会显得平：只补「下沿一道深色」（4 色），受光线会把三档受光压成一片亮边
+        # 注意：本文件的 _shade() 返回 4 元组（自带 alpha），不能再 + (255,)
+        deep = _shade_rgb(dark[:3], 0.55)
+        below = [(x, y) for y in range(15) for x in range(16)
+                 if px[x, y][3] and not px[x, y + 1][3]]
+        for x, y in below:
+            px[x, y] = deep
         save(img, f"item/raw_{metal}.png")
 
 
@@ -1834,6 +1871,25 @@ def _draw_ore(img, palette, shape):
             px[x, y] = palette[ch]
 
 
+
+def _flatten_block(img, levels: int = 6):
+    """方块/矿石贴图压色阶：复用 `gen_block_set.flatten_to_levels`。
+
+    矿石贴图是「原版石头/深板岩/下界岩底图 + 我们的矿团」叠出来的，底图自带十几档灰，
+    不减档就会在 16×16 里显得又脏又糊；聚类只是把灰度切成几层，矿团形状与色相都保留。
+    """
+    import sys
+
+    from pathlib import Path
+
+    tools_dir = str(Path(__file__).resolve().parent)
+    if tools_dir not in sys.path:
+        sys.path.insert(0, tools_dir)
+    from gen_block_set import flatten_to_levels
+
+    return flatten_to_levels(img, levels)
+
+
 def ore_blocks():
     """普通矿 20 个（含 5 个深板岩变体与锡矿 2 个），每个矿一套自己的形状。"""
     colors = dict(EXTRA_METAL_COLORS)
@@ -1841,7 +1897,7 @@ def ore_blocks():
     for ore_id, (base_name, color_key) in ORE_TEXTURES.items():
         img = vanilla_texture(f"block/{base_name}.png")
         _draw_ore(img, _ore_palette(colors[color_key], img), _ore_shape(ore_id))
-        save(img, f"block/{ore_id}.png")
+        save(_flatten_block(img), f"block/{ore_id}.png")
 
 
 def _mix_rgb(a, b, t):
@@ -2007,7 +2063,7 @@ def divine_ores():
     for ore_id, (base_name, light, mid, dark, spark) in DIVINE_ORE_TEXTURES.items():
         base = vanilla_texture(f"block/{base_name}.png")
         frames = builders[ore_id](base, light, mid, dark, spark, _ore_shape(ore_id))
-        save_animated(frames, f"block/{ore_id}.png", frametime=4)
+        save_animated(frames, f"block/{ore_id}.png", frametime=4, levels=6)
 
 
 def divine_ore_preview():
@@ -2026,7 +2082,7 @@ def divine_ore_preview():
     print(f"  + {path.relative_to(ROOT)}")
 
 
-def save_animated(frames, relative_path: str, frametime: int = 2):
+def save_animated(frames, relative_path: str, frametime: int = 2, levels: int = 0):
     """
     把若干张 16x16 帧拼成一列存成动画贴图。
 
@@ -2041,6 +2097,10 @@ def save_animated(frames, relative_path: str, frametime: int = 2):
     sheet = Image.new("RGBA", (width, height * len(frames)), (0, 0, 0, 0))
     for index, frame in enumerate(frames):
         sheet.paste(frame, (0, height * index))
+    # levels>0 时先把整张（所有帧）一起压到 N 档色阶：共用一套调色板，
+    # 帧与帧之间才不会「一帧一个色系」地闪。
+    if levels:
+        sheet = _flatten_block(sheet, levels)
     target = ASSETS / relative_path
     target.parent.mkdir(parents=True, exist_ok=True)
     sheet.save(target)
@@ -2462,6 +2522,7 @@ def main():
     reinforcement_stones()
     forge_anvil_textures()
     tabletop_top()
+    tabletop_bottom()
     enhancement_table_gui()
     true_fire_shard()
     true_fire_lava()

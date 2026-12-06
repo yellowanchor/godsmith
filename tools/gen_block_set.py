@@ -210,6 +210,114 @@ def _rng(*parts) -> random.Random:
     return random.Random(":".join(str(p) for p in parts))
 
 
+# ---------------------------------------------------------------- 压色阶（quantize）
+#
+# 为什么需要它：噪声、`_mix` 连续插值、径向渐变都会在 16×16 里造出几十上百档中间色
+# （体检里 stardust_cluster 161 色、太阳灯 21 色），肉眼看是「脏」，规范要求单图 4–6 色。
+# 做法不是重画每一张，而是**画完再量化**：把所有不透明像素按亮度聚成 N 档，
+# 每档取该档像素的平均 RGB 当代表色，再把每个像素替换成最近的代表色。
+# 这样结构（砖缝、晶棱、光晕分层）完全保留，只是把连续渐变压成几层色阶。
+#
+# 关键：聚类只用亮度（1D），代表色用 RGB 均值 —— 既保证「亮的还是亮的」，
+# 又不会把有色相的东西（橙铜/青晶）压成灰色。全程无随机数，重跑结果一致。
+
+# 默认把所有方块贴图压到 6 档；个别贴图可单独改档（5 档更干净的灯/晶簇），
+# 原版改造贴图直接跳过（它们要沿用原版调色板，见 docs/贴图规范.md §1 豁免表）。
+_FLATTEN_SKIP = {
+    "material_furnace_core_front",
+    "material_furnace_core_front_off",
+    "material_furnace_core_back",
+    "material_furnace_core_side",
+    "material_furnace_core_top",
+    "true_fire_lava_still",
+    "true_fire_lava_flow",
+}
+_FLATTEN_LEVELS = {
+    # 灯与晶簇：发光面本来就是「中心亮 → 外圈暗」，5 档刚好是 5 圈色阶
+    "star_lantern": 5,
+    "ember_lantern": 5,
+    "frost_lamp": 5,
+    "sea_lamp": 5,
+    "arc_lamp": 5,
+    "void_lamp": 5,
+    "stardust_cluster": 5,
+    "thunder_crystal": 5,
+    "void_crystal": 5,
+    "bone_crystal": 5,
+    "ice_crystal": 5,
+    "sea_crystal": 5,
+}
+_FLATTEN_DEFAULT = 6
+
+
+def _post(name: str, img: Image.Image) -> Image.Image:
+    """落盘前统一出口：方块贴图压色阶（动画图整张一起压，保证帧间调色板一致）。"""
+    if name in _FLATTEN_SKIP:
+        return img
+    levels = _FLATTEN_LEVELS.get(name, _FLATTEN_DEFAULT)
+    return _flatten(img, levels) if levels else img
+
+
+def _flatten(img: Image.Image, levels: int) -> Image.Image:
+    """把不透明像素压成 `levels` 档色阶；透明像素原样保留。"""
+    px = img.load()
+    opaque = [
+        (x, y, px[x, y][:3])
+        for y in range(img.height)
+        for x in range(img.width)
+        if px[x, y][3] >= 250
+    ]
+    if not opaque:
+        return img
+    uniq = {c for _, _, c in opaque}
+    if len(uniq) <= levels:
+        return img
+
+    def luma(c) -> float:
+        return 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]
+
+    ordered = sorted(uniq, key=luma)
+    # 初始中心：按亮度分位取，避免所有中心挤在中间调
+    centers = [luma(ordered[min(len(ordered) - 1, int((i + 0.5) / levels * len(ordered)))]) for i in range(levels)]
+    for _ in range(12):
+        buckets = [[] for _ in range(levels)]
+        for c in uniq:
+            v = luma(c)
+            best = min(range(levels), key=lambda i: abs(centers[i] - v))
+            buckets[best].append(c)
+        moved = False
+        for i, bucket in enumerate(buckets):
+            if not bucket:
+                continue
+            mean = sum(luma(c) for c in bucket) / len(bucket)
+            if abs(mean - centers[i]) > 1e-6:
+                centers[i] = mean
+                moved = True
+        if not moved:
+            break
+
+    # 代表色 = 该档像素的 RGB 均值（保色相）；空档用相邻中心凑一个
+    palette: list[tuple[int, int, int]] = []
+    for i, bucket in enumerate(buckets):
+        if bucket:
+            palette.append(tuple(int(round(sum(c[k] for c in bucket) / len(bucket))) for k in range(3)))
+        else:
+            base = ordered[min(len(ordered) - 1, int((i + 0.5) / levels * len(ordered)))]
+            palette.append(tuple(base))
+
+    for x, y, c in opaque:
+        idx = min(
+            range(levels),
+            key=lambda i: (palette[i][0] - c[0]) ** 2 + (palette[i][1] - c[1]) ** 2 + (palette[i][2] - c[2]) ** 2,
+        )
+        px[x, y] = palette[idx] + (px[x, y][3],)
+    return img
+
+
+# 供 tools/gen_textures.py 复用（那边画矿石/粗矿时也要压色阶，别维护第二份聚类代码）。
+flatten_to_levels = _flatten
+
+
 def _value_noise(rnd: random.Random, cells: int = 4, size: int = 16) -> list[list[float]]:
     """值噪声：在 cells+1 的格点上取随机值，双线性 + smoothstep 插值成 size×size 的平滑场。
 
@@ -511,9 +619,21 @@ def _lamp_texture(pal, core, rnd: random.Random) -> Image.Image:
             if x in (1, 14) or y in (1, 14):
                 img.putpixel((x, y), frame + (255,))
                 continue
-            dist = math.hypot(x - 7.5, y - 7.5) / 8.0
-            t = min(1.0, dist ** 1.6)
-            img.putpixel((x, y), _mix(core, pal, t) + (255,))
+            # 不要径向渐变：16px 上「按距离衰减」只会得到同心方环，像靶心。
+            # 改成一块嵌进去的发光面：内框 1px 暗边 → 中间整块亮面 → 4×4 亮核 → 左上高光。
+            if x in (2, 13) or y in (2, 13):
+                color = _mix(core, pal, 0.55)
+            else:
+                color = _mix(core, pal, 0.26)
+            # 亮核做成菱形：曼哈顿距离分两档，像一簇灯火而不是一块白方块
+            d = abs(x - 7.5) + abs(y - 7.5)
+            if d <= 1.5:
+                color = _mix(core, (255, 255, 255), 0.30)
+            elif d <= 2.5:
+                color = core
+            elif d <= 3.5:
+                color = _mix(core, pal, 0.10)
+            img.putpixel((x, y), color + (255,))
     for cx, cy in ((2, 2), (13, 2), (2, 13), (13, 13)):
         img.putpixel((cx, cy), _mix(frame, core, 0.35) + (255,))
     return img
@@ -1046,7 +1166,7 @@ def gen_natural() -> list[str]:
     for sid, (zh, en, base, spot, accent) in STONES.items():
         rnd = _rng("stone", sid)
         img = _stone_texture(base, spot, accent, rnd)
-        img.save(ASSETS / f"textures/block/{sid}.png")
+        _post(sid, img).save(ASSETS / f"textures/block/{sid}.png")
         dump(ASSETS / f"models/block/{sid}.json",
              {"parent": "minecraft:block/cube_all", "textures": {"all": f"godsmith:block/{sid}"}})
         dump(ASSETS / f"models/item/{sid}.json", {"parent": f"godsmith:block/{sid}"})
@@ -1060,7 +1180,7 @@ def gen_natural() -> list[str]:
     # ---- 土壤 ----
     for sid, (zh, en, base, grain) in SOILS.items():
         rnd = _rng("soil", sid)
-        _soil_texture(base, grain, rnd).save(ASSETS / f"textures/block/{sid}.png")
+        _post(sid, _soil_texture(base, grain, rnd)).save(ASSETS / f"textures/block/{sid}.png")
         dump(ASSETS / f"models/block/{sid}.json",
              {"parent": "minecraft:block/cube_all", "textures": {"all": f"godsmith:block/{sid}"}})
         dump(ASSETS / f"models/item/{sid}.json", {"parent": f"godsmith:block/{sid}"})
@@ -1075,7 +1195,7 @@ def gen_natural() -> list[str]:
     for sid, (zh, en, light, main, hi) in CLUSTERS.items():
         rnd = _rng("cluster", sid)
         tex = _cluster_texture(main, hi, rnd)
-        tex.save(ASSETS / f"textures/block/{sid}.png")
+        _post(sid, tex).save(ASSETS / f"textures/block/{sid}.png")
         elements = []
         for (x0, y0, z0, x1, y1, z1) in CLUSTER_SHARDS:
             elements.append({
@@ -1095,7 +1215,7 @@ def gen_natural() -> list[str]:
     # ---- 植物（十字模型）----
     for sid, (zh, en, light, main, hi) in PLANTS.items():
         rnd = _rng("plant", sid)
-        _plant_texture(main, hi, rnd, tall=(sid == "thunder_vine")).save(ASSETS / f"textures/block/{sid}.png")
+        _post(sid, _plant_texture(main, hi, rnd, tall=(sid == "thunder_vine"))).save(ASSETS / f"textures/block/{sid}.png")
         dump(ASSETS / f"models/block/{sid}.json",
              {"parent": "minecraft:block/cross", "render_type": "minecraft:cutout",
               "textures": {"cross": f"godsmith:block/{sid}"}})
@@ -1386,7 +1506,9 @@ def _chain_texture_rust() -> Image.Image:
     所以这里直接读原版贴图，按亮度映射到锈色，布局 100% 保持原样。
     """
     base = vanilla_texture("block/chain.png")
-    ramp = [(52, 26, 14), (92, 46, 22), (130, 70, 32), (170, 106, 54)]
+    # 原版链贴图只用 3 档亮度（暗/中/亮），4 档锈色重染后实际只剩 3 色 —— 体检判「缺高光」。
+    # 改成 5 档并按 5 档分桶：暗坑 / 主体 / 亮边 / 高光，另有一档更深的接缝色给内侧。
+    ramp = [(44, 22, 12), (86, 44, 22), (126, 68, 32), (172, 108, 56), (206, 148, 96)]
     img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
     for y in range(16):
         for x in range(16):
@@ -1394,7 +1516,7 @@ def _chain_texture_rust() -> Image.Image:
             if a == 0:
                 continue
             lum = (r * 0.299 + g * 0.587 + b * 0.114) / 255.0
-            index = 0 if lum < 0.30 else (1 if lum < 0.55 else (2 if lum < 0.80 else 3))
+            index = min(4, max(0, int(lum * 5)))
             color = ramp[index]
             # 稀稀落落地压几个暗坑，读起来是「锈蚀」，不是「一块铁」
             if (x * 7 + y * 11) % 23 == 0:
@@ -1561,7 +1683,7 @@ def gen_decor_batch5() -> list[str]:
     ids: list[str] = []
     textures = _decor_textures()
     for name, img in textures.items():
-        img.save(ASSETS / f"textures/block/{name}.png")
+        _post(name, img).save(ASSETS / f"textures/block/{name}.png")
 
     for did, (zh, en, kind, main, second, light) in DECOR_SPECS.items():
         dump(ASSETS / f"models/block/{did}.json", _decor_model(did))
@@ -2167,7 +2289,7 @@ def gen_function() -> list[str]:
     for name, img in _function_textures().items():
         path = ASSETS / "textures" / "block" / f"{name}.png"
         path.parent.mkdir(parents=True, exist_ok=True)
-        img.save(path)
+        _post(name, img).save(path)
         print(f"  + {path.relative_to(ROOT)}")
 
     # 模型：封印块要两张（locked / 已解封），其余各一张
@@ -2229,7 +2351,7 @@ def main() -> None:
     for name, img in textures.items():
         path = ASSETS / "textures" / "block" / f"{name}.png"
         path.parent.mkdir(parents=True, exist_ok=True)
-        img.save(path)
+        _post(name, img).save(path)
         print(f"  + {path.relative_to(ROOT)}")
 
     # 装饰方块贴图（6 盏灯 + 祭坛侧/7 张顶面）：与家族贴图一起落盘，否则模型引用不到文件
@@ -2239,7 +2361,7 @@ def main() -> None:
     for name, img in decor_textures.items():
         path = ASSETS / "textures" / "block" / f"{name}.png"
         path.parent.mkdir(parents=True, exist_ok=True)
-        img.save(path)
+        _post(name, img).save(path)
         print(f"  + {path.relative_to(ROOT)}")
 
     # 锈铁链的物品图标单独一张（方块贴图只在左边一条窄带里，当 layer0 会变成一条竖线）
@@ -2252,7 +2374,7 @@ def main() -> None:
     sheet = Image.new("RGBA", (16, 16 * len(brazier_fire)), (0, 0, 0, 0))
     for index, frame in enumerate(brazier_fire):
         sheet.paste(frame, (0, index * 16), frame)
-    sheet.save(fire_path)
+    _post("ember_brazier_fire", sheet).save(fire_path)
     (fire_path.parent / "ember_brazier_fire.png.mcmeta").write_text(
         json.dumps({"animation": {"frametime": 2, "interpolate": True}}, indent=2) + "\n", encoding="utf-8")
     print(f"  + {fire_path.relative_to(ROOT)} (fire {len(brazier_fire)} frames)")
