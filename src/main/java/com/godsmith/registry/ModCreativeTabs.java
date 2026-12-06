@@ -100,6 +100,7 @@ public final class ModCreativeTabs {
                         // 9 个建筑家族 × 14 形状（含砖/瓦的台阶楼梯墙）= 126 个方块，按注册顺序铺进创造栏
                         ModBlocks.FAMILY_BLOCKS.values().forEach(block -> output.accept(block.get()));
         ModBlocks.NATURAL_BLOCKS.values().forEach(block -> output.accept(block.get()));
+        ModBlocks.DECOR_BLOCKS.values().forEach(block -> output.accept(block.get()));
         // 砖面变体：砖块/瓦片各有台阶、楼梯、墙
         output.accept(ModBlocks.STAR_LANTERN.get());
         output.accept(ModBlocks.EMBER_BRAZIER.get());

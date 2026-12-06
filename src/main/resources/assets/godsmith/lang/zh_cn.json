@@ -608,5 +608,21 @@
   "block.godsmith.sea_tendril": "海须",
   "block.godsmith.thunder_vine": "雷纹藤",
   "block.godsmith.void_mycelium": "虚空菌丝",
-  "block.godsmith.ember_bloom": "烬火花"
+  "block.godsmith.ember_bloom": "烬火花",
+  "block.godsmith.rusted_chain": "锈铁链",
+  "block.godsmith.brass_pipe": "黄铜管",
+  "block.godsmith.iron_grate": "铁格栅",
+  "block.godsmith.bone_fence": "骨栅栏",
+  "block.godsmith.rune_plate_forge": "锻造符文板",
+  "block.godsmith.rune_plate_ward": "守护符文板",
+  "block.godsmith.rune_plate_storm": "风暴符文板",
+  "block.godsmith.rune_plate_void": "虚空符文板",
+  "block.godsmith.forge_banner": "熔炉旗",
+  "block.godsmith.mold_rack": "模具架",
+  "block.godsmith.quenching_basin": "淬火池",
+  "block.godsmith.anvil_stand": "铁砧座",
+  "block.godsmith.coal_pile": "煤堆",
+  "block.godsmith.slag_heap": "矿渣堆",
+  "block.godsmith.cracked_tile": "裂瓦",
+  "block.godsmith.rubble": "碎石"
 }

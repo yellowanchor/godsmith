@@ -189,6 +189,22 @@
     "godsmith:sea_tendril",
     "godsmith:thunder_vine",
     "godsmith:void_mycelium",
-    "godsmith:ember_bloom"
+    "godsmith:ember_bloom",
+    "godsmith:rusted_chain",
+    "godsmith:brass_pipe",
+    "godsmith:iron_grate",
+    "godsmith:rune_plate_forge",
+    "godsmith:rune_plate_ward",
+    "godsmith:rune_plate_storm",
+    "godsmith:rune_plate_void",
+    "godsmith:forge_banner",
+    "godsmith:mold_rack",
+    "godsmith:quenching_basin",
+    "godsmith:anvil_stand",
+    "godsmith:cracked_tile",
+    "godsmith:bone_fence",
+    "godsmith:coal_pile",
+    "godsmith:slag_heap",
+    "godsmith:rubble"
   ]
 }

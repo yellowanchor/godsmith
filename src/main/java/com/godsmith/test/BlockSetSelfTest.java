@@ -146,6 +146,7 @@ public final class BlockSetSelfTest {
         // 家族方块统一走 ModBlocks.FAMILY_BLOCKS（9 家族 × 14 形状），自检不再逐条复制清单
         map.putAll(ModBlocks.FAMILY_BLOCKS);
         map.putAll(ModBlocks.NATURAL_BLOCKS);
+        map.putAll(ModBlocks.DECOR_BLOCKS);
         map.put("star_lantern", ModBlocks.STAR_LANTERN);
         map.put("ember_brazier", ModBlocks.EMBER_BRAZIER);
         map.put("frost_lamp", ModBlocks.FROST_LAMP);

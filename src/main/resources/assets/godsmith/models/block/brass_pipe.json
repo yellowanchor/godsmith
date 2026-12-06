@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "side": "godsmith:block/brass_pipe",
+    "end": "godsmith:block/brass_pipe_top"
+  }
+}

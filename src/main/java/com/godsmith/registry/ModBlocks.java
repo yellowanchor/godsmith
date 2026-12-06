@@ -2,6 +2,7 @@ package com.godsmith.registry;
 
 import com.godsmith.block.CrystalClusterBlock;
 import com.godsmith.block.NaturalPlantBlock;
+import com.godsmith.block.ShapeBlock;
 
 import com.godsmith.Godsmith;
 import com.godsmith.block.EnhancementTableBlock;
@@ -350,6 +351,24 @@ public final class ModBlocks {
     public static final DeferredBlock<Block> VOID_LAMP = lampBlock("void_lamp", 5);
 
     // ---- 批 2：神匠祭坛（一 id + boss 0..6 七态） ----
+    // ---------------- 装饰方块（M2-B 批 5）----------------
+    /** 装饰 id -> 方块，创造栏/自检共用。 */
+    public static final java.util.Map<String, DeferredBlock<? extends Block>> DECOR_BLOCKS = new java.util.LinkedHashMap<>();
+
+    /** 符文板 / 旗帜的发光值（0 = 不发光）。 */
+    private static final java.util.Map<String, Integer> DECOR_LIGHT = java.util.Map.of(
+            "rune_plate_forge", 7, "rune_plate_ward", 5, "rune_plate_storm", 9,
+            "rune_plate_void", 4, "forge_banner", 0, "cracked_tile", 0);
+
+    /** 矮方块与架子：碰撞盒高度（像素）与类型。 */
+    private static final java.util.Map<String, double[]> DECOR_BOXES = java.util.Map.of(
+            "quenching_basin", new double[]{0, 0, 0, 16, 10, 16},
+            "coal_pile", new double[]{1, 0, 1, 15, 8, 15},
+            "slag_heap", new double[]{1, 0, 1, 15, 7, 15},
+            "rubble", new double[]{0, 0, 0, 16, 5, 16},
+            "mold_rack", new double[]{1, 0, 1, 15, 13, 15},
+            "anvil_stand", new double[]{1, 0, 1, 15, 13, 15});
+
     // ---------------- 自然方块（M2-B 批 4）----------------
     /** 自然方块 id -> 方块，创造栏与自检共用这一张表。 */
     public static final java.util.Map<String, DeferredBlock<? extends Block>> NATURAL_BLOCKS = new java.util.LinkedHashMap<>();
@@ -470,6 +489,60 @@ public final class ModBlocks {
                             .map(DeferredBlock::get)
                             .collect(java.util.stream.Collectors.toSet())), props);
             NATURAL_BLOCKS.put(entry.getKey(), block);
+            ModItems.ITEMS.registerSimpleBlockItem(entry.getKey(), block);
+        }
+    }
+
+    static {
+        // 装饰方块：竖轴两类（链、铜管）→ 镂空（格栅）→ 栅栏 → 其余按碰撞盒
+        for (String id : java.util.List.of("rusted_chain", "brass_pipe")) {
+            var props = BlockBehaviour.Properties.of().mapColor(id.equals("brass_pipe") ? MapColor.GOLD : MapColor.COLOR_BROWN)
+                    .strength(3.0F, 6.0F).sound(id.equals("brass_pipe") ? SoundType.COPPER : SoundType.CHAIN)
+                    .noOcclusion().requiresCorrectToolForDrops();
+            DeferredBlock<net.minecraft.world.level.block.RotatedPillarBlock> block = BLOCKS.registerBlock(id,
+                    net.minecraft.world.level.block.RotatedPillarBlock::new, props);
+            DECOR_BLOCKS.put(id, block);
+            ModItems.ITEMS.registerSimpleBlockItem(id, block);
+        }
+        // 铁格栅：满格但镂空
+        {
+            var props = BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+                    .strength(4.0F, 8.0F).sound(SoundType.METAL)
+                    .noOcclusion().requiresCorrectToolForDrops();
+            DeferredBlock<Block> block = BLOCKS.registerBlock("iron_grate", Block::new, props);
+            DECOR_BLOCKS.put("iron_grate", block);
+            ModItems.ITEMS.registerSimpleBlockItem("iron_grate", block);
+        }
+        // 骨栅栏：FenceBlock（连接逻辑全在原版里）
+        {
+            var props = BlockBehaviour.Properties.of().mapColor(MapColor.SAND)
+                    .strength(2.0F, 3.0F).sound(SoundType.BONE_BLOCK);
+            DeferredBlock<net.minecraft.world.level.block.FenceBlock> block = BLOCKS.registerBlock("bone_fence",
+                    net.minecraft.world.level.block.FenceBlock::new, props);
+            DECOR_BLOCKS.put("bone_fence", block);
+            ModItems.ITEMS.registerSimpleBlockItem("bone_fence", block);
+        }
+        // 符文板 / 旗帜：满格 +（可选）自发光
+        for (var entry : DECOR_LIGHT.entrySet()) {
+            int light = entry.getValue();
+            var props = BlockBehaviour.Properties.of().mapColor(MapColor.STONE)
+                    .strength(3.5F, 6.0F).sound(SoundType.STONE).requiresCorrectToolForDrops();
+            if (light > 0) {
+                props = props.lightLevel(state -> light);
+            }
+            DeferredBlock<Block> block = BLOCKS.registerBlock(entry.getKey(), Block::new, props);
+            DECOR_BLOCKS.put(entry.getKey(), block);
+            ModItems.ITEMS.registerSimpleBlockItem(entry.getKey(), block);
+        }
+        // 矮堆 / 架子：自定义碰撞盒
+        for (var entry : DECOR_BOXES.entrySet()) {
+            double[] b = entry.getValue();
+            var shape = Block.box(b[0], b[1], b[2], b[3], b[4], b[5]);
+            var props = BlockBehaviour.Properties.of().mapColor(MapColor.STONE)
+                    .strength(2.0F, 4.0F).sound(SoundType.STONE).noOcclusion();
+            DeferredBlock<ShapeBlock> block = BLOCKS.registerBlock(entry.getKey(),
+                    p2 -> new ShapeBlock(p2, shape), props);
+            DECOR_BLOCKS.put(entry.getKey(), block);
             ModItems.ITEMS.registerSimpleBlockItem(entry.getKey(), block);
         }
     }

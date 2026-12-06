@@ -622,5 +622,21 @@
   "block.godsmith.sea_tendril": "Sea Tendril",
   "block.godsmith.thunder_vine": "Thunder Vine",
   "block.godsmith.void_mycelium": "Void Mycelium",
-  "block.godsmith.ember_bloom": "Ember Bloom"
+  "block.godsmith.ember_bloom": "Ember Bloom",
+  "block.godsmith.rusted_chain": "Rusted Chain",
+  "block.godsmith.brass_pipe": "Brass Pipe",
+  "block.godsmith.iron_grate": "Iron Grate",
+  "block.godsmith.bone_fence": "Bone Fence",
+  "block.godsmith.rune_plate_forge": "Forge Rune Plate",
+  "block.godsmith.rune_plate_ward": "Ward Rune Plate",
+  "block.godsmith.rune_plate_storm": "Storm Rune Plate",
+  "block.godsmith.rune_plate_void": "Void Rune Plate",
+  "block.godsmith.forge_banner": "Forge Banner",
+  "block.godsmith.mold_rack": "Mold Rack",
+  "block.godsmith.quenching_basin": "Quenching Basin",
+  "block.godsmith.anvil_stand": "Anvil Stand",
+  "block.godsmith.coal_pile": "Coal Pile",
+  "block.godsmith.slag_heap": "Slag Heap",
+  "block.godsmith.cracked_tile": "Cracked Tile",
+  "block.godsmith.rubble": "Rubble"
 }

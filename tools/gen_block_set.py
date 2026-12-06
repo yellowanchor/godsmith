@@ -1123,6 +1123,287 @@ def add_natural_lang(sid: str, zh: str, en: str) -> None:
     EN[f"block.godsmith.{sid}"] = en
 
 
+
+# --------------------------------------------------------------------------
+# 装饰方块（M2-B 批 5）
+# --------------------------------------------------------------------------
+
+# id -> (中文, 英文, kind, 主色, 次色, 自发光)
+DECOR_SPECS = {
+    "rusted_chain": ("锈铁链", "Rusted Chain", "chain", (78, 62, 48), (128, 96, 62), 0),
+    "brass_pipe": ("黄铜管", "Brass Pipe", "pillar", (168, 132, 52), (206, 168, 74), 0),
+    "iron_grate": ("铁格栅", "Iron Grate", "grate", (120, 122, 128), (86, 88, 94), 0),
+    "bone_fence": ("骨栅栏", "Bone Fence", "fence", (198, 190, 168), (150, 140, 118), 0),
+    "rune_plate_forge": ("锻造符文板", "Forge Rune Plate", "plate", (72, 62, 56), (232, 140, 62), 7),
+    "rune_plate_ward": ("守护符文板", "Ward Rune Plate", "plate", (62, 66, 74), (120, 200, 255), 5),
+    "rune_plate_storm": ("风暴符文板", "Storm Rune Plate", "plate", (58, 58, 70), (186, 150, 255), 9),
+    "rune_plate_void": ("虚空符文板", "Void Rune Plate", "plate", (48, 42, 56), (160, 96, 220), 4),
+    "forge_banner": ("熔炉旗", "Forge Banner", "plate", (96, 40, 34), (224, 176, 80), 0),
+    "mold_rack": ("模具架", "Mold Rack", "stand", (120, 86, 52), (86, 60, 36), 0),
+    "quenching_basin": ("淬火池", "Quenching Basin", "low", (78, 82, 88), (86, 150, 190), 0),
+    "anvil_stand": ("铁砧座", "Anvil Stand", "stand", (92, 88, 84), (56, 54, 52), 0),
+    "coal_pile": ("煤堆", "Coal Pile", "low", (42, 40, 42), (18, 18, 20), 0),
+    "slag_heap": ("矿渣堆", "Slag Heap", "low", (72, 66, 60), (110, 96, 80), 0),
+    "cracked_tile": ("裂瓦", "Cracked Tile", "plate", (86, 82, 78), (44, 42, 40), 0),
+    "rubble": ("碎石", "Rubble", "low", (108, 104, 98), (72, 70, 66), 0),
+}
+
+# 矮方块的高度（像素），其余 kind 固定
+DECOR_HEIGHTS = {
+    "quenching_basin": 10.0,
+    "coal_pile": 8.0,
+    "slag_heap": 7.0,
+    "rubble": 5.0,
+}
+
+
+def _chain_texture(main, light, rnd: random.Random) -> Image.Image:
+    """链环：竖着排的三个椭圆环，背景透明（靠 cutout 渲染层）。"""
+    img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    for cy in (2, 8, 14):
+        for x in range(16):
+            for y in range(16):
+                dx = abs(x - 7.5) / 3.0
+                dy = abs(y - cy) / 2.6
+                d = dx * dx + dy * dy
+                if d <= 1.0:
+                    shade = 1.0 + 0.25 * (0.5 - dy) - 0.2 * dx
+                    img.putpixel((x, y), _shade(_mix(main, light, 0.25), shade) + (255,))
+    for _ in range(4):
+        x, y = rnd.randrange(16), rnd.randrange(16)
+        if img.getpixel((x, y))[3] > 0:
+            img.putpixel((x, y), light + (255,))
+    return img
+
+
+def _pipe_texture(main, light, rnd: random.Random) -> Image.Image:
+    """铜管：横向两道箍 + 竖向拉丝 + 高光边。"""
+    img = _img()
+    for y in range(16):
+        base = main if 2 <= y <= 13 else _shade(main, 0.78)
+        if y in (4, 5, 10, 11):
+            base = _mix(main, light, 0.55)
+        for x in range(16):
+            jitter = 0.04 * math.sin(x * 0.8 + y * 0.3)
+            img.putpixel((x, y), _shade(base, 1.0 + jitter) + (255,))
+    for x in (0, 15):
+        for y in range(16):
+            img.putpixel((x, y), _shade(main, 0.7) + (255,))
+    for y in range(2, 14):
+        img.putpixel((2, y), light + (255,))
+    return img
+
+
+def _grate_texture(main, dark, rnd: random.Random) -> Image.Image:
+    """铁格栅：方格镂空（透明孔），孔之间是金属条。"""
+    img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    for y in range(16):
+        for x in range(16):
+            in_hole = (3 <= x % 7 <= 5) and (3 <= y % 7 <= 5)
+            if in_hole:
+                continue
+            edge = x in (0, 15) or y in (0, 15) or (x % 7 == 0) or (y % 7 == 0)
+            color = dark if edge else main
+            img.putpixel((x, y), color + (255,))
+    return img
+
+
+def _plate_texture(main, glow, rnd: random.Random, kind: str) -> Image.Image:
+    """符文板 / 旗帜 / 裂瓦：满格底面 + 中央符号。"""
+    img = _img()
+    for y in range(16):
+        for x in range(16):
+            jitter = rnd.uniform(-0.05, 0.05)
+            img.putpixel((x, y), _shade(main, 1.0 + jitter) + (255,))
+    if kind == "rune":
+        # 外框 + 中央符文（八向刻线），四个类型用不同的符号，别让它们长得一样
+        for i in range(2, 14):
+            img.putpixel((i, 2), _shade(main, 1.35) + (255,))
+            img.putpixel((i, 13), _shade(main, 0.75) + (255,))
+            img.putpixel((2, i), _shade(main, 1.2) + (255,))
+            img.putpixel((13, i), _shade(main, 0.8) + (255,))
+        for (x, y) in ((7, 5), (8, 5), (7, 6), (8, 6), (7, 9), (8, 9), (7, 10), (8, 10),
+                       (5, 7), (5, 8), (10, 7), (10, 8)):
+            img.putpixel((x, y), glow + (255,))
+    elif kind == "banner":
+        for y in range(3, 15):
+            for x in range(4, 12):
+                img.putpixel((x, y), _shade(main, 1.05) + (255,))
+        for (x, y) in ((7, 5), (8, 5), (7, 6), (8, 6), (6, 7), (9, 7), (7, 8), (8, 8),
+                       (6, 9), (9, 9), (7, 10), (8, 10), (7, 11), (8, 11)):
+            img.putpixel((x, y), glow + (255,))
+        for x in range(4, 12):
+            img.putpixel((x, 2), glow + (255,))
+    elif kind == "cracked":
+        # 裂瓦：几条从中心散开的暗缝
+        cx, cy = 7, 7
+        for angle in (0.6, 2.2, 3.9, 5.4):
+            x, y = float(cx), float(cy)
+            for _ in range(6):
+                x += math.cos(angle)
+                y += math.sin(angle)
+                px, py = int(round(x)), int(round(y))
+                if 1 <= px <= 14 and 1 <= py <= 14:
+                    img.putpixel((px, py), glow + (255,))
+    return img
+
+
+def _heap_texture(main, dark, rnd: random.Random) -> Image.Image:
+    """堆状物（煤堆/矿渣/碎石）：不规则石粒 + 暗缝隙。"""
+    img = _img()
+    for y in range(16):
+        for x in range(16):
+            img.putpixel((x, y), _shade(main, rnd.uniform(0.85, 1.12)) + (255,))
+    for _ in range(22):
+        x, y = rnd.randrange(16), rnd.randrange(16)
+        img.putpixel((x, y), dark + (255,))
+    for _ in range(10):
+        x, y = rnd.randrange(16), rnd.randrange(16)
+        img.putpixel((x, y), _shade(main, 1.25) + (255,))
+    return img
+
+
+def _basin_texture(stone, water, rnd: random.Random) -> Image.Image:
+    """淬火池：外圈石台 + 内部水面（水面用两层蓝 + 一条高光，别用噪点）。"""
+    img = _img()
+    for y in range(16):
+        for x in range(16):
+            if x < 2 or x > 13 or y < 2 or y > 13:
+                img.putpixel((x, y), _shade(stone, rnd.uniform(0.9, 1.1)) + (255,))
+            else:
+                depth = (x - 2) / 11.0
+                color = _mix(_shade(water, 0.8), _shade(water, 1.15), depth)
+                img.putpixel((x, y), color + (255,))
+    for x in range(3, 13):
+        img.putpixel((x, 3), _shade(water, 1.4) + (255,))
+        img.putpixel((x, 12), _shade(stone, 1.05) + (255,))
+    return img
+
+
+def _decor_textures() -> dict[str, Image.Image]:
+    out: dict[str, Image.Image] = {}
+    for did, (zh, en, kind, main, second, light) in DECOR_SPECS.items():
+        rnd = _rng("decor", did)
+        if kind == "chain":
+            img = _chain_texture(main, second, rnd)
+        elif kind == "pillar":
+            img = _pipe_texture(main, second, rnd)
+            out[did + "_top"] = _pipe_texture(main, second, _rng("decor_top", did))
+        elif kind == "grate":
+            img = _grate_texture(main, second, rnd)
+        elif kind == "fence":
+            img = _fill_wood(main, second, rnd)
+        elif kind == "plate":
+            if did == "cracked_tile":
+                img = _plate_texture(main, second, rnd, "cracked")
+            elif did == "forge_banner":
+                img = _plate_texture(main, second, rnd, "banner")
+            else:
+                img = _plate_texture(main, second, rnd, "rune")
+        elif did == "quenching_basin":
+            img = _basin_texture(main, second, rnd)
+        else:  # low / stand
+            img = _heap_texture(main, second, rnd)
+        out[did] = img
+    return out
+
+
+def _fill_wood(main, second, rnd: random.Random) -> Image.Image:
+    """骨栅栏用的木纹（横向纹理 + 两端结疤）。"""
+    img = _img()
+    for y in range(16):
+        for x in range(16):
+            stripe = 0.06 * math.sin(y * 1.7 + x * 0.15)
+            img.putpixel((x, y), _shade(main, 1.0 + stripe) + (255,))
+    for y in (3, 11):
+        for x in range(3, 13):
+            img.putpixel((x, y), second + (255,))
+    return img
+
+
+def _decor_model(did: str) -> dict:
+    """按 kind 生成 block 模型。"""
+    zh, en, kind, main, second, light = DECOR_SPECS[did]
+    tex = f"godsmith:block/{did}"
+    if kind == "chain":
+        return {"render_type": "minecraft:cutout",
+                "parent": "minecraft:block/cube_column",
+                "textures": {"side": tex, "end": f"godsmith:block/{did}"}}
+    if kind == "pillar":
+        return {"parent": "minecraft:block/cube_column",
+                "textures": {"side": tex, "end": f"godsmith:block/{did}_top"}}
+    if kind == "grate":
+        return {"render_type": "minecraft:cutout", "parent": "minecraft:block/cube_all",
+                "textures": {"all": tex}}
+    if kind == "plate":
+        return {"parent": "minecraft:block/cube_all", "textures": {"all": tex}}
+    if kind == "stand":
+        # 模具架 / 铁砧座：两根立柱 + 一层横板，包围盒比整格小
+        return {"render_type": "minecraft:cutout", "textures": {"particle": tex, "all": tex},
+                "elements": [
+                    {"from": [1, 0, 1], "to": [3, 14, 3], "faces": {f: {"uv": [0, 0, 16, 16], "texture": "#all"} for f in ("north", "east", "south", "west", "up", "down")}},
+                    {"from": [13, 0, 1], "to": [15, 14, 3], "faces": {f: {"uv": [0, 0, 16, 16], "texture": "#all"} for f in ("north", "east", "south", "west", "up", "down")}},
+                    {"from": [1, 0, 13], "to": [3, 14, 15], "faces": {f: {"uv": [0, 0, 16, 16], "texture": "#all"} for f in ("north", "east", "south", "west", "up", "down")}},
+                    {"from": [13, 0, 13], "to": [15, 14, 15], "faces": {f: {"uv": [0, 0, 16, 16], "texture": "#all"} for f in ("north", "east", "south", "west", "up", "down")}},
+                    {"from": [1, 11, 1], "to": [15, 13, 15], "faces": {f: {"uv": [0, 0, 16, 16], "texture": "#all"} for f in ("north", "east", "south", "west", "up", "down")}},
+                ]}
+    # low：半高方块，模型还是整块（碰撞矮），顶面单独画
+    return {"parent": "minecraft:block/cube_all", "textures": {"all": tex}}
+
+
+def gen_decor_batch5() -> list[str]:
+    """生成 16 个装饰方块的贴图、模型、blockstate、战利品、lang、标签。"""
+    ids: list[str] = []
+    textures = _decor_textures()
+    for name, img in textures.items():
+        img.save(ASSETS / f"textures/block/{name}.png")
+
+    for did, (zh, en, kind, main, second, light) in DECOR_SPECS.items():
+        dump(ASSETS / f"models/block/{did}.json", _decor_model(did))
+        if kind == "fence":
+            # 栅栏用原版的 post/side/inventory 三件套
+            for suffix, parent in (("_post", "minecraft:block/fence_post"),
+                                   ("_side", "minecraft:block/fence_side"),
+                                   ("_inventory", "minecraft:block/fence_inventory")):
+                dump(ASSETS / f"models/block/{did}{suffix}.json",
+                     {"parent": parent, "textures": {"texture": f"godsmith:block/{did}"}})
+            dump(ASSETS / f"models/item/{did}.json", {"parent": f"godsmith:block/{did}_inventory"})
+            dump(ASSETS / f"blockstates/{did}.json",
+                 {"multipart": [
+                     {"apply": {"model": f"godsmith:block/{did}_post"}},
+                     {"when": {"north": "true"}, "apply": {"model": f"godsmith:block/{did}_side", "uvlock": True}},
+                     {"when": {"east": "true"}, "apply": {"model": f"godsmith:block/{did}_side", "y": 90, "uvlock": True}},
+                     {"when": {"south": "true"}, "apply": {"model": f"godsmith:block/{did}_side", "y": 180, "uvlock": True}},
+                     {"when": {"west": "true"}, "apply": {"model": f"godsmith:block/{did}_side", "y": 270, "uvlock": True}},
+                 ]})
+        elif kind in ("chain", "pillar"):
+            dump(ASSETS / f"models/item/{did}.json", {"parent": f"godsmith:block/{did}"})
+            variants = {}
+            for axis, rot in (("y", {}), ("x", {"x": 90}), ("z", {"x": 90, "y": 90})):
+                entry = {"model": f"godsmith:block/{did}"}
+                entry.update(rot)
+                variants[f"axis={axis}"] = entry
+            dump(ASSETS / f"blockstates/{did}.json", {"variants": variants})
+        else:
+            dump(ASSETS / f"models/item/{did}.json", {"parent": f"godsmith:block/{did}"})
+            dump(ASSETS / f"blockstates/{did}.json",
+                 {"variants": {"": {"model": f"godsmith:block/{did}"}}})
+
+        dump(DATA / f"godsmith/loot_table/blocks/{did}.json",
+             {"type": "minecraft:block", "pools": [{"rolls": 1, "bonus_rolls": 0,
+              "conditions": [{"condition": "minecraft:survives_explosion"}],
+              "entries": [{"type": "minecraft:item", "name": f"godsmith:{did}"}]}]})
+        ZH[f"block.godsmith.{did}"] = zh
+        EN[f"block.godsmith.{did}"] = en
+        ids.append(did)
+
+    stone_ids = [f"godsmith:{d}" for d in ids if d not in ("bone_fence", "coal_pile", "slag_heap", "rubble")]
+    merge_tag_file("minecraft/tags/block/mineable/pickaxe.json", stone_ids)
+    merge_tag_file("minecraft/tags/block/mineable/axe.json",
+                   [f"godsmith:{d}" for d in ("bone_fence", "mold_rack")])
+    return ids
+
+
 def gen_decor() -> list[str]:
     """生成 6 盏灯与 7 态祭坛的资源，返回它们的方块 id 列表（供标签/自检使用）。"""
     ids: list[str] = []
@@ -1260,12 +1541,13 @@ def main() -> None:
 
     decor_ids = gen_decor()
     natural_ids = gen_natural()
+    decor5_ids = gen_decor_batch5()
     merge_lang()
 
     # 所有方块 id（生成器与 Java 侧 registry 必须一致，这里是唯一事实来源）
     all_ids = [rid_for(fam, shape, material)
                for fam in FAMILIES for shape, *_ in SHAPES
-               for material in SHAPE_MATERIALS.get(shape, ("block",))] + decor_ids + natural_ids
+               for material in SHAPE_MATERIALS.get(shape, ("block",))] + decor_ids + natural_ids + decor5_ids
 
     # 挖掘标签：**必须与已有内容合并**，不能整文件覆盖
     # —— data/minecraft/tags/... 这些文件是 gen_data.py 也在写的（矿石、熔炉外壳），
