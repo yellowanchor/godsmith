@@ -199,6 +199,7 @@ public final class ModBlocks {
                 if (shape.endsWith("stairs")) continue;
                 String id = family + "_" + shape;
                 DeferredBlock<? extends Block> block = shape.endsWith("slab") ? stoneSlab(id)
+                        : shape.endsWith("wall") ? stoneWall(id)
                         : shape.equals("pillar") ? stonePillar(id) : stoneBlock(id);
                 FAMILY_BLOCKS.put(id, block);
                 ModItems.ITEMS.registerSimpleBlockItem(id, block);

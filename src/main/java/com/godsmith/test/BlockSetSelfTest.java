@@ -47,6 +47,35 @@ public final class BlockSetSelfTest {
     private BlockSetSelfTest() {
     }
 
+    /**
+     * 检查「id 里的形状」与「Java 方块类」是否一致。
+     * <p>
+     * 只看「放得下」是不够的：方块类错了，服务端 setBlock 依然成功、{@code is(block)} 依然为 true，
+     * 但客户端按 blockstate 里的 multipart（墙的 up/north/...）找属性找不到 → 整片紫黑。
+     * 这里按 id 后缀断言类，能在一秒内抓出这种错。
+     */
+    private static void checkShapeClasses() {
+        int ok = 0;
+        int total = 0;
+        for (var entry : ModBlocks.FAMILY_BLOCKS.entrySet()) {
+            String id = entry.getKey();
+            Block block = entry.getValue().get();
+            String expect = id.endsWith("_wall") ? "WallBlock"
+                    : id.endsWith("_slab") ? "SlabBlock"
+                    : id.endsWith("_stairs") ? "StairBlock"
+                    : id.endsWith("_pillar") ? "RotatedPillarBlock"
+                    : "Block";
+            String actual = block.getClass().getSimpleName();
+            boolean match = actual.equals(expect) || (expect.equals("Block") && actual.equals("Block"));
+            if (!match) {
+                Godsmith.LOGGER.error("[M2B] shape-class id={} expect={} actual={}", id, expect, actual);
+            }
+            if (match) ok++;
+            total++;
+        }
+        Godsmith.LOGGER.info("[M2B] shape-class ok={} total={}", ok, total);
+    }
+
     private static Map<String, DeferredBlock<? extends Block>> blocks() {
         Map<String, DeferredBlock<? extends Block>> map = new LinkedHashMap<>();
         // 家族方块统一走 ModBlocks.FAMILY_BLOCKS（9 家族 × 14 形状），自检不再逐条复制清单
@@ -98,6 +127,7 @@ public final class BlockSetSelfTest {
         }
         Godsmith.LOGGER.info("[M2B] block set result ok={} total={}", ok, total);
 
+        checkShapeClasses();
         checkLampsAndAltar(level, player, base);
         checkConnections(level, player, base);
     }
