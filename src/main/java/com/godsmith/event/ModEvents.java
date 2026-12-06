@@ -194,14 +194,28 @@ public final class ModEvents {
     }
 
     /**
-     * 材料面板：任何原版 / 本模组物品只要在 {@code godsmith:material} 注册表里有档案，就在 tooltip 末尾追加
+     * 材料面板：任何原版 / 本模组物品只要在 {@code godsmith:material} 注册表里有档案，就在 tooltip 里插入
      * 「品级 / 特性 / 描述」三行。
      * <p>
-     * 为什么放 tooltip 而不是做独立 GUI：材料有 50+ 种，玩家是在背包里、铁砧槽里看它们的；
+     * 为什么放 tooltip 而不是做独立 GUI：材料有 80+ 种，玩家是在背包里、铁砧槽里看它们的；
      * tooltip 是唯一「不用打开任何界面就能读」的位置。
+     * <p>
+     * <b>位置固定在物品名正下方（index 1）</b>，不能直接 {@code addAll} 到末尾：原版会在玩家开启
+     * F3+H 时把「物品 id / N 个组件 / 标签列表」这些调试信息插在名字后面，直接追加会得到
+     * 「名字 → N 个组件 → 我们的面板」这种反直觉顺序。index 0 永远是物品名，所以插在 1 就等价于
+     * 「名字下面第一行」。
      */
     private static void appendMaterialPanel(ItemTooltipEvent event) {
-        event.getToolTip().addAll(materialPanel(event.getContext().registries(), event.getItemStack()));
+        List<Component> lines = materialPanel(event.getContext().registries(), event.getItemStack());
+        if (lines.isEmpty()) {
+            return;
+        }
+        List<Component> tip = event.getToolTip();
+        if (tip.isEmpty()) {
+            tip.addAll(lines);
+        } else {
+            tip.addAll(1, lines);
+        }
     }
 
     /**

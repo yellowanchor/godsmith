@@ -63,6 +63,20 @@ public final class MaterialTooltipProbe {
             Godsmith.LOGGER.info("[M2A] tooltip stone lines={}",
                     com.godsmith.event.ModEvents.materialPanel(
                             minecraft.player.registryAccess(), stone).size());
+
+            // 排序探针：用 F3+H（TooltipFlag.ADVANCED）跑一遍真正的 getTooltipLines，
+            // 确认 0=物品名、1=品级、2=特性、3=描述，调试信息（id / N 个组件 / 标签）排在面板之后。
+            // 这条就是为了防「面板跑到 `6 个组件` 下面」那类回归——只测 materialPanel() 是测不出来的。
+            ItemStack rod = new ItemStack(Items.BLAZE_ROD);
+            List<Component> advanced = rod.getTooltipLines(
+                    net.minecraft.world.item.Item.TooltipContext.of(minecraft.level),
+                    minecraft.player,
+                    net.minecraft.world.item.TooltipFlag.Default.ADVANCED);
+            Godsmith.LOGGER.info("[M2A] tooltip order index1Tier={} index2Traits={} name={} second={}",
+                    advanced.size() > 1 && advanced.get(1).getString().startsWith("品级"),
+                    advanced.size() > 2 && advanced.get(2).getString().startsWith("特性"),
+                    advanced.isEmpty() ? "-" : advanced.get(0).getString(),
+                    advanced.size() > 1 ? advanced.get(1).getString() : "-");
         } catch (Throwable t) {
             Godsmith.LOGGER.error("[M2A] tooltip probe crashed", t);
         }
