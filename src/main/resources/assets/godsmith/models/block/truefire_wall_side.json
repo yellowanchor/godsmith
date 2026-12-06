@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:block/template_wall_side",
   "textures": {
-    "wall": "godsmith:block/truefire_bricks"
+    "wall": "godsmith:block/truefire_block"
   }
 }

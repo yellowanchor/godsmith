@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:block/wall_inventory",
   "textures": {
-    "wall": "godsmith:block/obsidian_bricks"
+    "wall": "godsmith:block/obsidian_block"
   }
 }

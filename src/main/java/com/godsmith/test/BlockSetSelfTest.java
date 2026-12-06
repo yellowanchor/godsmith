@@ -64,6 +64,18 @@ public final class BlockSetSelfTest {
         map.put("truefire_slab", ModBlocks.TRUEFIRE_SLAB);
         map.put("truefire_stairs", ModBlocks.TRUEFIRE_STAIRS);
         map.put("truefire_wall", ModBlocks.TRUEFIRE_WALL);
+        map.put("obsidian_bricks_slab", ModBlocks.OBSIDIAN_BRICKS_SLAB);
+        map.put("obsidian_bricks_stairs", ModBlocks.OBSIDIAN_BRICKS_STAIRS);
+        map.put("obsidian_bricks_wall", ModBlocks.OBSIDIAN_BRICKS_WALL);
+        map.put("obsidian_tiles_slab", ModBlocks.OBSIDIAN_TILES_SLAB);
+        map.put("obsidian_tiles_stairs", ModBlocks.OBSIDIAN_TILES_STAIRS);
+        map.put("obsidian_tiles_wall", ModBlocks.OBSIDIAN_TILES_WALL);
+        map.put("truefire_bricks_slab", ModBlocks.TRUEFIRE_BRICKS_SLAB);
+        map.put("truefire_bricks_stairs", ModBlocks.TRUEFIRE_BRICKS_STAIRS);
+        map.put("truefire_bricks_wall", ModBlocks.TRUEFIRE_BRICKS_WALL);
+        map.put("truefire_tiles_slab", ModBlocks.TRUEFIRE_TILES_SLAB);
+        map.put("truefire_tiles_stairs", ModBlocks.TRUEFIRE_TILES_STAIRS);
+        map.put("truefire_tiles_wall", ModBlocks.TRUEFIRE_TILES_WALL);
         return map;
     }
 

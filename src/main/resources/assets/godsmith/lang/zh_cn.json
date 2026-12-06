@@ -455,5 +455,17 @@
   "block.godsmith.truefire_chiseled": "真火石嵌纹",
   "block.godsmith.truefire_slab": "真火石台阶",
   "block.godsmith.truefire_stairs": "真火石楼梯",
-  "block.godsmith.truefire_wall": "真火石墙"
+  "block.godsmith.truefire_wall": "真火石墙",
+  "block.godsmith.obsidian_bricks_slab": "玄石砖台阶",
+  "block.godsmith.obsidian_tiles_slab": "玄石瓦台阶",
+  "block.godsmith.obsidian_bricks_stairs": "玄石砖楼梯",
+  "block.godsmith.obsidian_tiles_stairs": "玄石瓦楼梯",
+  "block.godsmith.obsidian_bricks_wall": "玄石砖墙",
+  "block.godsmith.obsidian_tiles_wall": "玄石瓦墙",
+  "block.godsmith.truefire_bricks_slab": "真火石砖台阶",
+  "block.godsmith.truefire_tiles_slab": "真火石瓦台阶",
+  "block.godsmith.truefire_bricks_stairs": "真火石砖楼梯",
+  "block.godsmith.truefire_tiles_stairs": "真火石瓦楼梯",
+  "block.godsmith.truefire_bricks_wall": "真火石砖墙",
+  "block.godsmith.truefire_tiles_wall": "真火石瓦墙"
 }

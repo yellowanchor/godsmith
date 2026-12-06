@@ -19,6 +19,12 @@
     "godsmith:obsidian_chiseled",
     "godsmith:obsidian_slab",
     "godsmith:obsidian_stairs",
-    "godsmith:obsidian_wall"
+    "godsmith:obsidian_wall",
+    "godsmith:obsidian_bricks_slab",
+    "godsmith:obsidian_tiles_slab",
+    "godsmith:obsidian_bricks_stairs",
+    "godsmith:obsidian_tiles_stairs",
+    "godsmith:obsidian_bricks_wall",
+    "godsmith:obsidian_tiles_wall"
   ]
 }

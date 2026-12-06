@@ -1,5 +1,5 @@
 {
-  "parent": "minecraft:block/stairs_outer",
+  "parent": "minecraft:block/outer_stairs",
   "textures": {
     "bottom": "godsmith:block/truefire_block",
     "top": "godsmith:block/truefire_block",

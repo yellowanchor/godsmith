@@ -2,6 +2,10 @@
   "replace": false,
   "values": [
     "godsmith:obsidian_wall",
-    "godsmith:truefire_wall"
+    "godsmith:truefire_wall",
+    "godsmith:obsidian_bricks_wall",
+    "godsmith:obsidian_tiles_wall",
+    "godsmith:truefire_bricks_wall",
+    "godsmith:truefire_tiles_wall"
   ]
 }

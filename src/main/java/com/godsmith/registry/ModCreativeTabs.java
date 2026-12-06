@@ -106,6 +106,13 @@ public final class ModCreativeTabs {
         output.accept(ModBlocks.OBSIDIAN_SLAB.get());
         output.accept(ModBlocks.OBSIDIAN_STAIRS.get());
         output.accept(ModBlocks.OBSIDIAN_WALL.get());
+        // 砖面变体：砖块/瓦片各有台阶、楼梯、墙
+        output.accept(ModBlocks.OBSIDIAN_BRICKS_SLAB.get());
+        output.accept(ModBlocks.OBSIDIAN_BRICKS_STAIRS.get());
+        output.accept(ModBlocks.OBSIDIAN_BRICKS_WALL.get());
+        output.accept(ModBlocks.OBSIDIAN_TILES_SLAB.get());
+        output.accept(ModBlocks.OBSIDIAN_TILES_STAIRS.get());
+        output.accept(ModBlocks.OBSIDIAN_TILES_WALL.get());
         output.accept(ModBlocks.TRUEFIRE_BLOCK.get());
         output.accept(ModBlocks.TRUEFIRE_BRICKS.get());
         output.accept(ModBlocks.TRUEFIRE_TILES.get());
@@ -114,6 +121,12 @@ public final class ModCreativeTabs {
         output.accept(ModBlocks.TRUEFIRE_SLAB.get());
         output.accept(ModBlocks.TRUEFIRE_STAIRS.get());
         output.accept(ModBlocks.TRUEFIRE_WALL.get());
+        output.accept(ModBlocks.TRUEFIRE_BRICKS_SLAB.get());
+        output.accept(ModBlocks.TRUEFIRE_BRICKS_STAIRS.get());
+        output.accept(ModBlocks.TRUEFIRE_BRICKS_WALL.get());
+        output.accept(ModBlocks.TRUEFIRE_TILES_SLAB.get());
+        output.accept(ModBlocks.TRUEFIRE_TILES_STAIRS.get());
+        output.accept(ModBlocks.TRUEFIRE_TILES_WALL.get());
                     })
                     .build());
 }

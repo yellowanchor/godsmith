@@ -1,5 +1,5 @@
 {
-  "parent": "minecraft:block/stairs_inner",
+  "parent": "minecraft:block/inner_stairs",
   "textures": {
     "bottom": "godsmith:block/obsidian_block",
     "top": "godsmith:block/obsidian_block",

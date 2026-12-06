@@ -43,6 +43,18 @@
     "godsmith:truefire_chiseled",
     "godsmith:truefire_slab",
     "godsmith:truefire_stairs",
-    "godsmith:truefire_wall"
+    "godsmith:truefire_wall",
+    "godsmith:obsidian_bricks_slab",
+    "godsmith:obsidian_tiles_slab",
+    "godsmith:obsidian_bricks_stairs",
+    "godsmith:obsidian_tiles_stairs",
+    "godsmith:obsidian_bricks_wall",
+    "godsmith:obsidian_tiles_wall",
+    "godsmith:truefire_bricks_slab",
+    "godsmith:truefire_tiles_slab",
+    "godsmith:truefire_bricks_stairs",
+    "godsmith:truefire_tiles_stairs",
+    "godsmith:truefire_bricks_wall",
+    "godsmith:truefire_tiles_wall"
   ]
 }

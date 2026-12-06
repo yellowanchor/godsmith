@@ -372,8 +372,21 @@ def retarget(obj, mapping: dict[str, str]):
     return obj
 
 
-def blockstate(fam: str, shape: str) -> dict:
-    rid = f"{fam}_{shape}"
+# 哪些形状需要「砖面变体」：材质 → 贴图后缀
+SHAPE_MATERIALS = {
+    "slab": ("block", "bricks", "tiles"),
+    "stairs": ("block", "bricks", "tiles"),
+    "wall": ("block", "bricks", "tiles"),
+}
+
+
+def rid_for(fam: str, shape: str, material: str = "block") -> str:
+    """id 规则：材质是 block 时沿用 `<fam>_<shape>`，否则 `<fam>_<material>_<shape>`。"""
+    return f"{fam}_{shape}" if material == "block" else f"{fam}_{material}_{shape}"
+
+
+def blockstate(fam: str, shape: str, material: str = "block") -> dict:
+    rid = rid_for(fam, shape, material)
     block = f"godsmith:block/{rid}"
     if shape in ("block", "bricks", "tiles", "chiseled"):
         return {"variants": {"": {"model": block}}}
@@ -384,21 +397,19 @@ def blockstate(fam: str, shape: str) -> dict:
             "axis=x": {"model": block, "x": 90, "y": 90},
         }}
     if shape == "slab":
-        # 原版 cobblestone_slab：bottom / top / double 三态，double 直接指向整块
+        # double 态指向该材质的整块方块（bricks 台阶双击后变成 bricks 方块）
         return retarget(vanilla_blockstate("cobblestone_slab"), {
             "cobblestone_slab_top": f"{rid}_top",
             "cobblestone_slab": rid,
-            "cobblestone": f"{fam}_block",
+            "cobblestone": f"{fam}_{material}",
         })
     if shape == "stairs":
-        # rid 已经是 <fam>_stairs：原版模板里的 cobblestone_stairs / _inner / _outer 直接换成我们的三个模型
         return retarget(vanilla_blockstate("cobblestone_stairs"), {
             "cobblestone_stairs_inner": f"{rid}_inner",
             "cobblestone_stairs_outer": f"{rid}_outer",
             "cobblestone_stairs": rid,
         })
     if shape == "wall":
-        # 原版 cobblestone_wall：9 段 multipart，侧面条件是「只看方向」（up=true 时依然要连）
         return retarget(vanilla_blockstate("cobblestone_wall"), {
             "cobblestone_wall_post": f"{rid}_post",
             "cobblestone_wall_side_tall": f"{rid}_side_tall",
@@ -407,8 +418,8 @@ def blockstate(fam: str, shape: str) -> dict:
     raise ValueError(shape)
 
 
-def models(fam: str, shape: str) -> dict[str, dict]:
-    rid = f"{fam}_{shape}"
+def models(fam: str, shape: str, material: str = "block") -> dict[str, dict]:
+    rid = rid_for(fam, shape, material)
     tex = f"godsmith:block/{fam}"
     out: dict[str, dict] = {}
     if shape in ("block", "bricks", "tiles", "chiseled"):
@@ -416,36 +427,36 @@ def models(fam: str, shape: str) -> dict[str, dict]:
     elif shape == "pillar":
         out[f"block/{rid}"] = {"parent": "minecraft:block/cube_column",
                                "textures": {"side": f"{tex}_pillar_side", "end": f"{tex}_pillar_top"}}
-    elif shape == "slab":
-        textures = {"bottom": f"{tex}_block", "top": f"{tex}_block", "side": f"{tex}_block"}
-        out[f"block/{rid}"] = {"parent": "minecraft:block/slab", "textures": textures}
-        out[f"block/{rid}_top"] = {"parent": "minecraft:block/slab_top", "textures": textures}
-    elif shape == "stairs":
-        textures = {"bottom": f"{tex}_block", "top": f"{tex}_block", "side": f"{tex}_block"}
-        out[f"block/{rid}"] = {"parent": "minecraft:block/stairs", "textures": textures}
-        stair_base = rid[: -len("_stairs")]
-        out[f"block/{stair_base}_stairs_inner"] = {"parent": "minecraft:block/stairs_inner", "textures": textures}
-        out[f"block/{stair_base}_stairs_outer"] = {"parent": "minecraft:block/stairs_outer", "textures": textures}
-    elif shape == "wall":
-        wall = {"wall": f"{tex}_bricks"}
-        out[f"block/{rid}_post"] = {"parent": "minecraft:block/template_wall_post", "textures": wall}
-        out[f"block/{rid}_side"] = {"parent": "minecraft:block/template_wall_side", "textures": wall}
-        out[f"block/{rid}_side_tall"] = {"parent": "minecraft:block/template_wall_side_tall", "textures": wall}
-        out[f"block/{rid}_inventory"] = {"parent": "minecraft:block/wall_inventory", "textures": wall}
+    elif shape in ("slab", "stairs", "wall"):
+        surface = f"{tex}_{material}"
+        if shape == "slab":
+            textures = {"bottom": surface, "top": surface, "side": surface}
+            out[f"block/{rid}"] = {"parent": "minecraft:block/slab", "textures": textures}
+            out[f"block/{rid}_top"] = {"parent": "minecraft:block/slab_top", "textures": textures}
+        elif shape == "stairs":
+            textures = {"bottom": surface, "top": surface, "side": surface}
+            out[f"block/{rid}"] = {"parent": "minecraft:block/stairs", "textures": textures}
+            stair_base = rid[: -len("_stairs")]
+            out[f"block/{stair_base}_stairs_inner"] = {"parent": "minecraft:block/inner_stairs", "textures": textures}
+            out[f"block/{stair_base}_stairs_outer"] = {"parent": "minecraft:block/outer_stairs", "textures": textures}
+        else:
+            wall = {"wall": surface}
+            out[f"block/{rid}_post"] = {"parent": "minecraft:block/template_wall_post", "textures": wall}
+            out[f"block/{rid}_side"] = {"parent": "minecraft:block/template_wall_side", "textures": wall}
+            out[f"block/{rid}_side_tall"] = {"parent": "minecraft:block/template_wall_side_tall", "textures": wall}
+            out[f"block/{rid}_inventory"] = {"parent": "minecraft:block/wall_inventory", "textures": wall}
     return out
 
 
-def item_model(fam: str, shape: str) -> dict:
-    rid = f"{fam}_{shape}"
-    if shape == "pillar":
-        return {"parent": f"godsmith:block/{rid}"}
+def item_model(fam: str, shape: str, material: str = "block") -> dict:
+    rid = rid_for(fam, shape, material)
     if shape == "wall":
         return {"parent": f"godsmith:block/{rid}_inventory"}
     return {"parent": f"godsmith:block/{rid}"}
 
 
-def loot_table(fam: str, shape: str) -> dict:
-    rid = f"{fam}_{shape}"
+def loot_table(fam: str, shape: str, material: str = "block") -> dict:
+    rid = rid_for(fam, shape, material)
     entry: dict = {"type": "minecraft:item", "name": f"godsmith:{rid}"}
     if shape == "slab":
         entry["functions"] = [{
@@ -468,14 +479,17 @@ def loot_table(fam: str, shape: str) -> dict:
 # ---------------------------------------------------------------------------
 ZH: dict[str, str] = {}
 EN: dict[str, str] = {}
+MATERIAL_ZH = {"block": "", "bricks": "砖", "tiles": "瓦"}
+MATERIAL_EN = {"block": "", "bricks": "Brick", "tiles": "Tile"}
 
 
-def add_lang(fam: str, shape: str) -> None:
+def add_lang(fam: str, shape: str, material: str = "block") -> None:
     spec = FAMILIES[fam]
     shape_zh = dict((s[0], s[1]) for s in SHAPES)[shape]
     shape_en = dict((s[0], s[2]) for s in SHAPES)[shape]
-    ZH[f"block.godsmith.{fam}_{shape}"] = f"{spec['zh']}{shape_zh}"
-    EN[f"block.godsmith.{fam}_{shape}"] = f"{spec['en']} {shape_en}"
+    rid = rid_for(fam, shape, material)
+    ZH[f"block.godsmith.{rid}"] = f"{spec['zh']}{MATERIAL_ZH[material]}{shape_zh}"
+    EN[f"block.godsmith.{rid}"] = f"{spec['en']} {MATERIAL_EN[material]} {shape_en}".replace("  ", " ")
 
 
 def merge_lang() -> None:
@@ -527,17 +541,25 @@ def main() -> None:
         img.save(path)
         print(f"  + {path.relative_to(ROOT)}")
 
+    # 逐家族 × 逐形状生成；slab/stairs/wall 再按砖面材质（block/bricks/tiles）各出一套。
+    # 统一走 `ids_for(fam)`，标签、自检与 Java 注册都按同一份清单，避免三处手写漂移。
     for fam in FAMILIES:
         for shape, *_ in SHAPES:
-            rid = f"{fam}_{shape}"
-            dump(ASSETS / "blockstates" / f"{rid}.json", blockstate(fam, shape))
-            for key, model in models(fam, shape).items():
-                dump(ASSETS / "models" / f"{key}.json", model)
-            dump(ASSETS / "models" / "item" / f"{rid}.json", item_model(fam, shape))
-            dump(DATA / "godsmith" / "loot_table" / "blocks" / f"{rid}.json", loot_table(fam, shape))
-            add_lang(fam, shape)
+            for material in SHAPE_MATERIALS.get(shape, ("block",)):
+                rid = rid_for(fam, shape, material)
+                dump(ASSETS / "blockstates" / f"{rid}.json", blockstate(fam, shape, material))
+                for key, model in models(fam, shape, material).items():
+                    dump(ASSETS / "models" / f"{key}.json", model)
+                dump(ASSETS / "models" / "item" / f"{rid}.json", item_model(fam, shape, material))
+                dump(DATA / "godsmith" / "loot_table" / "blocks" / f"{rid}.json", loot_table(fam, shape, material))
+                add_lang(fam, shape, material)
 
     merge_lang()
+
+    # 所有方块 id（生成器与 Java 侧 registry 必须一致，这里是唯一事实来源）
+    all_ids = [rid_for(fam, shape, material)
+               for fam in FAMILIES for shape, *_ in SHAPES
+               for material in SHAPE_MATERIALS.get(shape, ("block",))]
 
     # 挖掘标签：**必须与已有内容合并**，不能整文件覆盖
     # —— data/minecraft/tags/... 这些文件是 gen_data.py 也在写的（矿石、熔炉外壳），
@@ -548,22 +570,22 @@ def main() -> None:
         merged = list(dict.fromkeys(list(existing.get("values", [])) + values))
         dump(path, {"replace": False, "values": merged})
 
-    merge_tag("minecraft/tags/block/mineable/pickaxe.json",
-              [f"godsmith:{fam}_{shape}" for fam in FAMILIES for shape, *_ in SHAPES])
+    merge_tag("minecraft/tags/block/mineable/pickaxe.json", [f"godsmith:{rid}" for rid in all_ids])
     merge_tag("minecraft/tags/block/needs_diamond_tool.json",
-              [f"godsmith:{fam}_{shape}" for fam, spec in FAMILIES.items() if spec["diamond_tool"]
-               for shape, *_ in SHAPES])
-    merge_tag("minecraft/tags/item/walls.json",
-              [f"godsmith:{fam}_wall" for fam in FAMILIES])
+              [f"godsmith:{rid}" for fam, spec in FAMILIES.items() if spec["diamond_tool"]
+               for shape, *_ in SHAPES for material in SHAPE_MATERIALS.get(shape, ("block",))
+               for rid in [rid_for(fam, shape, material)]])
+    wall_ids = [rid_for(fam, "wall", material) for fam in FAMILIES for material in SHAPE_MATERIALS["wall"]]
+    merge_tag("minecraft/tags/item/walls.json", [f"godsmith:{rid}" for rid in wall_ids])
     # **方块**标签 minecraft:walls 也必须加：WallBlock#connectsTo 用 BlockTags.WALLS 判断
     # 「墙连墙」，缺这条时相邻两堵墙永远 east=none / west=none —— 看上去像「墙没有连接模型」，
     # 实际是标签没写（只写 item 标签没用，那只影响创造栏分类）。
-    merge_tag("minecraft/tags/block/walls.json",
-              [f"godsmith:{fam}_wall" for fam in FAMILIES])
+    merge_tag("minecraft/tags/block/walls.json", [f"godsmith:{rid}" for rid in wall_ids])
 
     if want_preview:
         preview(textures)
-    print(f"方块家族生成完毕：{len(FAMILIES)} 家族 × {len(SHAPES)} 形状 = {len(FAMILIES) * len(SHAPES)} 个方块")
+    print(f"方块家族生成完毕：{len(all_ids)} 个方块 = {len(FAMILIES)} 家族 × "
+          f"({len(SHAPES)} 形状，其中 slab/stairs/wall 各 3 种砖面)")
 
 
 if __name__ == "__main__":

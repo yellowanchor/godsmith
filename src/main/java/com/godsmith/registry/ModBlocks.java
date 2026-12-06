@@ -181,27 +181,24 @@ public final class ModBlocks {
                             .strength(50.0F, 1200.0F)
                             .sound(SoundType.DEEPSLATE));
     public static final DeferredBlock<net.minecraft.world.level.block.SlabBlock> OBSIDIAN_SLAB =
-            BLOCKS.registerBlock("obsidian_slab", net.minecraft.world.level.block.SlabBlock::new,
-                    BlockBehaviour.Properties.of()
-                            .mapColor(MapColor.DEEPSLATE)
-                            .requiresCorrectToolForDrops()
-                            .strength(50.0F, 1200.0F)
-                            .sound(SoundType.DEEPSLATE));
+            stoneSlab("obsidian_slab");
     public static final DeferredBlock<net.minecraft.world.level.block.StairBlock> OBSIDIAN_STAIRS =
-            BLOCKS.registerBlock("obsidian_stairs",
-                    props -> new net.minecraft.world.level.block.StairBlock(OBSIDIAN_BLOCK.get().defaultBlockState(), props),
-                    BlockBehaviour.Properties.of()
-                            .mapColor(MapColor.DEEPSLATE)
-                            .requiresCorrectToolForDrops()
-                            .strength(50.0F, 1200.0F)
-                            .sound(SoundType.DEEPSLATE));
+            stoneStairs("obsidian_stairs", OBSIDIAN_BLOCK);
     public static final DeferredBlock<net.minecraft.world.level.block.WallBlock> OBSIDIAN_WALL =
-            BLOCKS.registerBlock("obsidian_wall", net.minecraft.world.level.block.WallBlock::new,
-                    BlockBehaviour.Properties.of()
-                            .mapColor(MapColor.DEEPSLATE)
-                            .requiresCorrectToolForDrops()
-                            .strength(50.0F, 1200.0F)
-                            .sound(SoundType.DEEPSLATE));
+            stoneWall("obsidian_wall");
+    // 砖面变体：砖块与瓦片也能做台阶/楼梯/墙（用户要求「每种砖的各种变体」）
+    public static final DeferredBlock<net.minecraft.world.level.block.SlabBlock> OBSIDIAN_BRICKS_SLAB =
+            stoneSlab("obsidian_bricks_slab");
+    public static final DeferredBlock<net.minecraft.world.level.block.StairBlock> OBSIDIAN_BRICKS_STAIRS =
+            stoneStairs("obsidian_bricks_stairs", OBSIDIAN_BRICKS);
+    public static final DeferredBlock<net.minecraft.world.level.block.WallBlock> OBSIDIAN_BRICKS_WALL =
+            stoneWall("obsidian_bricks_wall");
+    public static final DeferredBlock<net.minecraft.world.level.block.SlabBlock> OBSIDIAN_TILES_SLAB =
+            stoneSlab("obsidian_tiles_slab");
+    public static final DeferredBlock<net.minecraft.world.level.block.StairBlock> OBSIDIAN_TILES_STAIRS =
+            stoneStairs("obsidian_tiles_stairs", OBSIDIAN_TILES);
+    public static final DeferredBlock<net.minecraft.world.level.block.WallBlock> OBSIDIAN_TILES_WALL =
+            stoneWall("obsidian_tiles_wall");
     // ---- M2-B 批 1：truefire 家族（8 形状） ----
     public static final DeferredBlock<Block> TRUEFIRE_BLOCK = stoneBlock("truefire_block");
     public static final DeferredBlock<Block> TRUEFIRE_BRICKS = stoneBlock("truefire_bricks");
@@ -216,27 +213,23 @@ public final class ModBlocks {
                             .strength(4.5F, 12.0F)
                             .sound(SoundType.DEEPSLATE));
     public static final DeferredBlock<net.minecraft.world.level.block.SlabBlock> TRUEFIRE_SLAB =
-            BLOCKS.registerBlock("truefire_slab", net.minecraft.world.level.block.SlabBlock::new,
-                    BlockBehaviour.Properties.of()
-                            .mapColor(MapColor.DEEPSLATE)
-                            .requiresCorrectToolForDrops()
-                            .strength(4.5F, 12.0F)
-                            .sound(SoundType.DEEPSLATE));
+            stoneSlab("truefire_slab");
     public static final DeferredBlock<net.minecraft.world.level.block.StairBlock> TRUEFIRE_STAIRS =
-            BLOCKS.registerBlock("truefire_stairs",
-                    props -> new net.minecraft.world.level.block.StairBlock(TRUEFIRE_BLOCK.get().defaultBlockState(), props),
-                    BlockBehaviour.Properties.of()
-                            .mapColor(MapColor.DEEPSLATE)
-                            .requiresCorrectToolForDrops()
-                            .strength(4.5F, 12.0F)
-                            .sound(SoundType.DEEPSLATE));
+            stoneStairs("truefire_stairs", TRUEFIRE_BLOCK);
     public static final DeferredBlock<net.minecraft.world.level.block.WallBlock> TRUEFIRE_WALL =
-            BLOCKS.registerBlock("truefire_wall", net.minecraft.world.level.block.WallBlock::new,
-                    BlockBehaviour.Properties.of()
-                            .mapColor(MapColor.DEEPSLATE)
-                            .requiresCorrectToolForDrops()
-                            .strength(4.5F, 12.0F)
-                            .sound(SoundType.DEEPSLATE));
+            stoneWall("truefire_wall");
+    public static final DeferredBlock<net.minecraft.world.level.block.SlabBlock> TRUEFIRE_BRICKS_SLAB =
+            stoneSlab("truefire_bricks_slab");
+    public static final DeferredBlock<net.minecraft.world.level.block.StairBlock> TRUEFIRE_BRICKS_STAIRS =
+            stoneStairs("truefire_bricks_stairs", TRUEFIRE_BRICKS);
+    public static final DeferredBlock<net.minecraft.world.level.block.WallBlock> TRUEFIRE_BRICKS_WALL =
+            stoneWall("truefire_bricks_wall");
+    public static final DeferredBlock<net.minecraft.world.level.block.SlabBlock> TRUEFIRE_TILES_SLAB =
+            stoneSlab("truefire_tiles_slab");
+    public static final DeferredBlock<net.minecraft.world.level.block.StairBlock> TRUEFIRE_TILES_STAIRS =
+            stoneStairs("truefire_tiles_stairs", TRUEFIRE_TILES);
+    public static final DeferredBlock<net.minecraft.world.level.block.WallBlock> TRUEFIRE_TILES_WALL =
+            stoneWall("truefire_tiles_wall");
 
     /**
      * M2-B 方块家族里的「整块」形状（block / bricks / tiles / chiseled）。
@@ -245,13 +238,36 @@ public final class ModBlocks {
      * 玄石家族用 {@code strength(50, 1200)}（和黑曜石齐平），真火石家族是普通石头的硬度。
      */
     private static DeferredBlock<Block> stoneBlock(String id) {
+        return BLOCKS.registerBlock(id, Block::new, stoneProps(id));
+    }
+
+    /** 台阶：三个工厂共用同一份方块属性，靠 id 前缀区分玄石/真火石。 */
+    private static DeferredBlock<net.minecraft.world.level.block.SlabBlock> stoneSlab(String id) {
+        return BLOCKS.registerBlock(id, net.minecraft.world.level.block.SlabBlock::new, stoneProps(id));
+    }
+
+    /**
+     * 楼梯：{@code base} 决定踩坏/爆炸时参照的方块状态（原版楼梯都这么构造）。
+     * 注意 base 必须是「同材质的整块」——砖面楼梯用 bricks，瓦面楼梯用 tiles。
+     */
+    private static DeferredBlock<net.minecraft.world.level.block.StairBlock> stoneStairs(
+            String id, DeferredBlock<Block> base) {
+        return BLOCKS.registerBlock(id,
+                props -> new net.minecraft.world.level.block.StairBlock(base.get().defaultBlockState(), props),
+                stoneProps(id));
+    }
+
+    private static DeferredBlock<net.minecraft.world.level.block.WallBlock> stoneWall(String id) {
+        return BLOCKS.registerBlock(id, net.minecraft.world.level.block.WallBlock::new, stoneProps(id));
+    }
+
+    private static BlockBehaviour.Properties stoneProps(String id) {
         boolean obsidian = id.startsWith("obsidian");
-        return BLOCKS.registerBlock(id, Block::new,
-                BlockBehaviour.Properties.of()
-                        .mapColor(MapColor.DEEPSLATE)
-                        .requiresCorrectToolForDrops()
-                        .strength(obsidian ? 50.0F : 4.5F, obsidian ? 1200.0F : 12.0F)
-                        .sound(SoundType.DEEPSLATE));
+        return BlockBehaviour.Properties.of()
+                .mapColor(MapColor.DEEPSLATE)
+                .requiresCorrectToolForDrops()
+                .strength(obsidian ? 50.0F : 4.5F, obsidian ? 1200.0F : 12.0F)
+                .sound(SoundType.DEEPSLATE);
     }
 
     /**
@@ -293,5 +309,17 @@ public final class ModBlocks {
             ModItems.ITEMS.registerSimpleBlockItem("truefire_slab", TRUEFIRE_SLAB);
             ModItems.ITEMS.registerSimpleBlockItem("truefire_stairs", TRUEFIRE_STAIRS);
             ModItems.ITEMS.registerSimpleBlockItem("truefire_wall", TRUEFIRE_WALL);
+            ModItems.ITEMS.registerSimpleBlockItem("obsidian_bricks_slab", OBSIDIAN_BRICKS_SLAB);
+            ModItems.ITEMS.registerSimpleBlockItem("obsidian_bricks_stairs", OBSIDIAN_BRICKS_STAIRS);
+            ModItems.ITEMS.registerSimpleBlockItem("obsidian_bricks_wall", OBSIDIAN_BRICKS_WALL);
+            ModItems.ITEMS.registerSimpleBlockItem("obsidian_tiles_slab", OBSIDIAN_TILES_SLAB);
+            ModItems.ITEMS.registerSimpleBlockItem("obsidian_tiles_stairs", OBSIDIAN_TILES_STAIRS);
+            ModItems.ITEMS.registerSimpleBlockItem("obsidian_tiles_wall", OBSIDIAN_TILES_WALL);
+            ModItems.ITEMS.registerSimpleBlockItem("truefire_bricks_slab", TRUEFIRE_BRICKS_SLAB);
+            ModItems.ITEMS.registerSimpleBlockItem("truefire_bricks_stairs", TRUEFIRE_BRICKS_STAIRS);
+            ModItems.ITEMS.registerSimpleBlockItem("truefire_bricks_wall", TRUEFIRE_BRICKS_WALL);
+            ModItems.ITEMS.registerSimpleBlockItem("truefire_tiles_slab", TRUEFIRE_TILES_SLAB);
+            ModItems.ITEMS.registerSimpleBlockItem("truefire_tiles_stairs", TRUEFIRE_TILES_STAIRS);
+            ModItems.ITEMS.registerSimpleBlockItem("truefire_tiles_wall", TRUEFIRE_TILES_WALL);
     }
 }

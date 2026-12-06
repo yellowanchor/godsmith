@@ -469,5 +469,17 @@
   "block.godsmith.truefire_chiseled": "Truefire Chiseled",
   "block.godsmith.truefire_slab": "Truefire Slab",
   "block.godsmith.truefire_stairs": "Truefire Stairs",
-  "block.godsmith.truefire_wall": "Truefire Wall"
+  "block.godsmith.truefire_wall": "Truefire Wall",
+  "block.godsmith.obsidian_bricks_slab": "Obsidian Brick Slab",
+  "block.godsmith.obsidian_tiles_slab": "Obsidian Tile Slab",
+  "block.godsmith.obsidian_bricks_stairs": "Obsidian Brick Stairs",
+  "block.godsmith.obsidian_tiles_stairs": "Obsidian Tile Stairs",
+  "block.godsmith.obsidian_bricks_wall": "Obsidian Brick Wall",
+  "block.godsmith.obsidian_tiles_wall": "Obsidian Tile Wall",
+  "block.godsmith.truefire_bricks_slab": "Truefire Brick Slab",
+  "block.godsmith.truefire_tiles_slab": "Truefire Tile Slab",
+  "block.godsmith.truefire_bricks_stairs": "Truefire Brick Stairs",
+  "block.godsmith.truefire_tiles_stairs": "Truefire Tile Stairs",
+  "block.godsmith.truefire_bricks_wall": "Truefire Brick Wall",
+  "block.godsmith.truefire_tiles_wall": "Truefire Tile Wall"
 }
