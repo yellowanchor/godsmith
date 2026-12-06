@@ -209,6 +209,7 @@ public final class BlockSetSelfTest {
         Map<String, Integer> lamps = new java.util.LinkedHashMap<>();
         lamps.put("star_lantern", 10);
         lamps.put("ember_brazier", 15);
+        lamps.put("ember_lantern", 15);
         lamps.put("frost_lamp", 7);
         lamps.put("sea_lamp", 10);
         lamps.put("arc_lamp", 15);

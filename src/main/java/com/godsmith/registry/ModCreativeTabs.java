@@ -103,6 +103,7 @@ public final class ModCreativeTabs {
         // 砖面变体：砖块/瓦片各有台阶、楼梯、墙
         output.accept(ModBlocks.STAR_LANTERN.get());
         output.accept(ModBlocks.EMBER_BRAZIER.get());
+        output.accept(ModBlocks.EMBER_LANTERN.get());
         output.accept(ModBlocks.FROST_LAMP.get());
         output.accept(ModBlocks.SEA_LAMP.get());
         output.accept(ModBlocks.ARC_LAMP.get());
