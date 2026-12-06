@@ -44,12 +44,22 @@ public record TinOreCondition() implements ICondition {
 
     @Override
     public boolean test(IContext context) {
-        GodsmithConfig.TinOreMode mode = GodsmithConfig.TIN_ORE_WORLDGEN.get();
+        return decide(GodsmithConfig.TIN_ORE_WORLDGEN.get(), id -> ModList.get().isLoaded(id));
+    }
+
+    /**
+     * 三态判定表抽成纯函数：不带世界、不读静态状态，自检才能把 ALWAYS / AUTO / NEVER 三种档位
+     * 在**一次运行里**全部验证一遍（否则要改配置重启三次才能凑齐三行证据）。
+     *
+     * @param mode     配置档位
+     * @param isLoaded 判断某个模组 id 是否加载（生产环境传 {@code ModList::isLoaded}，测试可传任意桩）
+     */
+    public static boolean decide(GodsmithConfig.TinOreMode mode, java.util.function.Predicate<String> isLoaded) {
         return switch (mode) {
             case ALWAYS -> true;                 // 整合包作者坚持要我们的锡矿
             case NEVER -> false;                 // 明确不要
             // auto：别人有锡就不生成；一个都没有才补上，避免「想做青铜却没有锡」
-            case AUTO -> TIN_MODS.stream().noneMatch(id -> ModList.get().isLoaded(id));
+            case AUTO -> TIN_MODS.stream().noneMatch(isLoaded);
         };
     }
 
