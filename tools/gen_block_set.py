@@ -34,13 +34,15 @@ FAMILIES = {
     "obsidian": {
         "zh": "玄石",
         "en": "Obsidian",
+        # 原版 obsidian 是「近黑底 + 一点点紫」，不是鲜艳紫水晶：
+        # deep 只管缝隙、dark/mid/light 是主体三档、accent 只在极少数点位出现。
         "palette": {
-            "deep": (18, 15, 30),
-            "dark": (36, 27, 54),
-            "mid": (51, 36, 77),
-            "light": (75, 58, 107),
-            "accent": (122, 91, 192),
-            "grout": (12, 10, 20),
+            "deep": (9, 8, 14),
+            "dark": (18, 15, 27),
+            "mid": (27, 23, 40),
+            "light": (43, 36, 60),
+            "accent": (74, 58, 110),
+            "grout": (11, 9, 17),
         },
         "hardness": 50.0,
         "resistance": 1200.0,
@@ -51,13 +53,14 @@ FAMILIES = {
     "truefire": {
         "zh": "真火石",
         "en": "Truefire",
+        # 参考 magma 块：暗红岩底 + 少量橙红缝，而不是整片橙。
         "palette": {
-            "deep": (42, 12, 6),
-            "dark": (74, 22, 8),
-            "mid": (110, 36, 16),
-            "light": (156, 58, 22),
-            "accent": (224, 112, 30),
-            "grout": (26, 8, 5),
+            "deep": (26, 9, 6),
+            "dark": (48, 17, 10),
+            "mid": (68, 25, 13),
+            "light": (96, 36, 19),
+            "accent": (176, 74, 24),
+            "grout": (20, 6, 4),
         },
         "hardness": 4.5,
         "resistance": 12.0,
@@ -96,105 +99,192 @@ def _shade(color, factor: float):
     return tuple(max(0, min(255, int(round(c * factor)))) for c in color[:3])
 
 
+def _mix(a, b, t: float):
+    """线性混色：t=0 取 a，t=1 取 b。原版贴图里大量用「两色之间取一点」，很少用纯色跳变。"""
+    return tuple(max(0, min(255, int(round(a[i] + (b[i] - a[i]) * t)))) for i in range(3))
+
+
 def _rng(*parts) -> random.Random:
     return random.Random(":".join(str(p) for p in parts))
 
 
+def _value_noise(rnd: random.Random, cells: int = 4, size: int = 16) -> list[list[float]]:
+    """值噪声：在 cells+1 的格点上取随机值，双线性 + smoothstep 插值成 size×size 的平滑场。
+
+    这是「团块感」的来源——原版石头/黑曜石都是一片一片的深浅，而不是每像素独立随机。
+    """
+    grid = [[rnd.random() for _ in range(cells + 1)] for _ in range(cells + 1)]
+    step = size / cells
+    field = [[0.0] * size for _ in range(size)]
+    for y in range(size):
+        for x in range(size):
+            gx, gy = x / step, y / step
+            x0, y0 = int(gx), int(gy)
+            fx, fy = gx - x0, gy - y0
+            sx = fx * fx * (3 - 2 * fx)
+            sy = fy * fy * (3 - 2 * fy)
+            top = grid[y0][x0] + (grid[y0][x0 + 1] - grid[y0][x0]) * sx
+            bot = grid[y0 + 1][x0] + (grid[y0 + 1][x0 + 1] - grid[y0 + 1][x0]) * sx
+            field[y][x] = top + (bot - top) * sy
+    return field
+
+
+def _noise_field(rnd: random.Random) -> list[list[float]]:
+    """双频噪声：粗团块定大形，细噪声只负责打散边缘（权重 0.35）。"""
+    coarse = _value_noise(rnd, cells=4)
+    fine = _value_noise(rnd, cells=8)
+    return [[coarse[y][x] * 0.65 + fine[y][x] * 0.35 for x in range(16)] for y in range(16)]
+
+
+def _tone(v: float, pal) -> tuple:
+    """把一个 0~1 的噪声值映射成三档颜色：原版单张图基本只有 3 档，很少 4 档以上。"""
+    if v < 0.40:
+        return pal["dark"]
+    if v < 0.76:
+        return pal["mid"]
+    return pal["light"]
+
+
 def _fill_base(img: Image.Image, pal, rnd: random.Random) -> None:
-    """石质底：以 mid 为基调，按 2×2 小簇做深浅抖动，避免整片死板。"""
+    """石质底：双频噪声 → 三档，再点 3 个极暗的小坑（原版石头的「脏点」）。"""
+    field = _noise_field(rnd)
     for y in range(16):
         for x in range(16):
-            n = rnd.random()
-            color = pal["mid"] if n < 0.56 else (pal["light"] if n < 0.78 else pal["dark"])
-            img.putpixel((x, y), color + (255,))
+            img.putpixel((x, y), _tone(field[y][x], pal) + (255,))
+    for _ in range(3):
+        x, y = rnd.randrange(16), rnd.randrange(16)
+        img.putpixel((x, y), pal["deep"] + (255,))
+    # 噪声最高处渗一点 accent：石头里的「矿点」应该长在纹理上，而不是随机撒在别处
+    for y in range(16):
+        for x in range(16):
+            if field[y][x] > 0.965:
+                img.putpixel((x, y), _mix(pal["accent"], pal["mid"], 0.55) + (255,))
 
 
 def _bricks(img: Image.Image, pal, rnd: random.Random, brick_h: int = 4) -> None:
-    """砖：横缝 + 交错竖缝，缝用 grout，砖块主体按行错开做明暗。"""
-    brick_w = 8 if brick_h == 4 else 5
+    """砖：横缝 1px（砖高 4）、竖缝每 8px 且隔行错开 4，行末留半砖。
+
+    和原版 bricks / nether_bricks 的差别全在三处：
+      1) 缝只是「比砖暗一档」（mix(grout, mid, 0.35)），不是纯黑；
+      2) 每块砖的亮度来自噪声采样，不是逐块拍脑袋，相邻砖只差一档；
+      3) 砖面有 1px 上沿受光、1px 下沿压暗，砖才「凸」出来。
+    """
+    brick_w = 8
+    field = _noise_field(rnd)
+    mortar = _mix(pal["grout"], pal["mid"], 0.55)
+    brick_rng = _rng("bricks", pal["mid"])
+    tone_cache: dict = {}
     for y in range(16):
+        row = y // brick_h
+        offset = (brick_w // 2) * (row % 2)
         for x in range(16):
-            row = y // brick_h
-            offset = (brick_w // 2) * (row % 2)
-            in_mortar = (y % brick_h == 0) or ((x + offset) % brick_w == 0)
-            if in_mortar:
-                img.putpixel((x, y), pal["grout"] + (255,))
+            y_in = y % brick_h
+            x_in = (x + offset) % brick_w
+            if y_in == 0 or x_in == 0:
+                img.putpixel((x, y), mortar + (255,))
                 continue
-            # 每块砖一个自己的明暗，上沿亮一点、下沿暗一点
-            block_seed = (y // brick_h) * 31 + ((x + offset) // brick_w) * 17
-            tone = pal["mid"] if block_seed % 3 else pal["light"]
-            if y % brick_h == 1:
-                tone = pal["light"]
-            if y % brick_h == brick_h - 1:
-                tone = _shade(tone, 0.82)
+            if x_in == brick_w - 1:
+                # 行末半砖：单独压暗一点，破掉「每行都刚好两块整砖」的僵硬感
+                img.putpixel((x, y), _shade(pal["mid"], 0.9) + (255,))
+                continue
+            # 每块砖**一次**决定明暗（不是每像素抽一次，否则砖面又变成噪点）
+            key = (y // brick_h, (x + offset) // brick_w)
+            if key not in tone_cache:
+                r = brick_rng.random()
+                tone_cache[key] = pal["mid"] if r < 0.62 else _mix(pal["mid"], pal["light"], 0.55)
+            tone = tone_cache[key]
+            if y_in == 1:
+                tone = _mix(tone, pal["light"], 0.45)      # 上沿受光
+            elif y_in == brick_h - 1:
+                tone = _shade(tone, 0.86)                   # 下沿背光
             img.putpixel((x, y), tone + (255,))
 
 
 def _tiles(img: Image.Image, pal, rnd: random.Random) -> None:
-    """瓦：4×4 方格，格内留一条亮边、右下压暗，像叠瓦。"""
+    """瓦：4×4 一格、缝 1px（比砖缝更细更浅），格内左上角 1px 受光。
+
+    原版 deepslate_tiles 就是「细缝 + 弱明暗」，不做棋盘格对立明暗 —— 那会变成地毯花纹。
+    """
+    field = _noise_field(rnd)
+    seam = _mix(pal["grout"], pal["mid"], 0.62)
     for y in range(16):
         for x in range(16):
             if x % 4 == 0 or y % 4 == 0:
-                img.putpixel((x, y), pal["grout"] + (255,))
+                img.putpixel((x, y), seam + (255,))
                 continue
-            tone = pal["mid"] if (x // 4 + y // 4) % 2 else pal["light"]
+            sample = field[(y // 4) * 4 % 16][(x // 4) * 4 % 16]
+            tone = pal["mid"] if sample < 0.72 else _mix(pal["mid"], pal["light"], 0.75)
             if x % 4 == 1 or y % 4 == 1:
-                tone = pal["light"]
+                tone = _mix(tone, pal["light"], 0.35)
             if x % 4 == 3 or y % 4 == 3:
-                tone = _shade(tone, 0.84)
+                tone = _shade(tone, 0.9)
             img.putpixel((x, y), tone + (255,))
 
 
 def _pillar_side(img: Image.Image, pal, rnd: random.Random) -> None:
-    """柱侧：两条竖向凹槽 + 顶部/底部各一条横棱。"""
+    """柱侧：两道竖槽（左缘受光、槽心暗、右缘过渡），上下各一条横棱。
+
+    槽心用 mix(deep, mid, 0.25) 而不是纯 deep —— 纯黑槽在原版里几乎只出现在门缝上。
+    """
     _fill_base(img, pal, rnd)
+    groove = _mix(pal["deep"], pal["mid"], 0.22)
     for y in range(16):
-        for x in (4, 5, 10, 11):
-            img.putpixel((x, y), pal["deep"] + (255,))
-        for x in (3, 6, 9, 12):
-            img.putpixel((x, y), pal["light"] + (255,))
-    for y in (0, 1, 14, 15):
+        for x, tone in ((3, _mix(pal["mid"], pal["light"], 0.5)), (4, groove), (5, _mix(groove, pal["mid"], 0.5)), (6, pal["mid"]),
+                        (9, _mix(pal["mid"], pal["light"], 0.5)), (10, groove), (11, _mix(groove, pal["mid"], 0.5)), (12, pal["mid"])):
+            img.putpixel((x, y), tone + (255,))
+    for y in (0, 15):
         for x in range(16):
-            img.putpixel((x, y), pal["grout"] + (255,))
+            img.putpixel((x, y), _shade(pal["dark"], 0.92) + (255,))
+    for x in range(16):
+        img.putpixel((x, 1), _mix(pal["mid"], pal["light"], 0.35) + (255,))
 
 
 def _pillar_top(img: Image.Image, pal, rnd: random.Random) -> None:
-    """柱顶：同心方框，中心留一块亮面。"""
+    """柱顶：同心方框，只用两档 + 中心亮面，不做纯黑框。"""
     _fill_base(img, pal, rnd)
     for y in range(16):
         for x in range(16):
             d = max(abs(x - 7.5), abs(y - 7.5))
-            if d > 7:
-                continue
-            if d > 6:
-                img.putpixel((x, y), pal["grout"] + (255,))
-            elif d > 4.5:
+            if d > 6.5:
+                img.putpixel((x, y), _shade(pal["dark"], 0.9) + (255,))
+            elif d > 4.4:
+                img.putpixel((x, y), _mix(pal["mid"], pal["light"], 0.25) + (255,))
+            elif d > 2.4:
                 img.putpixel((x, y), pal["dark"] + (255,))
-            elif d > 2.5:
-                img.putpixel((x, y), pal["light"] + (255,))
 
 
 def _chiseled(img: Image.Image, pal, rnd: random.Random) -> None:
-    """嵌纹：中间一个菱形符文，四角各一颗小钉。"""
+    """嵌纹：外框一圈暗边 → 内圈上/左受光、下/右背光 → 中心一枚菱形符文。
+
+    原版 chiseled_* 的立体感来自「外框 + 内凹斜面 + 中心凸起」三段，而不是一个平面 X。
+    """
     _fill_base(img, pal, rnd)
     for y in range(16):
         for x in range(16):
+            edge = min(x, y, 15 - x, 15 - y)
+            if edge == 0:
+                img.putpixel((x, y), _shade(pal["dark"], 0.9) + (255,))
+            elif edge == 1:
+                lit = x <= 1 or y <= 1
+                img.putpixel((x, y), (_mix(pal["mid"], pal["light"], 0.45) if lit else _shade(pal["dark"], 0.95)) + (255,))
+    for y in range(16):
+        for x in range(16):
             d = abs(x - 7.5) + abs(y - 7.5)
-            if d < 1.6:
+            if d < 1.2:
                 img.putpixel((x, y), pal["accent"] + (255,))
-            elif d < 3.2:
-                img.putpixel((x, y), pal["deep"] + (255,))
-            elif d < 4.0:
-                img.putpixel((x, y), pal["light"] + (255,))
-    for cx, cy in ((2, 2), (13, 2), (2, 13), (13, 13)):
-        img.putpixel((cx, cy), pal["accent"] + (255,))
+            elif d < 2.6:
+                img.putpixel((x, y), _mix(pal["mid"], pal["light"], 0.55) + (255,))
+            elif d < 3.6:
+                img.putpixel((x, y), _shade(pal["dark"], 0.92) + (255,))
+    for cx, cy in ((3, 3), (12, 3), (3, 12), (12, 12)):
+        img.putpixel((cx, cy), _mix(pal["accent"], pal["mid"], 0.45) + (255,))
 
 
-def _speckle(img: Image.Image, pal, rnd: random.Random, count: int = 6) -> None:
-    """在图上撒几颗 accent 亮点（玄石紫光 / 真火余烬）。"""
+def _speckle(img: Image.Image, pal, rnd: random.Random, count: int = 2) -> None:
+    """极少量点缀（玄石紫光 / 真火余烬）：混进主色，不跳成纯 accent。"""
     for _ in range(count):
         x, y = rnd.randrange(1, 15), rnd.randrange(1, 15)
-        img.putpixel((x, y), pal["accent"] + (255,))
+        img.putpixel((x, y), _mix(pal["accent"], pal["mid"], 0.3) + (255,))
 
 
 def make_textures() -> dict[str, Image.Image]:
