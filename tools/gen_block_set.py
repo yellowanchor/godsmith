@@ -12,7 +12,8 @@
 """
 from __future__ import annotations
 
-import json
+import json  # noqa: E402
+import zipfile
 import math
 import random
 import sys
@@ -345,6 +346,32 @@ STAIRS_MODEL = {
 }
 
 
+CLIENT_JAR = sorted((ROOT / "build/moddev/artifacts").glob("*client-extra*.jar"))[0]
+
+
+def vanilla_blockstate(name: str) -> dict:
+    """从原版资源 jar 读 blockstate 模板（不打网络、不手抄旋转表）。"""
+    with zipfile.ZipFile(CLIENT_JAR) as jar:
+        return json.loads(jar.read(f"assets/minecraft/blockstates/{name}.json"))
+
+
+def retarget(obj, mapping: dict[str, str]):
+    """递归把 `minecraft:block/<原版名>` 换成本家族的模型名。
+
+    直接对解析后的对象做替换，而不是对 JSON 文本做字符串替换——
+    文本替换会连引号一起吃掉（第一次就写出 `""@@MODEL0@@""` 把 JSON 弄坏）。
+    """
+    if isinstance(obj, dict):
+        return {k: retarget(v, mapping) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [retarget(v, mapping) for v in obj]
+    if isinstance(obj, str) and obj.startswith("minecraft:block/"):
+        name = obj[len("minecraft:block/"):]
+        if name in mapping:
+            return f"godsmith:block/{mapping[name]}"
+    return obj
+
+
 def blockstate(fam: str, shape: str) -> dict:
     rid = f"{fam}_{shape}"
     block = f"godsmith:block/{rid}"
@@ -357,36 +384,26 @@ def blockstate(fam: str, shape: str) -> dict:
             "axis=x": {"model": block, "x": 90, "y": 90},
         }}
     if shape == "slab":
-        return {"variants": {
-            "type=bottom": {"model": block},
-            "type=top": {"model": f"{block}_top"},
-            "type=double": {"model": f"godsmith:block/{fam}_block"},
-        }}
+        # 原版 cobblestone_slab：bottom / top / double 三态，double 直接指向整块
+        return retarget(vanilla_blockstate("cobblestone_slab"), {
+            "cobblestone_slab_top": f"{rid}_top",
+            "cobblestone_slab": rid,
+            "cobblestone": f"{fam}_block",
+        })
     if shape == "stairs":
-        # rid 已经是 <fam>_stairs，拼变体模型前先去掉 _stairs，否则得到 obsidian_stairs_stairs
-        stair_base = rid[: -len("_stairs")]
-        variants = {}
-        for (half, kind), rotations in STAIRS.items():
-            for facing, y in rotations.items():
-                entry = {"model": f"godsmith:block/{stair_base}_{STAIRS_MODEL[kind]}"}
-                if STAIRS_MODEL[kind] != "stairs":
-                    entry = {"model": f"godsmith:block/{stair_base}_{STAIRS_MODEL[kind]}", "y": y}
-                    if half == "top":
-                        entry["x"] = 180
-                else:
-                    entry["y"] = y
-                    if half == "top":
-                        entry["x"] = 180
-                variants[f"facing={facing},half={half},shape={kind}"] = entry
-        return {"variants": variants}
+        # rid 已经是 <fam>_stairs：原版模板里的 cobblestone_stairs / _inner / _outer 直接换成我们的三个模型
+        return retarget(vanilla_blockstate("cobblestone_stairs"), {
+            "cobblestone_stairs_inner": f"{rid}_inner",
+            "cobblestone_stairs_outer": f"{rid}_outer",
+            "cobblestone_stairs": rid,
+        })
     if shape == "wall":
-        parts = [{"when": {"up": "true"}, "apply": {"model": f"godsmith:block/{rid}_post"}}]
-        for side, y in (("north", 270), ("east", 0), ("south", 90), ("west", 180)):
-            parts.append({"when": {"up": "false", side: "low"},
-                          "apply": {"model": f"godsmith:block/{rid}_side", "y": y, "uvlock": True}})
-            parts.append({"when": {"up": "false", side: "tall"},
-                          "apply": {"model": f"godsmith:block/{rid}_side_tall", "y": y, "uvlock": True}})
-        return {"multipart": parts}
+        # 原版 cobblestone_wall：9 段 multipart，侧面条件是「只看方向」（up=true 时依然要连）
+        return retarget(vanilla_blockstate("cobblestone_wall"), {
+            "cobblestone_wall_post": f"{rid}_post",
+            "cobblestone_wall_side_tall": f"{rid}_side_tall",
+            "cobblestone_wall_side": f"{rid}_side",
+        })
     raise ValueError(shape)
 
 
@@ -537,6 +554,11 @@ def main() -> None:
               [f"godsmith:{fam}_{shape}" for fam, spec in FAMILIES.items() if spec["diamond_tool"]
                for shape, *_ in SHAPES])
     merge_tag("minecraft/tags/item/walls.json",
+              [f"godsmith:{fam}_wall" for fam in FAMILIES])
+    # **方块**标签 minecraft:walls 也必须加：WallBlock#connectsTo 用 BlockTags.WALLS 判断
+    # 「墙连墙」，缺这条时相邻两堵墙永远 east=none / west=none —— 看上去像「墙没有连接模型」，
+    # 实际是标签没写（只写 item 标签没用，那只影响创造栏分类）。
+    merge_tag("minecraft/tags/block/walls.json",
               [f"godsmith:{fam}_wall" for fam in FAMILIES])
 
     if want_preview:

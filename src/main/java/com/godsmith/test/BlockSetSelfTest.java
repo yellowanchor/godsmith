@@ -3,10 +3,20 @@ package com.godsmith.test;
 import com.godsmith.Godsmith;
 import com.godsmith.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.WallBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.StairsShape;
+import net.minecraft.world.level.block.state.properties.WallSide;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -21,6 +31,10 @@ import java.util.Map;
  * <p>为什么不用「看一眼创造栏有没有图」：方块能被注册、贴图能加载，但 blockstate / 模型写错时
  * 依然会「物品能拿到、放下去是隐形方块」或者「放下就崩」。只有走一遍
  * {@code level.setBlockAndUpdate} + {@code getBlockState().is()} 才能确认这三段都通。</p>
+ *
+ * <p>墙和楼梯还额外验「连接」：这两者的连接不是模型问题，而是 blockstate 的邻居状态
+ * （{@link WallBlock#EAST_WALL} 等、{@link StairBlock#SHAPE}）。测试走**玩家放置那条路径**
+ * （{@code Block#getStateForPlacement}），因为连接正是在那里算出来的。</p>
  *
  * <p>门控同其他自检：{@code TestMode.isAutoSelfTest()}，只有 {@code GODSMITH_SELFTEST=true} 才跑。</p>
  */
@@ -89,5 +103,88 @@ public final class BlockSetSelfTest {
             level.setBlockAndUpdate(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
         }
         Godsmith.LOGGER.info("[M2B] block set result ok={} total={}", ok, total);
+
+        checkConnections(level, player, base);
+    }
+
+    /**
+     * 墙与楼梯的「连接」是 blockstate 的邻居状态，必须按玩家放置路径来验。
+     *
+     * <p>注意：不要用 {@code setBlockAndUpdate(pos, defaultBlockState())} 之后指望邻居自己刷新——
+     * 那样放出来的墙永远 {@code east=none}、楼梯永远 {@code shape=straight}，
+     * 看起来像「连接坏了」，其实只是没走 {@code getStateForPlacement} 那条算连接的路径。</p>
+     */
+    private static void checkConnections(ServerLevel level, ServerPlayer player, BlockPos base) {
+        // 先清出一片空气：测试点若落在山体里，setBlock 会失败，同样会得到假失败
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                for (int dy = 0; dy <= 8; dy++) {
+                    level.setBlockAndUpdate(base.offset(dx, dy, dz),
+                            net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                }
+            }
+        }
+
+        ItemStack wallStack = new ItemStack(ModBlocks.OBSIDIAN_WALL.get());
+        BlockPos wallA = base.offset(0, 3, 0);
+        BlockPos wallB = wallA.east();
+        BlockState wallBState = placement(level, player, wallB, wallStack, 0.0F);
+        level.setBlockAndUpdate(wallB, wallBState);
+        BlockState wallAState = placement(level, player, wallA, wallStack, 0.0F);
+        level.setBlockAndUpdate(wallA, wallAState);
+        boolean linkedEast = wallAState.getValue(WallBlock.EAST_WALL) != WallSide.NONE;
+        boolean neighbourInWallsTag = level.getBlockState(wallB).is(net.minecraft.tags.BlockTags.WALLS);
+        boolean selfInWallsTag = ModBlocks.OBSIDIAN_WALL.get().defaultBlockState().is(net.minecraft.tags.BlockTags.WALLS);
+
+        // 叠第二层：同层两个都要叠，否则上面那层东侧本来就没有邻居，连不上是正确行为。
+        // 旧 blockstate（侧面条件多了 up=false）在这一步会断：叠起来后只剩 post。
+        level.setBlockAndUpdate(wallB.above(), placement(level, player, wallB.above(), wallStack, 0.0F));
+        level.setBlockAndUpdate(wallA.above(), placement(level, player, wallA.above(), wallStack, 0.0F));
+        BlockState stacked = level.getBlockState(wallA.above());
+        boolean stackedLinked = stacked.getValue(WallBlock.EAST_WALL) != WallSide.NONE && stacked.getValue(WallBlock.UP);
+
+        ItemStack stairStack = new ItemStack(ModBlocks.OBSIDIAN_STAIRS.get());
+        BlockPos stairA = base.offset(0, 6, 0);
+        BlockPos stairB = stairA.east();
+        // 玩家朝东放 B（B 的正面朝西），于是 B 的背面贴住 A 的东侧 = 一个左/右转角
+        level.setBlockAndUpdate(stairB, placement(level, player, stairB, stairStack, 90.0F));
+        BlockState stairAState = placement(level, player, stairA, stairStack, 180.0F);
+        level.setBlockAndUpdate(stairA, stairAState);
+        // 楼梯的 SHAPE 只由「朝向轴上的邻居」决定：A 朝北时，东侧的 B 不参与 A 的形状计算，
+        // 反而是 B（朝西、A 在它北侧）会变成 outer/inner。断言要落在真正该变形的那一个上。
+        StairsShape corner = level.getBlockState(stairB).getValue(StairBlock.SHAPE);
+        boolean cornerOk = corner != StairsShape.STRAIGHT;
+
+        Godsmith.LOGGER.info("[M2B] wall linked_east={} neighbour_tag={} self_tag={} state={} neighbour={}",
+                linkedEast, neighbourInWallsTag, selfInWallsTag, wallAState, level.getBlockState(wallB));
+        Godsmith.LOGGER.info("[M2B] wall stacked_linked={} state={}", stackedLinked, stacked);
+        Godsmith.LOGGER.info("[M2B] stairs corner_shape={} corner_ok={} corner={} straight={}",
+                corner, cornerOk, level.getBlockState(stairB), stairAState);
+
+        for (BlockPos pos : new BlockPos[]{wallA, wallA.above(), wallB, wallB.above(), stairA, stairB}) {
+            level.setBlockAndUpdate(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+        }
+    }
+
+    /** 按「玩家站在该位置、朝 yaw 看、手里拿着 stack」算出来的放置状态（连接属性都在这一步算）。 */
+    private static BlockState placement(ServerLevel level, ServerPlayer player, BlockPos pos, ItemStack stack, float yaw) {
+        float oldYaw = player.getYRot();
+        float oldHead = player.getYHeadRot();
+        player.setYRot(yaw);
+        player.setYHeadRot(yaw);
+        try {
+            // 命中点必须是**目标格本身**：写成 pos.below() 会让 getClickedPos() 指向下面那格，
+            // 算出来的是「下面那格放墙」的连接状态，于是永远 east=none（曾为此白跑两轮自检）。
+            BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
+            BlockPlaceContext context = new BlockPlaceContext(player, InteractionHand.MAIN_HAND, stack, hit);
+            BlockState state = ((net.minecraft.world.item.BlockItem) stack.getItem()).getBlock().getStateForPlacement(context);
+            if (state != null) {
+                return state;
+            }
+            return level.getBlockState(pos);
+        } finally {
+            player.setYRot(oldYaw);
+            player.setYHeadRot(oldHead);
+        }
     }
 }
