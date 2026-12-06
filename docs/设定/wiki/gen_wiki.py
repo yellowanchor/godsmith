@@ -494,8 +494,7 @@ gear = [card(t("item.godsmith.forging_hammer", "锻造锤"),
               ["工具"], kind="item", ident="forging_hammer")]
 gear += [card(nm, d, ["匠心之作", mat], kind="item", ident=i) for i, nm, mat, d in MASTERWORK]
 gear += [card(nm, d, ["书灵", w], kind="item", ident=i) for i, nm, w, d in CODEX]
-gear += [card(nm, d, tags, kind="block", ident=i) for i, nm, d, tags in MACHINE]
-add("gear", "装备与器物", "工具、品质、匠心之作、书灵、机器。", gear)
+add("gear", "装备与器物", "工具、匠心之作、书灵。品质、保底这些概念在「名词」，机器在「工作方块」。", gear)
 
 mats = [mat_card(i, ["金属·主轴"]) for i in MAIN_METALS]
 mats += [mat_card(i, ["金属·传说", "山铜 + " + c]) for i, c in LEGENDARY]
@@ -523,15 +522,58 @@ mats += world_cards
 mats += [card(nm, d, ["辅料"], kind="item", ident=i) for i, nm, d in EXTRA]
 add("material", "材料", "品级与特性直接取自游戏数据（material 注册表），描述与 tooltip 同源。", mats)
 
-blocks = [card("材料熔炉（核心）", "四级奇观：一级 3×3×3、二级 5×4×5、三级 7×5×7、四级 9×6×9。每级重新建造——问法换了就得重砌一座。",
-               ["核心机器", "四级", "岩浆池"], kind="block", ident="material_furnace_core"),
-          card("真火熔岩", "四级炉的燃料：真火碎片 + 八桶岩浆。一池能炼一万件。", ["燃料"], kind="block", ident="true_fire_lava_still"),
+blocks = [card("真火熔岩", "四级炉的燃料：真火碎片 + 八桶岩浆。一池能炼一万件。", ["燃料"], kind="block", ident="true_fire_lava_still"),
           card("真火岩浆块", "三级炉炼制。走上去 10 点伤害并点燃——比原版岩浆块更不讲道理。", ["危险"], kind="block", ident="truefire_magma_block")]
 blocks += [card(nm + "家族", d, ["家族", "工地"], kind="block", ident=f + "_bricks", note=site) for f, nm, site, d in FAMILIES]
 blocks += [card(nm, "光照 " + lv + "。灯面有动效：一圈光从中心往外走。", ["灯", "光 " + lv], kind="block", ident=i) for i, nm, lv in LAMPS]
-blocks += [card(nm, d, ["装饰"], kind="block", ident=i) for i, nm, d in DECOR]
+# 会干活 / 能右键的那批装饰归「工作方块」（见下），这里只留纯装饰
+WORK_DECOR = {"seal_block", "display_pedestal", "catalyst_basin", "forge_bellows",
+              "mold_rack", "quenching_basin", "anvil_stand", "forge_banner"}
+blocks += [card(nm, d, ["装饰"], kind="block", ident=i) for i, nm, d in DECOR if i not in WORK_DECOR]
 blocks += [card(nm, where, ["自然", "世界生成"], kind="block", ident=i) for i, nm, where, kind in NATURE]
-add("block", "方块", "自然生成、九家族建材、灯与装饰、机器。", blocks)
+add("block", "方块", "自然生成、九家族建材、灯与装饰。会干活的那批在下一页「工作方块」。", blocks)
+
+# ===== 工作方块：机器、祭坛、台面 =====
+WORK_TAGS = {
+    "material_furnace_core": ["核心机器", "四级", "岩浆池"],
+    "forge_anvil": ["核心机器", "锻造"],
+    "reshape_table": ["词条", "史诗"],
+    "forge_altar": ["召唤", "竞技场"],
+    "keyhole": ["竞技场", "封印"],
+    "arena_banner_core": ["竞技场"],
+    "seal_block": ["封印"],
+    "display_pedestal": ["展示"],
+    "catalyst_basin": ["熔炉"],
+    "forge_bellows": ["熔炉"],
+    "mold_rack": ["模具"],
+    "quenching_basin": ["工序"],
+    "anvil_stand": ["工序"],
+    "forge_banner": ["装饰"],
+}
+WORK_DESC = {
+    "material_furnace_core": "四级奇观：一级 3×3×3、二级 5×4×5、三级 7×5×7、四级 9×6×9。"
+                             "每级重新建造——问法换了就得重砌一座；熔炼、回炉、词条强化在同一台炉子里换模式。",
+    "forge_anvil": "落锤的地方：主料 + 两份匹配添加剂 + 模具，掷品质与词条。",
+    "reshape_table": "回到岔路口：条数不变，材料只负责「推方向」。",
+    "forge_altar": "按着半成品失败那一刻的条件把它叫回来。七态对应七稿。",
+    "keyhole": "插「锈蚀钥匙」开封印门——那扇门是第一稿自己锁上的。",
+    "arena_banner_core": "这一稿的编号牌：插旗，世界才知道有人在打，血条才出现。",
+    "seal_block": "把门封死的那块石——封条是第一稿自己加的。",
+    "display_pedestal": "把做好的东西架起来给人看。",
+    "catalyst_basin": "熔炉旁边那个小池子：催化剂在这儿被量。",
+    "forge_bellows": "给火送气的家伙。",
+    "mold_rack": "一格一副问法。",
+    "quenching_basin": "水在这里替金属记住冷。",
+    "anvil_stand": "砧面需要有东西垫着。",
+    "forge_banner": "挂起来的意思是：这里有人开工。",
+}
+work = []
+for i, nm, d, _tags in MACHINE:
+    work.append(card(nm, WORK_DESC.get(i, d), WORK_TAGS.get(i, []), kind="block", ident=i))
+for i, nm, d in DECOR:
+    if i in WORK_DECOR:
+        work.append(card(nm, WORK_DESC.get(i, d), WORK_TAGS.get(i, ["工序"]), kind="block", ident=i))
+add("work", "工作方块", "能右键、能放东西、会干活的那一类：机器、祭坛、台面、封印。", work)
 
 bosses = [card(nm, d, [fan, "血量 " + hp, site], kind="block", ident=fam + "_bricks", note=drop) for _, nm, fan, hp, site, fam, d, drop in BOSSES]
 add("boss", "七位半成品", "同一件作品的七份草稿：越晚越强，新稿只会更晚更强。每处工地世界里只生成一座，全部在出生点外一万格之内。图标暂用各处的工地建材。", bosses)
