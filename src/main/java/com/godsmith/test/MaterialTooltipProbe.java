@@ -51,6 +51,14 @@ public final class MaterialTooltipProbe {
                     lines.size(),
                     lines.isEmpty() ? false : !lines.get(0).getString().equals("tooltip.godsmith.material.tier"),
                     lines.size() < 3 ? false : !lines.get(2).getString().startsWith("material.godsmith."));
+            // 标签过滤谓词：F3+H 下的 "Item Tags:" / "Block Tags:" / 中文「方块标签」都要认成标题，
+            // 普通说明文字（比如我们的「特性：…」）不能被误判掉
+            Godsmith.LOGGER.info("[M2A] tag-filter item={} block={} zh={} entity={} lore={}",
+                    com.godsmith.client.TooltipTagFilter.isTagHeader("Item Tags:"),
+                    com.godsmith.client.TooltipTagFilter.isTagHeader("Block Tags:"),
+                    com.godsmith.client.TooltipTagFilter.isTagHeader("方块标签"),
+                    com.godsmith.client.TooltipTagFilter.isTagHeader("Entity Tags:"),
+                    com.godsmith.client.TooltipTagFilter.isTagHeader("特性：可渗碳"));
             ItemStack stone = new ItemStack(Items.STONE);
             Godsmith.LOGGER.info("[M2A] tooltip stone lines={}",
                     com.godsmith.event.ModEvents.materialPanel(
