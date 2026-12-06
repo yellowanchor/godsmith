@@ -856,6 +856,273 @@ BRAZIER_MODEL = {
 }
 
 
+
+# --------------------------------------------------------------------------
+# 自然方块（M2-B 批 4）
+# --------------------------------------------------------------------------
+
+# 石材 12：id -> (中文, 英文, 底色, 斑点色, 可选高光色, 是否露于表面)
+STONES = {
+    "starfall_rock": ("星陨岩", "Starfall Rock", (52, 48, 66), (86, 78, 112), (150, 214, 226)),
+    "truefire_rock": ("真火岩", "Truefire Rock", (46, 30, 26), (86, 40, 26), (206, 96, 34)),
+    "frost_stone": ("霜岩", "Frost Stone", (150, 162, 176), (196, 208, 220), (232, 244, 252)),
+    "deepslate_frost_stone": ("深层霜岩", "Deepslate Frost Stone", (74, 80, 92), (104, 114, 128), (168, 190, 204)),
+    "abyss_stone": ("海渊岩", "Abyss Stone", (34, 66, 70), (52, 96, 98), (110, 178, 168)),
+    "deepslate_abyss_stone": ("深层海渊岩", "Deepslate Abyss Stone", (34, 46, 50), (50, 70, 72), (78, 124, 118)),
+    "ember_stone": ("烬岩", "Ember Stone", (46, 42, 40), (68, 58, 54), (120, 52, 34)),
+    "deepslate_ember_stone": ("深层烬岩", "Deepslate Ember Stone", (40, 36, 36), (58, 52, 50), (96, 44, 30)),
+    "void_stone": ("虚空岩", "Void Stone", (36, 30, 46), (56, 44, 70), (128, 96, 168)),
+    "bone_stone": ("骨岩", "Bone Stone", (204, 196, 176), (226, 218, 200), (168, 156, 132)),
+    "deepslate_bone_stone": ("深层骨岩", "Deepslate Bone Stone", (86, 82, 76), (112, 106, 96), (150, 140, 124)),
+    "obsidian_rock": ("玄石岩", "Obsidian Rock", (26, 22, 38), (44, 36, 60), (96, 74, 140)),
+}
+
+# 土壤 4：(中文, 英文, 底色, 颗粒色)
+SOILS = {
+    "stardust_sand": ("星尘沙", "Stardust Sand", (198, 190, 176), (232, 228, 216)),
+    "ember_ash": ("烬灰土", "Ember Ash", (62, 52, 48), (96, 74, 62), ),
+    "frost_soil": ("霜原土", "Frost Soil", (120, 128, 138), (168, 178, 190)),
+    "abyss_sand": ("海渊砂", "Abyss Sand", (66, 84, 84), (96, 116, 112)),
+}
+
+# 晶簇 6：id -> (中文, 英文, 光照, 晶体主色, 高光色, 掉落描述)
+CLUSTERS = {
+    "stardust_cluster": ("星尘晶簇", "Stardust Cluster", 10, (128, 190, 214), (236, 250, 255)),
+    "ice_crystal": ("冰晶簇", "Ice Crystal", 7, (150, 206, 232), (240, 252, 255)),
+    "sea_crystal": ("海晶簇", "Sea Crystal", 8, (86, 176, 158), (200, 246, 232)),
+    "thunder_crystal": ("雷晶簇", "Thunder Crystal", 12, (150, 138, 220), (238, 232, 255)),
+    "void_crystal": ("虚空晶簇", "Void Crystal", 6, (96, 62, 128), (176, 128, 226)),
+    "bone_crystal": ("骨晶簇", "Bone Crystal", 5, (198, 190, 172), (244, 240, 228)),
+}
+
+# 植物 6：(中文, 英文, 光照, 主色, 高光色)
+PLANTS = {
+    "stardust_moss": ("星屑苔", "Stardust Moss", 0, (96, 150, 128), (176, 232, 208)),
+    "frost_grass": ("冰刺草", "Frost Grass", 0, (150, 190, 206), (226, 246, 252)),
+    "sea_tendril": ("海须", "Sea Tendril", 0, (66, 150, 132), (150, 224, 200)),
+    "thunder_vine": ("雷纹藤", "Thunder Vine", 0, (128, 118, 176), (216, 206, 246)),
+    "void_mycelium": ("虚空菌丝", "Void Mycelium", 3, (86, 62, 116), (150, 108, 200)),
+    "ember_bloom": ("烬火花", "Ember Bloom", 5, (150, 62, 40), (246, 160, 74)),
+}
+
+# 晶簇的 5 根晶体（elements）：(x0,y0,z0, x1,y1,z1, 宽度影响 UV 缩放)
+CLUSTER_SHARDS = [
+    (4.0, 0.0, 5.0, 7.0, 8.0, 8.0),
+    (9.0, 0.0, 8.0, 12.0, 6.0, 11.0),
+    (6.0, 0.0, 9.0, 9.0, 4.0, 12.0),
+    (8.0, 0.0, 3.5, 11.0, 5.0, 6.5),
+    (3.0, 0.0, 8.5, 5.5, 3.0, 11.0),
+]
+
+
+def _stone_texture(base, spot, accent, rnd: random.Random) -> Image.Image:
+    """石头：低频噪声 + 少量斑点 + 淡色高光粒，故意保持「有块面但不花」。"""
+    img = _img()
+    field = _value_noise(rnd, cells=3)
+    for y in range(16):
+        for x in range(16):
+            v = field[y][x]
+            if v > 0.72:
+                color = _mix(base, spot, 0.55)
+            elif v < 0.3:
+                color = _shade(base, 0.82)
+            else:
+                color = base
+            img.putpixel((x, y), color + (255,))
+    # 斑纹：几条 2~3 格短纹，位置由 rnd 决定，重跑一致
+    for _ in range(5):
+        x, y = rnd.randrange(1, 15), rnd.randrange(1, 15)
+        for _ in range(rnd.randint(2, 3)):
+            img.putpixel((x % 16, y % 16), _mix(spot, base, 0.35) + (255,))
+            x += rnd.choice((0, 1))
+            y += rnd.choice((0, 1))
+    # 高光粒：只点 3 颗，避免像矿
+    for _ in range(3):
+        x, y = rnd.randrange(16), rnd.randrange(16)
+        img.putpixel((x, y), _mix(accent, base, 0.45) + (255,))
+    return img
+
+
+def _soil_texture(base, grain, rnd: random.Random) -> Image.Image:
+    """土壤：细颗粒（逐像素轻微抖动）+ 十几颗小石子，比石头更碎。"""
+    img = _img()
+    for y in range(16):
+        for x in range(16):
+            jitter = rnd.uniform(-0.12, 0.12)
+            img.putpixel((x, y), _shade(base, 1.0 + jitter) + (255,))
+    for _ in range(14):
+        x, y = rnd.randrange(16), rnd.randrange(16)
+        img.putpixel((x, y), _mix(grain, base, 0.35) + (255,))
+    return img
+
+
+def _cluster_texture(main, light, rnd: random.Random) -> Image.Image:
+    """晶体：竖向切面条纹 + 亮边，用于 elements 模型的正/侧面。"""
+    img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    for x in range(16):
+        # 每一列一个基础亮度，制造「晶体棱」的竖条纹
+        tone = _mix(main, light, 0.15 + 0.55 * abs(math.sin(x * 0.7 + 0.4)))
+        for y in range(16):
+            if 0 <= x <= 15 and 0 <= y <= 15:
+                shade = 1.0 + 0.10 * math.sin(y * 0.9 + x * 0.5)
+                img.putpixel((x, y), _shade(tone, shade) + (255,))
+    for _ in range(6):
+        x, y = rnd.randrange(16), rnd.randrange(16)
+        img.putpixel((x, y), light + (255,))
+    return img
+
+
+def _plant_texture(main, light, rnd: random.Random, tall: bool = False) -> Image.Image:
+    """十字植物：一丛从底部向上斜长的叶片（不是一根横条的梯子）。
+
+    第一版每片叶都画在同一行的左右两侧，16px 下看起来像「梯子」；正版草是「几根从根部长出去、
+    向上收尖的叶片」，所以这里按「起点在 y=14 附近、每步 x±1 / y−1」画斜线，末端点亮。
+    """
+    img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    base_x = 7.5
+    fronds = rnd.randint(6, 8)
+    for i in range(fronds):
+        x = base_x + rnd.choice((-1.0, -0.5, 0.5, 1.0))
+        y = 14.0
+        direction = -1.0 if i % 2 == 0 else 1.0
+        length = rnd.randint(4, 7) if not tall else rnd.randint(6, 9)
+        for step in range(length):
+            px, py = int(round(x)), int(round(y))
+            if 0 <= px < 16 and 0 <= py < 16:
+                t = step / max(1, length - 1)
+                img.putpixel((px, py), _mix(_shade(main, 0.8), light, 0.15 + 0.55 * t) + (255,))
+            # 越往上越往侧边倒：前 20% 直着长，之后每步横移 1
+            if step > length * 0.2:
+                x += direction * 0.9
+            if step % 3 == 2:
+                x -= direction * 0.35   # 轻微回摆，避免一条死直
+            y -= 1.0
+    # 根部一小撮深色，视觉上「扎在土里」
+    for dx in (-1, 0, 1):
+        if 0 <= int(base_x) + dx < 16:
+            img.putpixel((int(base_x) + dx, 14), _shade(main, 0.6) + (255,))
+    return img
+
+
+def merge_tag_file(relative: str, values: list[str]) -> None:
+    """把 values 合并进 `data/<relative>` 标签文件（读旧 + 去重 + 写回）。
+
+    注意 main() 里的 merge_tag 是**局部函数**，模块级的生成函数（gen_natural）拿不到它，
+    所以这里单独放一个模块级版本，两处逻辑保持一致。
+    """
+    path = DATA / relative
+    existing = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {"replace": False, "values": []}
+    merged = list(dict.fromkeys(list(existing.get("values", [])) + values))
+    dump(path, {"replace": False, "values": merged})
+
+
+def gen_natural() -> list[str]:
+    """生成自然方块的贴图、模型、blockstate、战利品、lang、标签，返回 id 列表。"""
+    ids: list[str] = []
+
+    # ---- 石材 ----
+    for sid, (zh, en, base, spot, accent) in STONES.items():
+        rnd = _rng("stone", sid)
+        img = _stone_texture(base, spot, accent, rnd)
+        img.save(ASSETS / f"textures/block/{sid}.png")
+        dump(ASSETS / f"models/block/{sid}.json",
+             {"parent": "minecraft:block/cube_all", "textures": {"all": f"godsmith:block/{sid}"}})
+        dump(ASSETS / f"models/item/{sid}.json", {"parent": f"godsmith:block/{sid}"})
+        dump(ASSETS / f"blockstates/{sid}.json", {"variants": {"": {"model": f"godsmith:block/{sid}"}}})
+        dump(DATA / f"godsmith/loot_table/blocks/{sid}.json",
+             {"type": "minecraft:block", "pools": [{"rolls": 1, "bonus_rolls": 0, "conditions": [
+                 {"condition": "minecraft:survives_explosion"}], "entries": [{"type": "minecraft:item", "name": f"godsmith:{sid}"}]}]})
+        add_natural_lang(sid, zh, en)
+        ids.append(sid)
+
+    # ---- 土壤 ----
+    for sid, (zh, en, base, grain) in SOILS.items():
+        rnd = _rng("soil", sid)
+        _soil_texture(base, grain, rnd).save(ASSETS / f"textures/block/{sid}.png")
+        dump(ASSETS / f"models/block/{sid}.json",
+             {"parent": "minecraft:block/cube_all", "textures": {"all": f"godsmith:block/{sid}"}})
+        dump(ASSETS / f"models/item/{sid}.json", {"parent": f"godsmith:block/{sid}"})
+        dump(ASSETS / f"blockstates/{sid}.json", {"variants": {"": {"model": f"godsmith:block/{sid}"}}})
+        dump(DATA / f"godsmith/loot_table/blocks/{sid}.json",
+             {"type": "minecraft:block", "pools": [{"rolls": 1, "bonus_rolls": 0, "conditions": [
+                 {"condition": "minecraft:survives_explosion"}], "entries": [{"type": "minecraft:item", "name": f"godsmith:{sid}"}]}]})
+        add_natural_lang(sid, zh, en)
+        ids.append(sid)
+
+    # ---- 晶簇（elements 模型 + cutout）----
+    for sid, (zh, en, light, main, hi) in CLUSTERS.items():
+        rnd = _rng("cluster", sid)
+        tex = _cluster_texture(main, hi, rnd)
+        tex.save(ASSETS / f"textures/block/{sid}.png")
+        elements = []
+        for (x0, y0, z0, x1, y1, z1) in CLUSTER_SHARDS:
+            elements.append({
+                "from": [x0, y0, z0], "to": [x1, y1, z1],
+                "faces": {face: {"uv": [0, 0, 16, 16], "texture": "#all"} for face in
+                          ("north", "east", "south", "west", "up", "down")},
+            })
+        dump(ASSETS / f"models/block/{sid}.json",
+             {"render_type": "minecraft:cutout", "textures": {"particle": f"godsmith:block/{sid}", "all": f"godsmith:block/{sid}"},
+              "elements": elements})
+        dump(ASSETS / f"models/item/{sid}.json", {"parent": f"godsmith:block/{sid}"})
+        dump(ASSETS / f"blockstates/{sid}.json", {"variants": {"": {"model": f"godsmith:block/{sid}"}}})
+        dump(DATA / f"godsmith/loot_table/blocks/{sid}.json", _cluster_loot(sid))
+        add_natural_lang(sid, zh, en)
+        ids.append(sid)
+
+    # ---- 植物（十字模型）----
+    for sid, (zh, en, light, main, hi) in PLANTS.items():
+        rnd = _rng("plant", sid)
+        _plant_texture(main, hi, rnd, tall=(sid == "thunder_vine")).save(ASSETS / f"textures/block/{sid}.png")
+        dump(ASSETS / f"models/block/{sid}.json",
+             {"parent": "minecraft:block/cross", "render_type": "minecraft:cutout",
+              "textures": {"cross": f"godsmith:block/{sid}"}})
+        dump(ASSETS / f"models/item/{sid}.json", {"parent": "minecraft:item/generated",
+                                                  "textures": {"layer0": f"godsmith:block/{sid}"}})
+        dump(ASSETS / f"blockstates/{sid}.json", {"variants": {"": {"model": f"godsmith:block/{sid}"}}})
+        dump(DATA / f"godsmith/loot_table/blocks/{sid}.json",
+             {"type": "minecraft:block", "pools": [{"rolls": 1, "bonus_rolls": 0, "conditions": [
+                 {"condition": "minecraft:survives_explosion"}], "entries": [{"type": "minecraft:item", "name": f"godsmith:{sid}"}]}]})
+        add_natural_lang(sid, zh, en)
+        ids.append(sid)
+
+    # 挖掘标签：石头/晶簇要镐；土壤/植物归到 shovel / hoe 由原版默认（不写标签也能挖，只是慢）
+    merge_tag_file("minecraft/tags/block/mineable/pickaxe.json", [f"godsmith:{x}" for x in ids if x in STONES or x in CLUSTERS])
+    merge_tag_file("minecraft/tags/block/mineable/shovel.json", [f"godsmith:{x}" for x in ids if x in SOILS])
+    merge_tag_file("minecraft/tags/block/needs_diamond_tool.json",
+                   ["godsmith:void_stone", "godsmith:starfall_rock"])
+    return ids
+
+
+def _cluster_loot(sid: str) -> dict:
+    """晶簇掉落：全部不写 apply_bonus（=不吃时运）。"""
+    def item(name, lo, hi):
+        return {"type": "minecraft:item", "name": name,
+                "functions": [{"function": "minecraft:set_count",
+                               "count": {"type": "minecraft:uniform", "min": lo, "max": hi}}]}
+    pools = []
+    if sid == "stardust_cluster":
+        pools.append({"rolls": 1, "entries": [{"type": "minecraft:item", "name": "godsmith:palm_star"}]})
+    elif sid == "ice_crystal":
+        pools.append({"rolls": 1, "entries": [item("minecraft:blue_ice", 1, 2)]})
+    elif sid == "sea_crystal":
+        pools.append({"rolls": 1, "entries": [item("minecraft:prismarine_shard", 2, 4)]})
+    elif sid == "bone_crystal":
+        pools.append({"rolls": 1, "entries": [item("minecraft:bone_meal", 3, 3)]})
+    elif sid == "thunder_crystal":
+        pools.append({"rolls": 1, "entries": [{"type": "minecraft:item", "name": "godsmith:thunder_core"}]})
+        pools[-1]["conditions"] = [{"condition": "minecraft:random_chance", "chance": 0.01}]
+    elif sid == "void_crystal":
+        pools.append({"rolls": 1, "entries": [{"type": "minecraft:item", "name": "godsmith:abyss_eye"}]})
+        pools[-1]["conditions"] = [{"condition": "minecraft:random_chance", "chance": 0.01}]
+    return {"type": "minecraft:block", "pools": pools}
+
+
+def add_natural_lang(sid: str, zh: str, en: str) -> None:
+    ZH[f"block.godsmith.{sid}"] = zh
+    EN[f"block.godsmith.{sid}"] = en
+
+
 def gen_decor() -> list[str]:
     """生成 6 盏灯与 7 态祭坛的资源，返回它们的方块 id 列表（供标签/自检使用）。"""
     ids: list[str] = []
@@ -992,12 +1259,13 @@ def main() -> None:
                 add_lang(fam, shape, material)
 
     decor_ids = gen_decor()
+    natural_ids = gen_natural()
     merge_lang()
 
     # 所有方块 id（生成器与 Java 侧 registry 必须一致，这里是唯一事实来源）
     all_ids = [rid_for(fam, shape, material)
                for fam in FAMILIES for shape, *_ in SHAPES
-               for material in SHAPE_MATERIALS.get(shape, ("block",))] + decor_ids
+               for material in SHAPE_MATERIALS.get(shape, ("block",))] + decor_ids + natural_ids
 
     # 挖掘标签：**必须与已有内容合并**，不能整文件覆盖
     # —— data/minecraft/tags/... 这些文件是 gen_data.py 也在写的（矿石、熔炉外壳），

@@ -1,11 +1,15 @@
 package com.godsmith.registry;
 
+import com.godsmith.block.CrystalClusterBlock;
+import com.godsmith.block.NaturalPlantBlock;
+
 import com.godsmith.Godsmith;
 import com.godsmith.block.EnhancementTableBlock;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.level.material.MapColor;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredItem;
@@ -346,6 +350,30 @@ public final class ModBlocks {
     public static final DeferredBlock<Block> VOID_LAMP = lampBlock("void_lamp", 5);
 
     // ---- 批 2：神匠祭坛（一 id + boss 0..6 七态） ----
+    // ---------------- 自然方块（M2-B 批 4）----------------
+    /** 自然方块 id -> 方块，创造栏与自检共用这一张表。 */
+    public static final java.util.Map<String, DeferredBlock<? extends Block>> NATURAL_BLOCKS = new java.util.LinkedHashMap<>();
+
+    /** 石材（12）：普通方块，硬度和所需镐由 id 决定。 */
+    private static final java.util.List<String> NATURAL_STONES = java.util.List.of(
+            "starfall_rock", "truefire_rock", "frost_stone", "deepslate_frost_stone",
+            "abyss_stone", "deepslate_abyss_stone", "ember_stone", "deepslate_ember_stone",
+            "void_stone", "bone_stone", "deepslate_bone_stone", "obsidian_rock");
+
+    /** 土壤（4）：用锹挖，比石头软。 */
+    private static final java.util.List<String> NATURAL_SOILS = java.util.List.of(
+            "stardust_sand", "ember_ash", "frost_soil", "abyss_sand");
+
+    /** 晶簇（6）：小碰撞盒 + 自发光，id -> 亮度。 */
+    private static final java.util.Map<String, Integer> NATURAL_CLUSTERS = java.util.Map.of(
+            "stardust_cluster", 10, "ice_crystal", 7, "sea_crystal", 8,
+            "thunder_crystal", 12, "void_crystal", 6, "bone_crystal", 5);
+
+    /** 植物（6）：id -> 自发光亮度（0 = 不发光）。 */
+    private static final java.util.Map<String, Integer> NATURAL_PLANTS = java.util.Map.of(
+            "stardust_moss", 0, "frost_grass", 0, "sea_tendril", 0,
+            "thunder_vine", 0, "void_mycelium", 3, "ember_bloom", 5);
+
     public static final DeferredBlock<com.godsmith.block.ForgeAltarBlock> FORGE_ALTAR =
             BLOCKS.registerBlock("forge_altar", com.godsmith.block.ForgeAltarBlock::new,
                     BlockBehaviour.Properties.of()
@@ -388,5 +416,61 @@ public final class ModBlocks {
             ModItems.ITEMS.registerSimpleBlockItem("arc_lamp", ARC_LAMP);
             ModItems.ITEMS.registerSimpleBlockItem("void_lamp", VOID_LAMP);
             ModItems.ITEMS.registerSimpleBlockItem("forge_altar", FORGE_ALTAR);
+    }
+
+    static {
+        // 自然方块按「石材 → 土壤 → 晶簇 → 植物」的顺序注册：
+        // 植物要引用石材/土壤的方块实例做「能长在什么上面」，顺序反了会拿到 null。
+        for (String id : NATURAL_STONES) {
+            DeferredBlock<Block> block = BLOCKS.registerBlock(id, Block::new, stoneProps(id));
+            NATURAL_BLOCKS.put(id, block);
+            ModItems.ITEMS.registerSimpleBlockItem(id, block);
+        }
+        for (String id : NATURAL_SOILS) {
+            DeferredBlock<Block> block = BLOCKS.registerBlock(id, Block::new,
+                    BlockBehaviour.Properties.of().mapColor(MapColor.SAND).strength(0.6F)
+                            .sound(SoundType.SOUL_SAND).requiresCorrectToolForDrops());
+            NATURAL_BLOCKS.put(id, block);
+            ModItems.ITEMS.registerSimpleBlockItem(id, block);
+        }
+        for (var entry : NATURAL_CLUSTERS.entrySet()) {
+            DeferredBlock<CrystalClusterBlock> block = BLOCKS.registerBlock(entry.getKey(),
+                    CrystalClusterBlock::new,
+                    BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_CYAN)
+                            .strength(1.5F, 3.0F).sound(SoundType.AMETHYST_CLUSTER)
+                            .lightLevel(state -> entry.getValue())
+                            .noOcclusion().requiresCorrectToolForDrops());
+            NATURAL_BLOCKS.put(entry.getKey(), block);
+            ModItems.ITEMS.registerSimpleBlockItem(entry.getKey(), block);
+        }
+        // 植物：底座集合按文档给的「长在什么上」。
+        // 这里**只记 id、不 get()**：static 块执行时 DeferredBlock 还没绑定，取 .get() 会抛
+        // 「Trying to access unbound value」→ 整个模组加载失败（已踩）。
+        java.util.Map<String, java.util.List<String>> soil = new java.util.LinkedHashMap<>();
+        soil.put("stardust_moss", java.util.List.of("starfall_rock"));
+        soil.put("frost_grass", java.util.List.of("frost_stone", "deepslate_frost_stone", "frost_soil"));
+        soil.put("sea_tendril", java.util.List.of("abyss_stone", "deepslate_abyss_stone", "abyss_sand"));
+        soil.put("thunder_vine", java.util.List.of("thunder_crystal", "starfall_rock"));
+        soil.put("void_mycelium", java.util.List.of("void_stone"));
+        soil.put("ember_bloom", java.util.List.of("ember_stone", "deepslate_ember_stone", "ember_ash"));
+
+        for (var entry : NATURAL_PLANTS.entrySet()) {
+            int light = entry.getValue();
+            var props = BlockBehaviour.Properties.of().mapColor(MapColor.PLANT)
+                    .instabreak().noCollission().noOcclusion()
+                    .sound(SoundType.GRASS).pushReaction(PushReaction.DESTROY);
+            if (light > 0) {
+                props = props.lightLevel(state -> light);
+            }
+            var baseIds = soil.get(entry.getKey());
+            DeferredBlock<NaturalPlantBlock> block = BLOCKS.registerBlock(entry.getKey(),
+                    p2 -> new NaturalPlantBlock(p2, () -> baseIds.stream()
+                            .map(NATURAL_BLOCKS::get)
+                            .filter(java.util.Objects::nonNull)
+                            .map(DeferredBlock::get)
+                            .collect(java.util.stream.Collectors.toSet())), props);
+            NATURAL_BLOCKS.put(entry.getKey(), block);
+            ModItems.ITEMS.registerSimpleBlockItem(entry.getKey(), block);
+        }
     }
 }

@@ -10,6 +10,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.WallBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -76,10 +77,75 @@ public final class BlockSetSelfTest {
         Godsmith.LOGGER.info("[M2B] shape-class ok={} total={}", ok, total);
     }
 
+    /** 自然方块 28 的专项检查（石材标签 / 晶簇亮度与形状 / 植物底座判定）。 */
+    private static void checkNatural(ServerLevel level, ServerPlayer player, BlockPos base) {
+        int ok = 0;
+        int total = 0;
+        // 1) 石材：这两个必须需要下界合金镐
+        for (String id : new String[]{"void_stone", "starfall_rock"}) {
+            var block = ModBlocks.NATURAL_BLOCKS.get(id).get();
+            boolean needsDiamond = block.defaultBlockState().is(
+                    net.minecraft.tags.BlockTags.NEEDS_DIAMOND_TOOL);
+            Godsmith.LOGGER.info("[M2B] natural-stone id={} needs_diamond={}", id, needsDiamond);
+            total++;
+            if (needsDiamond) ok++;
+        }
+        // 2) 晶簇：亮度对、形状不是整格
+        var clusters = Map.of("stardust_cluster", 10, "ice_crystal", 7, "sea_crystal", 8,
+                "thunder_crystal", 12, "void_crystal", 6, "bone_crystal", 5);
+        int slot = 0;
+        for (var entry : clusters.entrySet()) {
+            BlockPos pos = base.offset(2 + slot, 1, 6);
+            Block block = ModBlocks.NATURAL_BLOCKS.get(entry.getKey()).get();
+            level.setBlockAndUpdate(pos, block.defaultBlockState());
+            var state = level.getBlockState(pos);
+            int light = state.getLightEmission(level, pos);
+            double shapeTop = state.getShape(level, pos).max(net.minecraft.core.Direction.Axis.Y);
+            boolean lightOk = light == entry.getValue();
+            boolean shapeOk = shapeTop > 0 && shapeTop < 1.0;
+            Godsmith.LOGGER.info("[M2B] natural-cluster id={} light={} expect={} shape_top={} ok={}",
+                    entry.getKey(), light, entry.getValue(), shapeTop, lightOk && shapeOk);
+            total++;
+            if (lightOk && shapeOk) ok++;
+            level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+            slot++;
+        }
+        // 3) 植物：合法底座 vs 草方块
+        var plants = Map.of(
+                "stardust_moss", "starfall_rock",
+                "frost_grass", "frost_stone",
+                "sea_tendril", "abyss_stone",
+                "thunder_vine", "thunder_crystal",
+                "void_mycelium", "void_stone",
+                "ember_bloom", "ember_stone");
+        int index = 0;
+        for (var entry : plants.entrySet()) {
+            BlockPos basePos = base.offset(-2, 1, 6 + index);
+            BlockPos pos = basePos.above();
+            Block soil = ModBlocks.NATURAL_BLOCKS.get(entry.getValue()).get();
+            Block plant = ModBlocks.NATURAL_BLOCKS.get(entry.getKey()).get();
+            level.setBlockAndUpdate(basePos, soil.defaultBlockState());
+            boolean onSoil = plant.defaultBlockState().canSurvive(level, pos);
+            level.setBlockAndUpdate(basePos, Blocks.GRASS_BLOCK.defaultBlockState());
+            boolean onGrass = plant.defaultBlockState().canSurvive(level, pos);
+            boolean plantOk = plant instanceof com.godsmith.block.NaturalPlantBlock;
+            boolean pass = onSoil && !onGrass && plantOk;
+            Godsmith.LOGGER.info("[M2B] natural-plant id={} base={} on_soil={} on_grass={} class_ok={} ok={}",
+                    entry.getKey(), entry.getValue(), onSoil, onGrass, plantOk, pass);
+            total++;
+            if (pass) ok++;
+            level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+            level.setBlockAndUpdate(basePos, Blocks.AIR.defaultBlockState());
+            index++;
+        }
+        Godsmith.LOGGER.info("[M2B] natural result ok={} total={}", ok, total);
+    }
+
     private static Map<String, DeferredBlock<? extends Block>> blocks() {
         Map<String, DeferredBlock<? extends Block>> map = new LinkedHashMap<>();
         // 家族方块统一走 ModBlocks.FAMILY_BLOCKS（9 家族 × 14 形状），自检不再逐条复制清单
         map.putAll(ModBlocks.FAMILY_BLOCKS);
+        map.putAll(ModBlocks.NATURAL_BLOCKS);
         map.put("star_lantern", ModBlocks.STAR_LANTERN);
         map.put("ember_brazier", ModBlocks.EMBER_BRAZIER);
         map.put("frost_lamp", ModBlocks.FROST_LAMP);
@@ -128,6 +194,7 @@ public final class BlockSetSelfTest {
         Godsmith.LOGGER.info("[M2B] block set result ok={} total={}", ok, total);
 
         checkShapeClasses();
+        checkNatural(level, player, base);
         checkLampsAndAltar(level, player, base);
         checkConnections(level, player, base);
     }

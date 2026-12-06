@@ -25,6 +25,8 @@
     "godsmith:obsidian_bricks_stairs",
     "godsmith:obsidian_tiles_stairs",
     "godsmith:obsidian_bricks_wall",
-    "godsmith:obsidian_tiles_wall"
+    "godsmith:obsidian_tiles_wall",
+    "godsmith:void_stone",
+    "godsmith:starfall_rock"
   ]
 }
