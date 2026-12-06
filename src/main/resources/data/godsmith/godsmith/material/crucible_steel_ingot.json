@@ -1,0 +1,10 @@
+{
+  "item": "godsmith:crucible_steel_ingot",
+  "tier": "legendary",
+  "traits": [
+    "hardenable",
+    "dense",
+    "heatproof"
+  ],
+  "note": "material.godsmith.crucible_steel_ingot.desc"
+}

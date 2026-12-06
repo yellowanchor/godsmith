@@ -1,0 +1,10 @@
+{
+  "item": "godsmith:osmiridium_ingot",
+  "tier": "legendary",
+  "traits": [
+    "dense",
+    "wear_resistant",
+    "corrosion_resistant"
+  ],
+  "note": "material.godsmith.osmiridium_ingot.desc"
+}

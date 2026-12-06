@@ -1,0 +1,10 @@
+{
+  "item": "godsmith:platiniridium_ingot",
+  "tier": "legendary",
+  "traits": [
+    "corrosion_resistant",
+    "arcane",
+    "dense"
+  ],
+  "note": "material.godsmith.platiniridium_ingot.desc"
+}

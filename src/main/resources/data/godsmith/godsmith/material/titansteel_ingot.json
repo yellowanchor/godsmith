@@ -1,0 +1,10 @@
+{
+  "item": "godsmith:titansteel_ingot",
+  "tier": "legendary",
+  "traits": [
+    "light",
+    "tough",
+    "heatproof"
+  ],
+  "note": "material.godsmith.titansteel_ingot.desc"
+}

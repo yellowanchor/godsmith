@@ -1,0 +1,17 @@
+{
+  "type": "godsmith:material_furnace",
+  "input": {
+    "item": "godsmith:orichalcum_ingot"
+  },
+  "catalyst": {
+    "item": "minecraft:amethyst_shard"
+  },
+  "result": {
+    "id": "godsmith:astral_ingot",
+    "count": 1
+  },
+  "ticks": 240,
+  "tier": 4,
+  "experience": 2.0,
+  "mode": "melt"
+}

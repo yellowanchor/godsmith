@@ -488,6 +488,72 @@ for _id, _zh, _en, _rarity in MATERIAL_ITEMS:
     ZH[f"item.godsmith.{_id}"] = _zh
     EN[f"item.godsmith.{_id}"] = _en
 
+# ---------------------------------------------------------------- 传说材料分支 12 种（2026-12-06）
+# 【设计口径（docs/内容清单.md 二·B3）】
+# 传说档不是「12 条独立合金链」，而是「山铜锭 + 一种催化剂」的分化：
+# 玩家只要记住一句「先炼山铜，再拿催化剂去分化」，就不用背 40 个配方。
+# 催化剂决定特性 —— 先想好要做什么装备，再决定炼哪种传说料，这才是玩法。
+# 【字段顺序】id, 中文名, 英文名, 催化剂物品 id, 特性元组, 中文描述, 英文描述
+_LEGENDARY_MATERIALS = [
+    ("astral_ingot", "星穹锭", "Astral Ingot", "minecraft:amethyst_shard", ("arcane", "quenching"),
+     "星穹锭：紫水晶的晶格被熔进山铜里，金属内部有星光在缓慢游动。",
+     "Astral Ingot. Amethyst lattice fused into orichalcum; starlight drifts inside the metal."),
+    ("pyric_ingot", "焚天锭", "Pyric Ingot", "minecraft:blaze_powder", ("heatproof", "blast"),
+     "焚天锭：把下界之火锁进金属，锭身常年暗红，靠近能听见细碎的爆响。",
+     "Pyric Ingot. Nether fire locked inside the metal; it stays dull red and crackles."),
+    ("abyssal_ingot", "渊冥锭", "Abyssal Ingot", "minecraft:prismarine_crystals", ("corrosion_resistant", "arcane"),
+     "渊冥锭：深海结晶与山铜的合金，海水泡上百年也不会起蚀斑。",
+     "Abyssal Ingot. Deep-sea crystal alloyed with orichalcum; centuries of seawater leave no pit."),
+    ("fulgur_ingot", "雷殛锭", "Fulgur Ingot", "minecraft:redstone", ("conductive", "blast"),
+     "雷殛锭：导雷的金属，雷雨天握在手里会微微发麻。",
+     "Fulgur Ingot. A thunder-conducting metal that tingles in your hand during storms."),
+    ("chrono_ingot", "刹那锭", "Chrono Ingot", "minecraft:echo_shard", ("light", "elastic", "arcane"),
+     "刹那锭：回响碎片让金属记住「被锻打的那一刻」，轻、弹，回弹快得反常。",
+     "Chrono Ingot. Echo shards make the metal remember the instant it was struck: light, springy."),
+    ("terrene_ingot", "山岳锭", "Terrene Ingot", "minecraft:obsidian", ("tough", "dense"),
+     "山岳锭：黑曜石的玻璃质被炼进山铜，重得像一小块山体。",
+     "Terrene Ingot. Vitreous obsidian smelted into orichalcum; heavy as a piece of a mountain."),
+    ("titansteel_ingot", "泰坦钢锭", "Titansteel Ingot", "godsmith:titanium_ingot", ("light", "tough", "heatproof"),
+     "泰坦钢锭：钛与山铜的复合，轻、韧、耐热三项都不偏科。",
+     "Titansteel Ingot. Titanium and orichalcum combined: light, tough, heatproof, no weak spot."),
+    ("stainless_ingot", "不锈锭", "Stainless Ingot", "godsmith:chromium_ingot", ("corrosion_resistant", "hardenable", "tough"),
+     "不锈锭：铬在表面结成一层看不见的钝化膜，磨掉还会自己长回来。",
+     "Stainless Ingot. Chromium grows an invisible passive film that regrows after it is scratched."),
+    ("crucible_steel_ingot", "坩埚钢锭", "Crucible Steel Ingot", "godsmith:tungsten_ingot", ("hardenable", "dense", "heatproof"),
+     "坩埚钢锭：钨让它在坩埚里烧到发白也不软，杂质被高温逼得干干净净。",
+     "Crucible Steel Ingot. Tungsten keeps it hard even at white heat; impurities burn away."),
+    ("osmiridium_ingot", "锇铱锭", "Osmiridium Ingot", "godsmith:osmium_ingot", ("dense", "wear_resistant", "corrosion_resistant"),
+     "锇铱锭：真实存在的锇铱矿合金，硬到能当表轴，几乎磨不动。",
+     "Osmiridium Ingot. The real osmium-iridium alloy: hard enough for watch pivots, nearly unwearable."),
+    ("cobalt_chrome_ingot", "钴铬锭", "Cobalt-Chrome Ingot", "godsmith:cobalt_ingot", ("heatproof", "wear_resistant", "tough"),
+     "钴铬锭：牙科植入与涡轮叶片用的合金，耐热又耐磨。",
+     "Cobalt-Chrome Ingot. The alloy of dental implants and turbine blades: heatproof and wear-resistant."),
+    ("platiniridium_ingot", "铂铱锭", "Platiniridium Ingot", "godsmith:platinum_ingot", ("corrosion_resistant", "arcane", "dense"),
+     "铂铱锭：1889 年国际千克原器就是这个合金——「标准器」三个字由此而来。",
+     "Platiniridium Ingot. The 1889 international prototype kilogram was made of it: the standard itself."),
+]
+
+for _id, _zh, _en, _catalyst, _traits, _zh_note, _en_note in _LEGENDARY_MATERIALS:
+    # 物品模型：锭（梯形轮廓），与 12 种主材料同一套 item/generated 写法定
+    dump(ASSETS / f"models/item/{_id}.json", {
+        "parent": "minecraft:item/generated",
+        "textures": {"layer0": f"godsmith:item/{_id}"},
+    })
+    ZH[f"item.godsmith.{_id}"] = _zh
+    EN[f"item.godsmith.{_id}"] = _en
+    # 熔炼配方：山铜锭 + 催化剂 → 传说锭。mode=melt（不回炉、不掷炉渣），四级炉、240 刻。
+    # 文件名前缀 melt_ 与「回炉 refine_」分开，看文件名就知道会不会出炉渣。
+    dump(DATA / f"godsmith/recipe/material_furnace/melt_{_id}_from_orichalcum.json", {
+        "type": "godsmith:material_furnace",
+        "input": {"item": "godsmith:orichalcum_ingot"},
+        "catalyst": {"item": _catalyst},
+        "result": {"id": f"godsmith:{_id}", "count": 1},
+        "ticks": 240,
+        "tier": 4,
+        "experience": 2.0,
+        "mode": "melt",
+    })
+
 # ---------------------------------------------------------------- 13 种扩展金属（M2-A）
 # 每种金属产出两件物品：粗矿（矿石掉落、吃时运）与锭（材料熔炉按熔点炼）。
 # 命名规则跟原版一致：raw_<metal> → <metal>_ingot；中文是「粗X」/「X锭」。
@@ -1396,6 +1462,10 @@ _MAIN_MATERIALS = [
 ]
 for _pid, _target, _tier, _traits, _zh, _en in _MAIN_MATERIALS:
     _material_profile(_pid, _target, _tier, _traits, _zh, _en)
+
+# --- 传说材料分支 12 种（2026-12-06）：档位一律 legendary、特性来自上面那张表 ---
+for _id, _zh, _en, _catalyst, _traits, _zh_note, _en_note in _LEGENDARY_MATERIALS:
+    _material_profile(_id, f"godsmith:{_id}", "legendary", _traits, _zh_note, _en_note)
 
 # --- 扩展金属 13 种（M2-A 落地）：只当主料/添加剂，不单独出装备 ---
 _EXTRA_METAL_TRAITS = {

@@ -1,0 +1,9 @@
+{
+  "item": "godsmith:astral_ingot",
+  "tier": "legendary",
+  "traits": [
+    "arcane",
+    "quenching"
+  ],
+  "note": "material.godsmith.astral_ingot.desc"
+}

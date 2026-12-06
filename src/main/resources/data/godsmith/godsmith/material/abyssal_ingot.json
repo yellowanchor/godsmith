@@ -1,0 +1,9 @@
+{
+  "item": "godsmith:abyssal_ingot",
+  "tier": "legendary",
+  "traits": [
+    "corrosion_resistant",
+    "arcane"
+  ],
+  "note": "material.godsmith.abyssal_ingot.desc"
+}

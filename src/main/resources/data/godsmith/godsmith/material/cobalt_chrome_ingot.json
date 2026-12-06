@@ -1,0 +1,10 @@
+{
+  "item": "godsmith:cobalt_chrome_ingot",
+  "tier": "legendary",
+  "traits": [
+    "heatproof",
+    "wear_resistant",
+    "tough"
+  ],
+  "note": "material.godsmith.cobalt_chrome_ingot.desc"
+}

@@ -76,6 +76,8 @@ public final class ModCreativeTabs {
             output.accept(ModItems.NETHERITE_BILLET.get());
             output.accept(ModItems.STARMETAL_INGOT.get());
             output.accept(ModItems.ORICHALCUM_INGOT.get());
+            // 12 条传说分支：紧挨山铜放，因为它们的配方就是「山铜 + 催化剂」（docs 二·B3）
+            ModItems.LEGENDARY_INGOTS.values().forEach(ingot -> output.accept(ingot.get()));
             output.accept(ModItems.PRIMORDIAL_METAL.get());
             // 天地造物（A1）：掌中星辰、地脉之核
             output.accept(ModItems.PALM_STAR.get());

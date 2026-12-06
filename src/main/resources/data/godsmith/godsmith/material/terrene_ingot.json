@@ -1,0 +1,9 @@
+{
+  "item": "godsmith:terrene_ingot",
+  "tier": "legendary",
+  "traits": [
+    "tough",
+    "dense"
+  ],
+  "note": "material.godsmith.terrene_ingot.desc"
+}

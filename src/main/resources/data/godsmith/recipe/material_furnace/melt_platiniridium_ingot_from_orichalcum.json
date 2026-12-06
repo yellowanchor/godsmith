@@ -1,0 +1,17 @@
+{
+  "type": "godsmith:material_furnace",
+  "input": {
+    "item": "godsmith:orichalcum_ingot"
+  },
+  "catalyst": {
+    "item": "godsmith:platinum_ingot"
+  },
+  "result": {
+    "id": "godsmith:platiniridium_ingot",
+    "count": 1
+  },
+  "ticks": 240,
+  "tier": 4,
+  "experience": 2.0,
+  "mode": "melt"
+}

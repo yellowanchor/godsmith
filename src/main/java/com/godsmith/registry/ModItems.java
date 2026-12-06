@@ -253,6 +253,35 @@ public final class ModItems {
         }
     }
 
+    /*
+     * 12 种传说材料（2026-12-06 日程第 4 条，docs/内容清单.md 二·B3）。
+     * 【为什么是 Map 而不是 12 个字段】和 METAL_INGOTS 同理：创造页签、自检、以后的配方都要
+     * 「按 id 取锭」，Map 直接给出这个入口；12 个字段只会变成 12 行重复代码。
+     * 【稀有度为什么统一 EPIC】原版 Rarity 只有 COMMON/UNCOMMON/RARE/EPIC 四档，
+     * 「传说」在本模组是材料档位（MaterialQuality.LEGENDARY = 2000 经验），不是物品稀有度。
+     * 视觉上靠 tooltip 的品级行（金色）表达，而不是名字颜色 —— 山铜锭也是 EPIC，口径一致。
+     * 【顺序】就是 docs 二·B3 的编号 1~12，也就是创造页签里的显示顺序。
+     */
+    public static final Map<String, DeferredItem<Item>> LEGENDARY_INGOTS = new LinkedHashMap<>();
+
+    static {
+        // 12 个 id 与 tools/gen_data.py 的 _LEGENDARY_MATERIALS、gen_legendary_materials.py 的
+        // LEGENDARY_TINTS 三处必须保持一致：改名就是三处一起改。
+        String[] ids = {
+                "astral_ingot", "pyric_ingot", "abyssal_ingot", "fulgur_ingot",
+                "chrono_ingot", "terrene_ingot", "titansteel_ingot", "stainless_ingot",
+                "crucible_steel_ingot", "osmiridium_ingot", "cobalt_chrome_ingot", "platiniridium_ingot"
+        };
+        for (String id : ids) {
+            LEGENDARY_INGOTS.put(id, material(id, Rarity.EPIC));
+        }
+    }
+
+    /** 按 id 取传说锭（自检/命令用）；找不到返回 null。 */
+    public static DeferredItem<Item> legendaryIngot(String id) {
+        return LEGENDARY_INGOTS.get(id);
+    }
+
     /** 按金属名取锭（配方/命令/自检用）；找不到返回 null。 */
     public static DeferredItem<Item> metalIngot(String metal) {
         return METAL_INGOTS.get(metal);

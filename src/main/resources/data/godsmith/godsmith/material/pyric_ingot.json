@@ -1,0 +1,9 @@
+{
+  "item": "godsmith:pyric_ingot",
+  "tier": "legendary",
+  "traits": [
+    "heatproof",
+    "blast"
+  ],
+  "note": "material.godsmith.pyric_ingot.desc"
+}

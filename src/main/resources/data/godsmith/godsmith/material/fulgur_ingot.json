@@ -1,0 +1,9 @@
+{
+  "item": "godsmith:fulgur_ingot",
+  "tier": "legendary",
+  "traits": [
+    "conductive",
+    "blast"
+  ],
+  "note": "material.godsmith.fulgur_ingot.desc"
+}
