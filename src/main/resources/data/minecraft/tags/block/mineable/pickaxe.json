@@ -55,6 +55,27 @@
     "godsmith:truefire_bricks_stairs",
     "godsmith:truefire_tiles_stairs",
     "godsmith:truefire_bricks_wall",
-    "godsmith:truefire_tiles_wall"
+    "godsmith:truefire_tiles_wall",
+    "godsmith:rusted_iron_block",
+    "godsmith:rusted_iron_bricks",
+    "godsmith:rusted_iron_tiles",
+    "godsmith:rusted_iron_pillar",
+    "godsmith:rusted_iron_chiseled",
+    "godsmith:rusted_iron_slab",
+    "godsmith:rusted_iron_bricks_slab",
+    "godsmith:rusted_iron_tiles_slab",
+    "godsmith:rusted_iron_stairs",
+    "godsmith:rusted_iron_bricks_stairs",
+    "godsmith:rusted_iron_tiles_stairs",
+    "godsmith:rusted_iron_wall",
+    "godsmith:rusted_iron_bricks_wall",
+    "godsmith:rusted_iron_tiles_wall",
+    "godsmith:star_lantern",
+    "godsmith:ember_brazier",
+    "godsmith:frost_lamp",
+    "godsmith:sea_lamp",
+    "godsmith:arc_lamp",
+    "godsmith:void_lamp",
+    "godsmith:forge_altar"
   ]
 }

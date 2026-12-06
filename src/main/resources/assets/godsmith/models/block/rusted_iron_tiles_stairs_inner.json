@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/inner_stairs",
+  "textures": {
+    "bottom": "godsmith:block/rusted_iron_tiles",
+    "top": "godsmith:block/rusted_iron_tiles",
+    "side": "godsmith:block/rusted_iron_tiles"
+  }
+}

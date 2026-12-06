@@ -69,7 +69,49 @@ FAMILIES = {
         "diamond_tool": False,
         "sound": "stone",
     },
+    "rusted_iron": {
+        "zh": "锈铁",
+        "en": "Rusted Iron",
+        # 参考原版 copper 的氧化色调：暗褐底 + 橙锈斑，不发光。
+        "palette": {
+            "deep": (30, 20, 14),
+            "dark": (52, 34, 22),
+            "mid": (78, 50, 30),
+            "light": (108, 70, 42),
+            "accent": (162, 92, 48),
+            "grout": (24, 15, 10),
+        },
+        "hardness": 5.0,
+        "resistance": 6.0,
+        "light": 0,
+        "diamond_tool": False,
+        "sound": "copper",
+    },
 }
+
+# ---------------------------------------------------------------------------
+# 批 2：装饰方块（6 盏灯 + 7 态祭坛）
+# ---------------------------------------------------------------------------
+# 灯：id -> (中文, 英文, 光等级, 主色, 芯色)
+LAMPS = {
+    "star_lantern": ("星辉灯", "Starlight Lantern", 10, (196, 172, 96), (255, 246, 196)),
+    "ember_brazier": ("余烬火盆", "Ember Brazier", 15, (150, 62, 26), (255, 196, 96)),
+    "frost_lamp": ("霜光灯笼", "Frost Lamp", 7, (112, 176, 196), (214, 246, 252)),
+    "sea_lamp": ("海光灯笼", "Sea Lantern", 10, (58, 148, 140), (176, 244, 232)),
+    "arc_lamp": ("弧光灯", "Arc Lamp", 15, (108, 116, 208), (226, 232, 255)),
+    "void_lamp": ("虚空灯", "Void Lamp", 5, (78, 52, 104), (168, 122, 216)),
+}
+
+# 祭坛 7 态：顺序与 Boss 一致（0 锈蚀守卫 … 6 虚空吞噬者）
+ALTAR_BOSSES = [
+    ("rust_guardian", "锈蚀守卫", "Rust Guardian", (172, 92, 48)),
+    ("mechanical_pioneer", "机械先驱", "Mechanical Pioneer", (198, 150, 52)),
+    ("frost_queen", "霜寂女皇", "Frost Queen", (146, 216, 240)),
+    ("molten_colossus", "熔心巨像", "Molten Colossus", (226, 88, 30)),
+    ("tide_lord", "潮汐之主", "Tide Lord", (58, 188, 178)),
+    ("storm_weaver", "风暴织者", "Storm Weaver", (146, 196, 255)),
+    ("void_devourer", "虚空吞噬者", "Void Devourer", (150, 78, 200)),
+]
 
 # 8 种形状：(后缀, 中文后缀, 英文后缀, 类型)
 SHAPES = [
@@ -349,6 +391,86 @@ STAIRS_MODEL = {
 CLIENT_JAR = sorted((ROOT / "build/moddev/artifacts").glob("*client-extra*.jar"))[0]
 
 
+def _lamp_texture(pal, core, rnd: random.Random) -> Image.Image:
+    """灯：外圈铁框 + 内 12×12 发光面（中心最亮、向外按平方衰减）+ 四角铆钉。
+
+    发光面只用两色（core 与 pal）做径向插值，不加噪点——灯是「被照亮的面」，加噪点会脏。
+    """
+    img = _img()
+    frame = _mix(pal, (12, 10, 10), 0.55)
+    for y in range(16):
+        for x in range(16):
+            if x in (0, 15) or y in (0, 15):
+                img.putpixel((x, y), _mix(frame, (26, 22, 20), 0.35) + (255,))
+                continue
+            if x in (1, 14) or y in (1, 14):
+                img.putpixel((x, y), frame + (255,))
+                continue
+            dist = math.hypot(x - 7.5, y - 7.5) / 8.0
+            t = min(1.0, dist ** 1.6)
+            img.putpixel((x, y), _mix(core, pal, t) + (255,))
+    for cx, cy in ((2, 2), (13, 2), (2, 13), (13, 13)):
+        img.putpixel((cx, cy), _mix(frame, core, 0.35) + (255,))
+    return img
+
+
+def _altar_side(pal, rnd: random.Random) -> Image.Image:
+    """祭坛侧面：石块 + 一条横向符文槽 + 三颗铆钉（不发光的那一面）。"""
+    img = _img()
+    _fill_base(img, pal, _rng("altar_side"))
+    band = _mix(pal["dark"], pal["deep"], 0.35)
+    for x in range(16):
+        img.putpixel((x, 7), band + (255,))
+        img.putpixel((x, 8), _mix(band, pal["accent"], 0.35) + (255,))
+    for x in (3, 8, 13):
+        img.putpixel((x, 2), _mix(pal["light"], pal["accent"], 0.5) + (255,))
+    return img
+
+
+def _altar_top(color, rnd: random.Random) -> Image.Image:
+    """祭坛顶面：石环 + 该 Boss 的主题色符文环 + 八道刻线 + 中心菱形。"""
+    pal = FAMILIES["obsidian"]["palette"]
+    img = _img()
+    _fill_base(img, pal, rnd)
+    cx = cy = 7.5
+    dark = _mix(color, (10, 8, 12), 0.55)
+    mid = _mix(color, (10, 8, 12), 0.22)
+    for y in range(16):
+        for x in range(16):
+            dist = math.hypot(x - cx, y - cy)
+            if dist > 7.6:
+                continue
+            if dist > 6.6:
+                img.putpixel((x, y), _mix(pal["dark"], color, 0.25) + (255,))
+            elif dist > 5.4:
+                img.putpixel((x, y), mid + (255,))
+            elif dist > 4.6:
+                img.putpixel((x, y), dark + (255,))
+            elif abs(x - cx) + abs(y - cy) < 2.2:
+                img.putpixel((x, y), _mix(color, (255, 255, 255), 0.35) + (255,))
+            elif dist < 2.0:
+                img.putpixel((x, y), _mix(dark, color, 0.45) + (255,))
+    # 八道刻线：从符文环向外
+    for i in range(8):
+        angle = i * math.pi / 4
+        for r in (5.0, 5.9):
+            x = int(round(cx + math.cos(angle) * r))
+            y = int(round(cy + math.sin(angle) * r))
+            if 0 <= x < 16 and 0 <= y < 16:
+                img.putpixel((x, y), _mix(color, (255, 255, 255), 0.55) + (255,))
+    return img
+
+
+def make_decor_textures() -> dict[str, Image.Image]:
+    out: dict[str, Image.Image] = {}
+    for lamp_id, (zh, en, light, pal, core) in LAMPS.items():
+        out[lamp_id] = _lamp_texture(pal, core, _rng(lamp_id))
+    out["forge_altar_side"] = _altar_side(FAMILIES["obsidian"]["palette"], _rng("altar_side"))
+    for index, (boss_id, zh, en, color) in enumerate(ALTAR_BOSSES):
+        out[f"forge_altar_top_{index}"] = _altar_top(color, _rng("altar_top", index))
+    return out
+
+
 def vanilla_blockstate(name: str) -> dict:
     """从原版资源 jar 读 blockstate 模板（不打网络、不手抄旋转表）。"""
     with zipfile.ZipFile(CLIENT_JAR) as jar:
@@ -492,6 +614,59 @@ def add_lang(fam: str, shape: str, material: str = "block") -> None:
     EN[f"block.godsmith.{rid}"] = f"{spec['en']} {MATERIAL_EN[material]} {shape_en}".replace("  ", " ")
 
 
+ALTAR_ID = "forge_altar"
+
+
+def gen_decor() -> list[str]:
+    """生成 6 盏灯与 7 态祭坛的资源，返回它们的方块 id 列表（供标签/自检使用）。"""
+    ids: list[str] = []
+    for (lamp_id, (zh, en, light, pal, core)) in LAMPS.items():
+        dump(ASSETS / "blockstates" / f"{lamp_id}.json", {"variants": {"": {"model": f"godsmith:block/{lamp_id}"}}})
+        dump(ASSETS / "models" / "block" / f"{lamp_id}.json",
+             {"parent": "minecraft:block/cube_all", "textures": {"all": f"godsmith:block/{lamp_id}"}})
+        dump(ASSETS / "models" / "item" / f"{lamp_id}.json", {"parent": f"godsmith:block/{lamp_id}"})
+        dump(DATA / "godsmith" / "loot_table" / "blocks" / f"{lamp_id}.json", {
+            "type": "minecraft:block",
+            "pools": [{"rolls": 1.0, "bonus_rolls": 0.0, "entries": [{
+                "type": "minecraft:item", "name": f"godsmith:{lamp_id}",
+                "functions": [{"function": "minecraft:explosion_decay"}],
+            }]}],
+            "random_sequence": f"godsmith:blocks/{lamp_id}",
+        })
+        ZH[f"block.godsmith.{lamp_id}"] = zh
+        EN[f"block.godsmith.{lamp_id}"] = en
+        ids.append(lamp_id)
+
+    # 祭坛：一个 id + boss=0..6 七个变体，模型只换顶面贴图
+    variants = {f"boss={i}": {"model": f"godsmith:block/{ALTAR_ID}_{i}"} for i in range(len(ALTAR_BOSSES))}
+    dump(ASSETS / "blockstates" / f"{ALTAR_ID}.json", {"variants": variants})
+    for i, (boss_id, zh, en, color) in enumerate(ALTAR_BOSSES):
+        dump(ASSETS / "models" / "block" / f"{ALTAR_ID}_{i}.json", {
+            "parent": "minecraft:block/cube_bottom_top",
+            "textures": {
+                "side": "godsmith:block/forge_altar_side",
+                "top": f"godsmith:block/forge_altar_top_{i}",
+                "bottom": "godsmith:block/forge_altar_side",
+            },
+        })
+    dump(ASSETS / "models" / "item" / f"{ALTAR_ID}.json", {"parent": f"godsmith:block/{ALTAR_ID}_0"})
+    dump(DATA / "godsmith" / "loot_table" / "blocks" / f"{ALTAR_ID}.json", {
+        "type": "minecraft:block",
+        "pools": [{"rolls": 1.0, "bonus_rolls": 0.0, "entries": [{
+            "type": "minecraft:item", "name": f"godsmith:{ALTAR_ID}",
+            "functions": [{"function": "minecraft:explosion_decay"}],
+        }]}],
+        "random_sequence": f"godsmith:blocks/{ALTAR_ID}",
+    })
+    ZH[f"block.godsmith.{ALTAR_ID}"] = "神匠祭坛"
+    EN[f"block.godsmith.{ALTAR_ID}"] = "Godsmith Altar"
+    for i, (boss_id, zh, en, color) in enumerate(ALTAR_BOSSES):
+        ZH[f"altar.godsmith.{boss_id}"] = zh
+        EN[f"altar.godsmith.{boss_id}"] = en
+    ids.append(ALTAR_ID)
+    return ids
+
+
 def merge_lang() -> None:
     for name, table in (("zh_cn", ZH), ("en_us", EN)):
         path = ASSETS / "lang" / f"{name}.json"
@@ -541,6 +716,14 @@ def main() -> None:
         img.save(path)
         print(f"  + {path.relative_to(ROOT)}")
 
+    # 装饰方块贴图（6 盏灯 + 祭坛侧/7 张顶面）：与家族贴图一起落盘，否则模型引用不到文件
+    decor_textures = make_decor_textures()
+    for name, img in decor_textures.items():
+        path = ASSETS / "textures" / "block" / f"{name}.png"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        img.save(path)
+        print(f"  + {path.relative_to(ROOT)}")
+
     # 逐家族 × 逐形状生成；slab/stairs/wall 再按砖面材质（block/bricks/tiles）各出一套。
     # 统一走 `ids_for(fam)`，标签、自检与 Java 注册都按同一份清单，避免三处手写漂移。
     for fam in FAMILIES:
@@ -554,12 +737,13 @@ def main() -> None:
                 dump(DATA / "godsmith" / "loot_table" / "blocks" / f"{rid}.json", loot_table(fam, shape, material))
                 add_lang(fam, shape, material)
 
+    decor_ids = gen_decor()
     merge_lang()
 
     # 所有方块 id（生成器与 Java 侧 registry 必须一致，这里是唯一事实来源）
     all_ids = [rid_for(fam, shape, material)
                for fam in FAMILIES for shape, *_ in SHAPES
-               for material in SHAPE_MATERIALS.get(shape, ("block",))]
+               for material in SHAPE_MATERIALS.get(shape, ("block",))] + decor_ids
 
     # 挖掘标签：**必须与已有内容合并**，不能整文件覆盖
     # —— data/minecraft/tags/... 这些文件是 gen_data.py 也在写的（矿石、熔炉外壳），
@@ -583,7 +767,7 @@ def main() -> None:
     merge_tag("minecraft/tags/block/walls.json", [f"godsmith:{rid}" for rid in wall_ids])
 
     if want_preview:
-        preview(textures)
+        preview({**textures, **decor_textures})
     print(f"方块家族生成完毕：{len(all_ids)} 个方块 = {len(FAMILIES)} 家族 × "
           f"({len(SHAPES)} 形状，其中 slab/stairs/wall 各 3 种砖面)")
 

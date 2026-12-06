@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "godsmith:block/rusted_iron_slab"
+    },
+    "type=double": {
+      "model": "godsmith:block/rusted_iron_block"
+    },
+    "type=top": {
+      "model": "godsmith:block/rusted_iron_slab_top"
+    }
+  }
+}

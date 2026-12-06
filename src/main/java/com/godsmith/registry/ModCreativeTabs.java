@@ -127,6 +127,27 @@ public final class ModCreativeTabs {
         output.accept(ModBlocks.TRUEFIRE_TILES_SLAB.get());
         output.accept(ModBlocks.TRUEFIRE_TILES_STAIRS.get());
         output.accept(ModBlocks.TRUEFIRE_TILES_WALL.get());
+        output.accept(ModBlocks.RUSTED_IRON_BLOCK.get());
+        output.accept(ModBlocks.RUSTED_IRON_BRICKS.get());
+        output.accept(ModBlocks.RUSTED_IRON_TILES.get());
+        output.accept(ModBlocks.RUSTED_IRON_CHISELED.get());
+        output.accept(ModBlocks.RUSTED_IRON_PILLAR.get());
+        output.accept(ModBlocks.RUSTED_IRON_SLAB.get());
+        output.accept(ModBlocks.RUSTED_IRON_STAIRS.get());
+        output.accept(ModBlocks.RUSTED_IRON_WALL.get());
+        output.accept(ModBlocks.RUSTED_IRON_BRICKS_SLAB.get());
+        output.accept(ModBlocks.RUSTED_IRON_BRICKS_STAIRS.get());
+        output.accept(ModBlocks.RUSTED_IRON_BRICKS_WALL.get());
+        output.accept(ModBlocks.RUSTED_IRON_TILES_SLAB.get());
+        output.accept(ModBlocks.RUSTED_IRON_TILES_STAIRS.get());
+        output.accept(ModBlocks.RUSTED_IRON_TILES_WALL.get());
+        output.accept(ModBlocks.STAR_LANTERN.get());
+        output.accept(ModBlocks.EMBER_BRAZIER.get());
+        output.accept(ModBlocks.FROST_LAMP.get());
+        output.accept(ModBlocks.SEA_LAMP.get());
+        output.accept(ModBlocks.ARC_LAMP.get());
+        output.accept(ModBlocks.VOID_LAMP.get());
+        output.accept(ModBlocks.FORGE_ALTAR.get());
                     })
                     .build());
 }

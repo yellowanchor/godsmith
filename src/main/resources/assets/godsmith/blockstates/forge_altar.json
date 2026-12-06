@@ -1,0 +1,25 @@
+{
+  "variants": {
+    "boss=0": {
+      "model": "godsmith:block/forge_altar_0"
+    },
+    "boss=1": {
+      "model": "godsmith:block/forge_altar_1"
+    },
+    "boss=2": {
+      "model": "godsmith:block/forge_altar_2"
+    },
+    "boss=3": {
+      "model": "godsmith:block/forge_altar_3"
+    },
+    "boss=4": {
+      "model": "godsmith:block/forge_altar_4"
+    },
+    "boss=5": {
+      "model": "godsmith:block/forge_altar_5"
+    },
+    "boss=6": {
+      "model": "godsmith:block/forge_altar_6"
+    }
+  }
+}

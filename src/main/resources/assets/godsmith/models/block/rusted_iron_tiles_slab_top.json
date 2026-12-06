@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/slab_top",
+  "textures": {
+    "bottom": "godsmith:block/rusted_iron_tiles",
+    "top": "godsmith:block/rusted_iron_tiles",
+    "side": "godsmith:block/rusted_iron_tiles"
+  }
+}

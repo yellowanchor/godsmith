@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/outer_stairs",
+  "textures": {
+    "bottom": "godsmith:block/rusted_iron_block",
+    "top": "godsmith:block/rusted_iron_block",
+    "side": "godsmith:block/rusted_iron_block"
+  }
+}

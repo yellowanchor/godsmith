@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "side": "godsmith:block/forge_altar_side",
+    "top": "godsmith:block/forge_altar_top_4",
+    "bottom": "godsmith:block/forge_altar_side"
+  }
+}

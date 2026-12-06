@@ -262,6 +262,16 @@ public final class ModBlocks {
     }
 
     private static BlockBehaviour.Properties stoneProps(String id) {
+        // 三个家族走同一套工厂，靠 id 前缀区分手感：
+        // 玄石 = 黑曜石级（50 / 1200，深板岩音），真火石 = 普通石头（4.5 / 12），
+        // 锈铁 = 金属（5 / 6、铜音、陶土色地图色），按下去应该像敲铁而不是敲石头。
+        if (id.startsWith("rusted_iron")) {
+            return BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.TERRACOTTA_ORANGE)
+                    .requiresCorrectToolForDrops()
+                    .strength(5.0F, 6.0F)
+                    .sound(SoundType.COPPER);
+        }
         boolean obsidian = id.startsWith("obsidian");
         return BlockBehaviour.Properties.of()
                 .mapColor(MapColor.DEEPSLATE)
@@ -269,6 +279,61 @@ public final class ModBlocks {
                 .strength(obsidian ? 50.0F : 4.5F, obsidian ? 1200.0F : 12.0F)
                 .sound(SoundType.DEEPSLATE);
     }
+
+    /** 灯：六盏灯只有「光等级 + 贴图」不同，工厂收光等级，避免六段重复属性。 */
+    private static DeferredBlock<Block> lampBlock(String id, int light) {
+        return BLOCKS.registerBlock(id, Block::new,
+                BlockBehaviour.Properties.of()
+                        .mapColor(MapColor.GOLD)
+                        .strength(0.6F, 0.6F)
+                        .lightLevel(state -> light)
+                        .sound(SoundType.LANTERN));
+    }
+
+    // ---- 批 2：锈铁家族（与玄石/真火石同构，14 个方块） ----
+    public static final DeferredBlock<Block> RUSTED_IRON_BLOCK = stoneBlock("rusted_iron_block");
+    public static final DeferredBlock<Block> RUSTED_IRON_BRICKS = stoneBlock("rusted_iron_bricks");
+    public static final DeferredBlock<Block> RUSTED_IRON_TILES = stoneBlock("rusted_iron_tiles");
+    public static final DeferredBlock<Block> RUSTED_IRON_CHISELED = stoneBlock("rusted_iron_chiseled");
+    public static final DeferredBlock<net.minecraft.world.level.block.RotatedPillarBlock> RUSTED_IRON_PILLAR =
+            BLOCKS.registerBlock("rusted_iron_pillar",
+                    net.minecraft.world.level.block.RotatedPillarBlock::new, stoneProps("rusted_iron_pillar"));
+    public static final DeferredBlock<net.minecraft.world.level.block.SlabBlock> RUSTED_IRON_SLAB =
+            stoneSlab("rusted_iron_slab");
+    public static final DeferredBlock<net.minecraft.world.level.block.StairBlock> RUSTED_IRON_STAIRS =
+            stoneStairs("rusted_iron_stairs", RUSTED_IRON_BLOCK);
+    public static final DeferredBlock<net.minecraft.world.level.block.WallBlock> RUSTED_IRON_WALL =
+            stoneWall("rusted_iron_wall");
+    public static final DeferredBlock<net.minecraft.world.level.block.SlabBlock> RUSTED_IRON_BRICKS_SLAB =
+            stoneSlab("rusted_iron_bricks_slab");
+    public static final DeferredBlock<net.minecraft.world.level.block.StairBlock> RUSTED_IRON_BRICKS_STAIRS =
+            stoneStairs("rusted_iron_bricks_stairs", RUSTED_IRON_BRICKS);
+    public static final DeferredBlock<net.minecraft.world.level.block.WallBlock> RUSTED_IRON_BRICKS_WALL =
+            stoneWall("rusted_iron_bricks_wall");
+    public static final DeferredBlock<net.minecraft.world.level.block.SlabBlock> RUSTED_IRON_TILES_SLAB =
+            stoneSlab("rusted_iron_tiles_slab");
+    public static final DeferredBlock<net.minecraft.world.level.block.StairBlock> RUSTED_IRON_TILES_STAIRS =
+            stoneStairs("rusted_iron_tiles_stairs", RUSTED_IRON_TILES);
+    public static final DeferredBlock<net.minecraft.world.level.block.WallBlock> RUSTED_IRON_TILES_WALL =
+            stoneWall("rusted_iron_tiles_wall");
+
+    // ---- 批 2：六盏灯（光等级 5/7/10/15） ----
+    public static final DeferredBlock<Block> STAR_LANTERN = lampBlock("star_lantern", 10);
+    public static final DeferredBlock<Block> EMBER_BRAZIER = lampBlock("ember_brazier", 15);
+    public static final DeferredBlock<Block> FROST_LAMP = lampBlock("frost_lamp", 7);
+    public static final DeferredBlock<Block> SEA_LAMP = lampBlock("sea_lamp", 10);
+    public static final DeferredBlock<Block> ARC_LAMP = lampBlock("arc_lamp", 15);
+    public static final DeferredBlock<Block> VOID_LAMP = lampBlock("void_lamp", 5);
+
+    // ---- 批 2：神匠祭坛（一 id + boss 0..6 七态） ----
+    public static final DeferredBlock<com.godsmith.block.ForgeAltarBlock> FORGE_ALTAR =
+            BLOCKS.registerBlock("forge_altar", com.godsmith.block.ForgeAltarBlock::new,
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.DEEPSLATE)
+                            .requiresCorrectToolForDrops()
+                            .strength(8.0F, 30.0F)
+                            .lightLevel(state -> 7)
+                            .sound(SoundType.DEEPSLATE));
 
     /**
      * 真火熔岩（流体方块）。
@@ -321,5 +386,28 @@ public final class ModBlocks {
             ModItems.ITEMS.registerSimpleBlockItem("truefire_tiles_slab", TRUEFIRE_TILES_SLAB);
             ModItems.ITEMS.registerSimpleBlockItem("truefire_tiles_stairs", TRUEFIRE_TILES_STAIRS);
             ModItems.ITEMS.registerSimpleBlockItem("truefire_tiles_wall", TRUEFIRE_TILES_WALL);
+            // 批 2：锈铁家族 14 个
+            ModItems.ITEMS.registerSimpleBlockItem("rusted_iron_block", RUSTED_IRON_BLOCK);
+            ModItems.ITEMS.registerSimpleBlockItem("rusted_iron_bricks", RUSTED_IRON_BRICKS);
+            ModItems.ITEMS.registerSimpleBlockItem("rusted_iron_tiles", RUSTED_IRON_TILES);
+            ModItems.ITEMS.registerSimpleBlockItem("rusted_iron_pillar", RUSTED_IRON_PILLAR);
+            ModItems.ITEMS.registerSimpleBlockItem("rusted_iron_chiseled", RUSTED_IRON_CHISELED);
+            ModItems.ITEMS.registerSimpleBlockItem("rusted_iron_slab", RUSTED_IRON_SLAB);
+            ModItems.ITEMS.registerSimpleBlockItem("rusted_iron_stairs", RUSTED_IRON_STAIRS);
+            ModItems.ITEMS.registerSimpleBlockItem("rusted_iron_wall", RUSTED_IRON_WALL);
+            ModItems.ITEMS.registerSimpleBlockItem("rusted_iron_bricks_slab", RUSTED_IRON_BRICKS_SLAB);
+            ModItems.ITEMS.registerSimpleBlockItem("rusted_iron_bricks_stairs", RUSTED_IRON_BRICKS_STAIRS);
+            ModItems.ITEMS.registerSimpleBlockItem("rusted_iron_bricks_wall", RUSTED_IRON_BRICKS_WALL);
+            ModItems.ITEMS.registerSimpleBlockItem("rusted_iron_tiles_slab", RUSTED_IRON_TILES_SLAB);
+            ModItems.ITEMS.registerSimpleBlockItem("rusted_iron_tiles_stairs", RUSTED_IRON_TILES_STAIRS);
+            ModItems.ITEMS.registerSimpleBlockItem("rusted_iron_tiles_wall", RUSTED_IRON_TILES_WALL);
+            // 批 2：六盏灯 + 祭坛
+            ModItems.ITEMS.registerSimpleBlockItem("star_lantern", STAR_LANTERN);
+            ModItems.ITEMS.registerSimpleBlockItem("ember_brazier", EMBER_BRAZIER);
+            ModItems.ITEMS.registerSimpleBlockItem("frost_lamp", FROST_LAMP);
+            ModItems.ITEMS.registerSimpleBlockItem("sea_lamp", SEA_LAMP);
+            ModItems.ITEMS.registerSimpleBlockItem("arc_lamp", ARC_LAMP);
+            ModItems.ITEMS.registerSimpleBlockItem("void_lamp", VOID_LAMP);
+            ModItems.ITEMS.registerSimpleBlockItem("forge_altar", FORGE_ALTAR);
     }
 }

@@ -76,6 +76,27 @@ public final class BlockSetSelfTest {
         map.put("truefire_tiles_slab", ModBlocks.TRUEFIRE_TILES_SLAB);
         map.put("truefire_tiles_stairs", ModBlocks.TRUEFIRE_TILES_STAIRS);
         map.put("truefire_tiles_wall", ModBlocks.TRUEFIRE_TILES_WALL);
+        map.put("rusted_iron_block", ModBlocks.RUSTED_IRON_BLOCK);
+        map.put("rusted_iron_bricks", ModBlocks.RUSTED_IRON_BRICKS);
+        map.put("rusted_iron_tiles", ModBlocks.RUSTED_IRON_TILES);
+        map.put("rusted_iron_chiseled", ModBlocks.RUSTED_IRON_CHISELED);
+        map.put("rusted_iron_pillar", ModBlocks.RUSTED_IRON_PILLAR);
+        map.put("rusted_iron_slab", ModBlocks.RUSTED_IRON_SLAB);
+        map.put("rusted_iron_stairs", ModBlocks.RUSTED_IRON_STAIRS);
+        map.put("rusted_iron_wall", ModBlocks.RUSTED_IRON_WALL);
+        map.put("rusted_iron_bricks_slab", ModBlocks.RUSTED_IRON_BRICKS_SLAB);
+        map.put("rusted_iron_bricks_stairs", ModBlocks.RUSTED_IRON_BRICKS_STAIRS);
+        map.put("rusted_iron_bricks_wall", ModBlocks.RUSTED_IRON_BRICKS_WALL);
+        map.put("rusted_iron_tiles_slab", ModBlocks.RUSTED_IRON_TILES_SLAB);
+        map.put("rusted_iron_tiles_stairs", ModBlocks.RUSTED_IRON_TILES_STAIRS);
+        map.put("rusted_iron_tiles_wall", ModBlocks.RUSTED_IRON_TILES_WALL);
+        map.put("star_lantern", ModBlocks.STAR_LANTERN);
+        map.put("ember_brazier", ModBlocks.EMBER_BRAZIER);
+        map.put("frost_lamp", ModBlocks.FROST_LAMP);
+        map.put("sea_lamp", ModBlocks.SEA_LAMP);
+        map.put("arc_lamp", ModBlocks.ARC_LAMP);
+        map.put("void_lamp", ModBlocks.VOID_LAMP);
+        map.put("forge_altar", ModBlocks.FORGE_ALTAR);
         return map;
     }
 
@@ -116,7 +137,62 @@ public final class BlockSetSelfTest {
         }
         Godsmith.LOGGER.info("[M2B] block set result ok={} total={}", ok, total);
 
+        checkLampsAndAltar(level, player, base);
         checkConnections(level, player, base);
+    }
+
+    /**
+     * 灯的亮度与祭坛的七态：这两件事光「能放下」看不出来。
+     *
+     * <p>灯要读 {@code BlockState#getLightEmission}，祭坛要逐个 {@code setValue(BOSS, i)} 写进去再读回来，
+     * 否则 blockstate 少写一个变体、或 lightLevel 忘了接，日志里全是 placed=true 但实际是暗的/只有一种形态。
+     */
+    private static void checkLampsAndAltar(ServerLevel level, ServerPlayer player, BlockPos base) {
+        Map<String, Integer> lamps = new java.util.LinkedHashMap<>();
+        lamps.put("star_lantern", 10);
+        lamps.put("ember_brazier", 15);
+        lamps.put("frost_lamp", 7);
+        lamps.put("sea_lamp", 10);
+        lamps.put("arc_lamp", 15);
+        lamps.put("void_lamp", 5);
+        int lampOk = 0;
+        int row = 0;
+        for (Map.Entry<String, Integer> entry : lamps.entrySet()) {
+            BlockPos pos = base.offset(2, 1, row++);
+            Block block = ModBlocks.BLOCKS.getEntries().stream()
+                    .filter(d -> d.getId().getPath().equals(entry.getKey()))
+                    .findFirst().map(d -> (Block) d.get()).orElse(null);
+            if (block == null) {
+                Godsmith.LOGGER.warn("[M2B] lamp id={} missing", entry.getKey());
+                continue;
+            }
+            level.setBlockAndUpdate(pos, block.defaultBlockState());
+            int light = level.getBlockState(pos).getLightEmission(level, pos);
+            boolean lampPass = light == entry.getValue();
+            if (lampPass) {
+                lampOk++;
+            }
+            Godsmith.LOGGER.info("[M2B] lamp id={} light={} expect={} ok={}",
+                    entry.getKey(), light, entry.getValue(), lampPass);
+            level.setBlockAndUpdate(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+        }
+        Godsmith.LOGGER.info("[M2B] lamp result ok={} total={}", lampOk, lamps.size());
+
+        int altarOk = 0;
+        for (int boss = 0; boss <= 6; boss++) {
+            BlockPos pos = base.offset(3, 1, boss);
+            BlockState state = ModBlocks.FORGE_ALTAR.get().defaultBlockState()
+                    .setValue(com.godsmith.block.ForgeAltarBlock.BOSS, boss);
+            level.setBlockAndUpdate(pos, state);
+            boolean pass = level.getBlockState(pos).is(ModBlocks.FORGE_ALTAR.get())
+                    && level.getBlockState(pos).getValue(com.godsmith.block.ForgeAltarBlock.BOSS) == boss;
+            if (pass) {
+                altarOk++;
+            }
+            Godsmith.LOGGER.info("[M2B] altar boss={} placed={}", boss, pass);
+            level.setBlockAndUpdate(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+        }
+        Godsmith.LOGGER.info("[M2B] altar result ok={} total=7", altarOk);
     }
 
     /**

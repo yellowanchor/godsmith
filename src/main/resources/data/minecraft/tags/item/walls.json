@@ -6,6 +6,9 @@
     "godsmith:obsidian_bricks_wall",
     "godsmith:obsidian_tiles_wall",
     "godsmith:truefire_bricks_wall",
-    "godsmith:truefire_tiles_wall"
+    "godsmith:truefire_tiles_wall",
+    "godsmith:rusted_iron_wall",
+    "godsmith:rusted_iron_bricks_wall",
+    "godsmith:rusted_iron_tiles_wall"
   ]
 }
