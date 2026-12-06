@@ -1,0 +1,9 @@
+{
+  "item": "minecraft:armadillo_scute",
+  "tier": "common",
+  "traits": [
+    "tough",
+    "dense"
+  ],
+  "note": "material.godsmith.armadillo_scute.desc"
+}

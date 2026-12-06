@@ -349,6 +349,7 @@
   "trait.godsmith.blast": "爆裂",
   "trait.godsmith.dragon": "龙威",
   "trait.godsmith.star": "星辉",
+  "trait.godsmith.gale": "疾风",
   "tooltip.godsmith.material.tier": "品级：%s",
   "tooltip.godsmith.material.traits": "特性：%s",
   "material.godsmith.iron_billet.desc": "未经渗碳的熟铁坯，含碳低、软，是所有铁基合金的起点。",
@@ -432,5 +433,11 @@
   "material.godsmith.prismarine_crystals.desc": "海晶灯结晶：导魔兼导电。",
   "material.godsmith.nautilus_shell.desc": "鹦鹉螺壳：天然螺旋结构，抗压。",
   "material.godsmith.nether_star.desc": "下界之星：最便宜的天地造物，爆裂而不稳。",
-  "material.godsmith.dragon_egg.desc": "龙蛋：最强的天地造物，龙威凝于壳内。"
+  "material.godsmith.dragon_egg.desc": "龙蛋：最强的天地造物，龙威凝于壳内。",
+  "material.godsmith.breeze_rod.desc": "旋风棒：风核凝成，极轻且带风压，做轻甲与飞行件最合适。",
+  "material.godsmith.heavy_core.desc": "沉重核心：试炼密室的守护块心，密度高到能改变重心。",
+  "material.godsmith.heart_of_the_sea.desc": "海洋之心：深海祭坛的核心，导魔极强，也能当淬冷介质。",
+  "material.godsmith.rabbit_hide.desc": "兔子皮：薄而有弹性，做内衬与缠绳。",
+  "material.godsmith.armadillo_scute.desc": "犰狳鳞甲：层叠甲片，轻而抗冲击。",
+  "material.godsmith.shulker_shell.desc": "潜影壳：空间折叠的外壳，致密且导魔。"
 }

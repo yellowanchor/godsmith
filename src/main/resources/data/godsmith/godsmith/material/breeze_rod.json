@@ -1,0 +1,9 @@
+{
+  "item": "minecraft:breeze_rod",
+  "tier": "superior",
+  "traits": [
+    "light",
+    "gale"
+  ],
+  "note": "material.godsmith.breeze_rod.desc"
+}

@@ -1,0 +1,9 @@
+{
+  "item": "minecraft:rabbit_hide",
+  "tier": "inferior",
+  "traits": [
+    "fibrous",
+    "elastic"
+  ],
+  "note": "material.godsmith.rabbit_hide.desc"
+}

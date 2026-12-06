@@ -363,6 +363,7 @@
   "trait.godsmith.blast": "Blast",
   "trait.godsmith.dragon": "Dragon's Might",
   "trait.godsmith.star": "Starlight",
+  "trait.godsmith.gale": "Gale",
   "tooltip.godsmith.material.tier": "Grade: %s",
   "tooltip.godsmith.material.traits": "Traits: %s",
   "material.godsmith.iron_billet.desc": "Low-carbon wrought iron. Soft, and the starting point of every iron alloy.",
@@ -446,5 +447,11 @@
   "material.godsmith.prismarine_crystals.desc": "Prismarine crystals. Arcane and conductive.",
   "material.godsmith.nautilus_shell.desc": "Nautilus shell. A natural spiral that resists pressure.",
   "material.godsmith.nether_star.desc": "Nether star. The cheapest Worldborn relic: explosive and unstable.",
-  "material.godsmith.dragon_egg.desc": "Dragon egg. The strongest Worldborn relic, holding a dragon's might."
+  "material.godsmith.dragon_egg.desc": "Dragon egg. The strongest Worldborn relic, holding a dragon's might.",
+  "material.godsmith.breeze_rod.desc": "Breeze rod. A condensed wind core: very light, and it carries a gale.",
+  "material.godsmith.heavy_core.desc": "Heavy core. The heart of a trial-chamber guardian; dense enough to shift a blade's balance.",
+  "material.godsmith.heart_of_the_sea.desc": "Heart of the sea. An arcane core from the ocean monument, and a fine quenchant.",
+  "material.godsmith.rabbit_hide.desc": "Rabbit hide. Thin and elastic; good for lining and wrapping.",
+  "material.godsmith.armadillo_scute.desc": "Armadillo scute. Layered plating: light, and it soaks impact.",
+  "material.godsmith.shulker_shell.desc": "Shulker shell. A folded-space shell: dense and arcane."
 }

@@ -1,0 +1,9 @@
+{
+  "item": "minecraft:shulker_shell",
+  "tier": "superior",
+  "traits": [
+    "dense",
+    "arcane"
+  ],
+  "note": "material.godsmith.shulker_shell.desc"
+}

@@ -1292,6 +1292,7 @@ _TRAITS_ZH = {
     "light": "轻量", "brittle": "脆", "heavy": "沉重", "toxic": "带毒", "bane": "杀伤",
     "wear_resistant": "耐磨", "flammable": "易燃", "elastic": "弹性", "fibrous": "纤维",
     "rot_resistant": "防腐", "blast": "爆裂", "dragon": "龙威", "star": "星辉",
+    "gale": "疾风",
 }
 _TRAITS_EN = {
     "hardenable": "Case-hardenable", "quenching": "Quenchable", "tough": "Toughening",
@@ -1300,7 +1301,7 @@ _TRAITS_EN = {
     "brittle": "Brittle", "heavy": "Heavy", "toxic": "Toxic", "bane": "Bane",
     "wear_resistant": "Wear-resistant", "flammable": "Flammable", "elastic": "Elastic",
     "fibrous": "Fibrous", "rot_resistant": "Rot-resistant", "blast": "Blast",
-    "dragon": "Dragon's Might", "star": "Starlight",
+    "dragon": "Dragon's Might", "star": "Starlight", "gale": "Gale",
 }
 for _k, _v in _MAT_TIER_ZH.items():
     ZH[f"material.godsmith.{_k}"] = _v
@@ -1460,6 +1461,13 @@ _EXTRA_MATERIALS = [
     # 天地造物（原版两种）
     ("nether_star", "world", ("blast", "arcane"), "下界之星：最便宜的天地造物，爆裂而不稳。", "Nether star. The cheapest Worldborn relic: explosive and unstable."),
     ("dragon_egg", "world", ("dragon", "arcane"), "龙蛋：最强的天地造物，龙威凝于壳内。", "Dragon egg. The strongest Worldborn relic, holding a dragon's might."),
+    # 第三批：1.21 新增与「生物掉落」里适合当材料的几件
+    ("breeze_rod", "superior", ("light", "gale"), "旋风棒：风核凝成，极轻且带风压，做轻甲与飞行件最合适。", "Breeze rod. A condensed wind core: very light, and it carries a gale."),
+    ("heavy_core", "epic", ("dense", "tough"), "沉重核心：试炼密室的守护块心，密度高到能改变重心。", "Heavy core. The heart of a trial-chamber guardian; dense enough to shift a blade's balance."),
+    ("heart_of_the_sea", "epic", ("arcane", "quenching"), "海洋之心：深海祭坛的核心，导魔极强，也能当淬冷介质。", "Heart of the sea. An arcane core from the ocean monument, and a fine quenchant."),
+    ("rabbit_hide", "inferior", ("fibrous", "elastic"), "兔子皮：薄而有弹性，做内衬与缠绳。", "Rabbit hide. Thin and elastic; good for lining and wrapping."),
+    ("armadillo_scute", "common", ("tough", "dense"), "犰狳鳞甲：层叠甲片，轻而抗冲击。", "Armadillo scute. Layered plating: light, and it soaks impact."),
+    ("shulker_shell", "superior", ("dense", "arcane"), "潜影壳：空间折叠的外壳，致密且导魔。", "Shulker shell. A folded-space shell: dense and arcane."),
 ]
 for _pid, _tier, _traits, _zh, _en in _EXTRA_MATERIALS:
     _material_profile(_pid, f"minecraft:{_pid}", _tier, _traits, _zh, _en)

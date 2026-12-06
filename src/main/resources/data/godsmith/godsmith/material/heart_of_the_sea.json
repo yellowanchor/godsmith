@@ -1,0 +1,9 @@
+{
+  "item": "minecraft:heart_of_the_sea",
+  "tier": "epic",
+  "traits": [
+    "arcane",
+    "quenching"
+  ],
+  "note": "material.godsmith.heart_of_the_sea.desc"
+}

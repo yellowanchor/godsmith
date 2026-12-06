@@ -184,6 +184,13 @@ public final class M2ACloseoutSelfTest {
                 {"minecraft:blaze_rod", "blaze_rod"},
                 {"minecraft:nether_star", "nether_star"},
                 {"minecraft:dragon_egg", "dragon_egg"},
+                // 第三批：旋风棒 / 沉重核心 / 海洋之心 / 兔子皮 / 犰狳鳞甲 / 潜影壳
+                {"minecraft:breeze_rod", "breeze_rod"},
+                {"minecraft:heavy_core", "heavy_core"},
+                {"minecraft:heart_of_the_sea", "heart_of_the_sea"},
+                {"minecraft:rabbit_hide", "rabbit_hide"},
+                {"minecraft:armadillo_scute", "armadillo_scute"},
+                {"minecraft:shulker_shell", "shulker_shell"},
                 {"godsmith:true_fire_shard", "true_fire_shard"},
         };
         for (String[] sample : samples) {

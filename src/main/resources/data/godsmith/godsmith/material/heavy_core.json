@@ -1,0 +1,9 @@
+{
+  "item": "minecraft:heavy_core",
+  "tier": "epic",
+  "traits": [
+    "dense",
+    "tough"
+  ],
+  "note": "material.godsmith.heavy_core.desc"
+}
