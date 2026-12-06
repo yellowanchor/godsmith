@@ -828,6 +828,111 @@ def make_decor_textures() -> dict[str, Image.Image]:
     return out
 
 
+# ---------------------------------------------------------------- 重塑台（2026-12-06 新增）
+# 「重塑能量 / 重塑台」是刷新装备词条的那套物件（玩法见 key 记忆与 docs/内容清单.md）。
+# 这里**只出贴图**：方块还没有在 Java 里注册，所以不写 blockstate、不写模型 ——
+# 写了 blockstate 会让体检器把 `reshape_table` 当成「已存在的方块」，然后报缺 lang / 缺模型
+# （会把我一直保持的 P0=0 打破）。代码侧接线时再补 blockstate + 模型即可，贴图路径已按约定起好。
+#
+# 配色刻意与现有机器分开：熔炉核心是原版高炉改的铁灰 + 炉火橙、锻造台是钢灰 + 黄铜，
+# 重塑台用「深板岩 + 玉绿」，和重塑能量的绿光同源，玩家一眼能认出「这两个是一套的」。
+RESHAPE_STONE_DARK = (44, 46, 54)
+RESHAPE_STONE_MID = (72, 76, 88)
+RESHAPE_STONE_LIGHT = (104, 110, 124)
+RESHAPE_JADE_DIM = (30, 96, 66)
+RESHAPE_JADE = (68, 178, 116)
+RESHAPE_JADE_HOT = (156, 244, 178)
+
+
+def _reshape_top() -> Image.Image:
+    """重塑台顶面：石台 + 中央符文圆盘（两段弧形缺口 = 「重掷一圈」）+ 四角铆钉。
+
+    圆盘用同心环而不是渐变：16px 上按距离做连续插值，量化后必然是一圈圈方环（像靶心），
+    这一点在做灯面时已经踩过，这里直接用 5 档离散环。
+    """
+    img = _img()
+    for y in range(16):
+        for x in range(16):
+            img.putpixel((x, y), RESHAPE_STONE_MID + (255,))
+    # 台面厚度：上/左提亮、下/右压暗，最外一圈仍是石色（不描黑边，和家族方块保持一致）
+    for i in range(16):
+        img.putpixel((i, 0), RESHAPE_STONE_LIGHT + (255,))
+        img.putpixel((0, i), RESHAPE_STONE_LIGHT + (255,))
+        img.putpixel((i, 15), RESHAPE_STONE_DARK + (255,))
+        img.putpixel((15, i), RESHAPE_STONE_DARK + (255,))
+    # 四角铆钉（受光的浅色，深色铆钉压在中间灰上根本看不见）
+    for (cx, cy) in ((2, 2), (13, 2), (2, 13), (13, 13)):
+        img.putpixel((cx, cy), RESHAPE_STONE_LIGHT + (255,))
+    # 中央符文圆盘：不做「一层层同心环」（那是靶心），改成
+    # 凹槽 → 受光盘沿 → 玉绿环 → 内凹暗坑 → 亮核，再在环上打四个方向的刻痕。
+    for y in range(16):
+        for x in range(16):
+            d = math.hypot(x - 7.5, y - 7.5)
+            if d > 6.2:
+                continue
+            if d > 5.4:
+                color = RESHAPE_STONE_DARK          # 外沿凹槽
+            elif d > 4.4:
+                color = RESHAPE_STONE_LIGHT         # 盘沿受光
+            elif d > 3.2:
+                color = RESHAPE_JADE                # 玉绿符文环
+            elif d > 1.6:
+                color = RESHAPE_STONE_DARK          # 环内暗坑
+            else:
+                color = RESHAPE_JADE_HOT            # 亮核
+            img.putpixel((x, y), color + (255,))
+    # 盘沿不加任何刻痕：试过「四个方向两道刻痕」，跨过玉绿环时会连成一个大加号，
+    # 读起来像医疗包/准星而不是符文盘。干净的一圈玉绿 + 亮核已经足够表达「仪式感」。
+    return img
+
+
+def _reshape_side(front: bool = False) -> Image.Image:
+    """重塑台侧面：横向层带 + 竖向锻打纹 + 一条玉绿能量槽；`front=True` 多一个发光的插槽口。
+
+    横带的分层是为了对上现有机器（锻造台/熔炉）的「有箍、有底座」的视觉语言，
+    不是随便画的条纹：y0 受光边、y3 一道凹槽、y11 能量槽、y14 底座。
+    """
+    img = _img()
+    for y in range(16):
+        for x in range(16):
+            img.putpixel((x, y), RESHAPE_STONE_MID + (255,))
+    for x in range(16):
+        img.putpixel((x, 0), RESHAPE_STONE_LIGHT + (255,))     # 顶层受光
+        img.putpixel((x, 3), RESHAPE_STONE_DARK + (255,))      # 台面与箱体的分界凹槽
+        img.putpixel((x, 11), RESHAPE_JADE + (255,))           # 能量槽（亮线）
+        img.putpixel((x, 12), RESHAPE_JADE_DIM + (255,))       # 槽下阴影
+        img.putpixel((x, 14), RESHAPE_STONE_DARK + (255,))     # 底座
+        img.putpixel((x, 15), RESHAPE_STONE_DARK + (255,))
+    # 竖向锻打纹：只在 y4..y10，避免把能量槽压花
+    for x in (2, 6, 9, 13):
+        for y in range(4, 11):
+            img.putpixel((x, y), RESHAPE_STONE_DARK + (255,))
+    # 两侧边框压暗一格，方块互相挨着时才有缝
+    for y in range(16):
+        img.putpixel((0, y), RESHAPE_STONE_DARK + (255,))
+        img.putpixel((15, y), RESHAPE_STONE_DARK + (255,))
+    if front:
+        # 正面插槽口：内凹的深色方框 + 玉绿光带，读作「把能量塞进去的地方」
+        for y in range(5, 10):
+            for x in range(4, 12):
+                img.putpixel((x, y), RESHAPE_STONE_DARK + (255,))
+        for x in range(5, 11):
+            img.putpixel((x, 6), RESHAPE_JADE + (255,))
+            img.putpixel((x, 8), RESHAPE_JADE_DIM + (255,))
+        for (cx, cy) in ((5, 7), (10, 7)):
+            img.putpixel((cx, cy), RESHAPE_JADE_HOT + (255,))
+    return img
+
+
+def reshape_table_textures() -> dict[str, Image.Image]:
+    """重塑台三面贴图（顶 / 侧 / 正）。代码侧接入时按 `reshape_table_{top,side,front}` 引用。"""
+    return {
+        "reshape_table_top": _reshape_top(),
+        "reshape_table_side": _reshape_side(front=False),
+        "reshape_table_front": _reshape_side(front=True),
+    }
+
+
 def vanilla_model(name: str) -> dict:
     """从原版资源 jar 里读一个 block 模型 JSON（用来复刻 chain 这种复杂几何）。"""
     with zipfile.ZipFile(CLIENT_JAR) as jar:
@@ -2390,6 +2495,13 @@ def main() -> None:
     # 火盆的火焰是 8 帧动画（PNG 高 = 16×8 + 同名 mcmeta），与物品动画同一套约定
     brazier_fire = _brazier_fire()
     for name, img in decor_textures.items():
+        path = ASSETS / "textures" / "block" / f"{name}.png"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        _post(name, img).save(path)
+        print(f"  + {path.relative_to(ROOT)}")
+
+    # 重塑台：方块尚未在 Java 里注册，这里只出三面贴图（代码侧接线时直接引用）
+    for name, img in reshape_table_textures().items():
         path = ASSETS / "textures" / "block" / f"{name}.png"
         path.parent.mkdir(parents=True, exist_ok=True)
         _post(name, img).save(path)

@@ -597,6 +597,72 @@ def word_spirit():
     save(img, "item/word_spirit.png")
 
 
+# ---------------------------------------------------------------- 重塑能量（2026-12-06 新增）
+# 用户对这件东西的描述只有一句：「两团绿色能量在转圈追逐，并且带有绿色拖尾」。
+# 于是这里不做「一颗珠子发光」那种静态图标，而是做成 16 帧循环动画：
+#   · 两团能量各自沿同一个椭圆轨道同向转，相位差 0.92π（差一点点就是正对面，
+#     像一只追着另一只的尾巴，而不是对称的两点）；
+#   · 每团能量都拖 4 颗尾巴，尾巴沿轨道往回摆、越远越暗 → 读出「在跑」；
+#   · 轨道用椭圆（rx 4.8 / ry 3.1）而不是正圆：正圆在 16px 里会被读成「平铺的两点」，
+#     压扁一点才有「绕着台面转」的透视感；
+#   · 后半个轨道的球先画、颜色压暗一档，前半个后画并带亮芯 —— 前后遮挡靠绘制顺序，
+#     不靠混合颜色（混合会多出色阶，撞破「每帧 4-6 色」的规范）。
+# 全部是整数算式 + 帧号，没有 random：重跑脚本结果一致，git 不会因为噪声反复变脏。
+RESHAPE_FRAMES = 16
+RESHAPE_CORE = (214, 255, 216)      # 亮芯（近白绿，只有前球中心用）
+RESHAPE_HOT = (138, 244, 150)       # 亮绿（前球本体 / 后球芯）
+RESHAPE_MID = (66, 196, 110)        # 中绿（后球本体 / 拖尾近端）
+RESHAPE_DEEP = (30, 122, 74)        # 深绿（拖尾中段）
+RESHAPE_DIM = (18, 74, 46)          # 拖尾末端（几乎融进背景）
+
+
+def reshape_energy():
+    """重塑能量：两团绿光沿椭圆轨道追逐，各带 4 颗渐暗的尾巴（16 帧循环）。"""
+    frames = []
+    for f in range(RESHAPE_FRAMES):
+        img = new_image()
+        base = 2.0 * math.pi * f / RESHAPE_FRAMES
+        # 两团能量的轨道相位（k=0 在前，k=1 追在后面）
+        thetas = [base + k * math.pi * 0.92 for k in range(2)]
+        # 先画「在轨道后半圈」的那团（sin<0 = 屏幕上方），前面的后画、自然盖住它
+        for theta in sorted(thetas, key=lambda t: math.sin(t)):
+            front = math.sin(theta) > 0.0
+            # 拖尾：沿运动方向的反方向依次摆开，越远越暗
+            for j in range(1, 6):
+                tt = theta - j * 0.20
+                tx = int(round(7.5 + math.cos(tt) * 5.0))
+                ty = int(round(7.5 + math.sin(tt) * 3.4))
+                if not (0 <= tx < 16 and 0 <= ty < 16):
+                    continue
+                tail = (RESHAPE_HOT, RESHAPE_MID, RESHAPE_DEEP, RESHAPE_DIM, RESHAPE_DIM)[j - 1]
+                img.putpixel((tx, ty), tail + (255,))
+            # 本体：3x3 小球的「切角」画法——中心亮芯、四边亮绿、四角压暗。
+            # 只用「十字 + 亮芯」时，1:1 缩放下会被读成一个绿色加号；补上四角暗格之后
+            # 轮廓才是个圆球（靠颜色切角，而不是靠像素少画几格）。
+            hx = int(round(7.5 + math.cos(theta) * 5.0))
+            hy = int(round(7.5 + math.sin(theta) * 3.4))
+            if front:
+                body, core, edge = RESHAPE_HOT, RESHAPE_CORE, RESHAPE_MID
+            else:
+                body, core, edge = RESHAPE_MID, RESHAPE_HOT, RESHAPE_DEEP
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    x, y = hx + dx, hy + dy
+                    if not (0 <= x < 16 and 0 <= y < 16):
+                        continue
+                    if dx == 0 and dy == 0:
+                        color = core
+                    elif dx == 0 or dy == 0:
+                        color = body
+                    else:
+                        color = edge
+                    img.putpixel((x, y), color + (255,))
+        colors = {px for px in img.get_flattened_data() if px[3] > 0}
+        assert 4 <= len(colors) <= 6, f"reshape_energy 第 {f} 帧色数 {len(colors)} 不在 4-6 之间"
+        frames.append(img)
+    save_animated(frames, "item/reshape_energy.png", frametime=2)
+
+
 # ---------------------------------------------------------------- 炉渣（2026-12-06 重画）
 # 旧版是「一团灰绿色不规则形状 + 一点绿高光」，看不出是「炼废的渣」。
 # 新版按真实炉渣画：多孔的深色渣块（表面有气孔）+ 2 粒还没凉透的余烬 + 一点锈红边。
@@ -2518,6 +2584,7 @@ def main():
     orichalcum_ingot()
     primordial_metal()
     word_spirit()
+    reshape_energy()
     slag()
     reinforcement_stones()
     forge_anvil_textures()
