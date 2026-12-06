@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "godsmith:block/rusted_chain"
+    "layer0": "godsmith:item/rusted_chain"
   }
 }

@@ -72,6 +72,28 @@ public final class MaterialTooltipProbe {
                     brazierTypes.contains(net.minecraft.client.renderer.RenderType.cutout()),
                     brazierTypes);
 
+            // 锈铁链的模型烘焙探针：直接问方块渲染器「这个状态用哪个烘焙模型」，
+            // 再按六个方向累加 quad —— 元素模型的面都带方向，getQuads(null) 只返回「无剔除面」，
+            // 单传 null 很容易误判成 quads=0（这条踩过一次）。
+            var chainState = com.godsmith.registry.ModBlocks.DECOR_BLOCKS.get("rusted_chain").get().defaultBlockState();
+            var chainModel = minecraft.getBlockRenderer().getBlockModel(chainState);
+            // 无剔除面（north/south 两张 face 没有 cullface）只出现在 direction=null 那一组里；
+            // 六向累加只数得到「有 cullface 的面」，所以两个数都要打，缺一个就会误判成 quads=0。
+            int chainQuads = chainModel.getQuads(chainState, null,
+                    net.minecraft.util.RandomSource.create(7L),
+                    net.neoforged.neoforge.client.model.data.ModelData.EMPTY, null).size();
+            int chainDirQuads = 0;
+            for (var dir : net.minecraft.core.Direction.values()) {
+                chainDirQuads += chainModel.getQuads(chainState, dir,
+                        net.minecraft.util.RandomSource.create(7L),
+                        net.neoforged.neoforge.client.model.data.ModelData.EMPTY, null).size();
+            }
+            var chainTypes = chainModel.getRenderTypes(chainState,
+                    net.minecraft.util.RandomSource.create(7L),
+                    net.neoforged.neoforge.client.model.data.ModelData.EMPTY);
+            Godsmith.LOGGER.info("[M2B] chain-model unculled={} dirsum={} cutout={} gui3d={}", chainQuads, chainDirQuads,
+                    chainTypes.contains(net.minecraft.client.renderer.RenderType.cutout()), chainModel.isGui3d());
+
         Godsmith.LOGGER.info("[M2A] tag-filter item={} block={} zh={} entity={} lore={}",
                     com.godsmith.client.TooltipTagFilter.isTagHeader("Item Tags:"),
                     com.godsmith.client.TooltipTagFilter.isTagHeader("Block Tags:"),

@@ -12,6 +12,7 @@
 """
 from __future__ import annotations
 
+import io
 import json  # noqa: E402
 import zipfile
 import math
@@ -687,6 +688,17 @@ def vanilla_blockstate(name: str) -> dict:
     """从原版资源 jar 读 blockstate 模板（不打网络、不手抄旋转表）。"""
     with zipfile.ZipFile(CLIENT_JAR) as jar:
         return json.loads(jar.read(f"assets/minecraft/blockstates/{name}.json"))
+
+
+def vanilla_texture(name: str) -> Image.Image:
+    """从原版资源 jar 读一张贴图（`block/chain.png` 这种相对路径）。
+
+    用途：某些贴图的**像素布局**本身是契约（链子只占 x=0..5 的窄条、模型 UV 只采那两条带），
+    自己从零画必然画到模型采不到的位置 → 游戏里看不见。照抄布局、只换颜色才是稳的。
+    """
+    with zipfile.ZipFile(CLIENT_JAR) as jar:
+        data = jar.read(f"assets/minecraft/textures/{name}")
+    return Image.open(io.BytesIO(data)).convert("RGBA")
 
 
 def retarget(obj, mapping: dict[str, str]):
@@ -1365,34 +1377,29 @@ def _basin_texture(stone, water, rnd: random.Random) -> Image.Image:
     return img
 
 
-def _chain_texture_rust(main, second, rnd: random.Random) -> Image.Image:
-    """锈铁链：细长（2~4px）的铁环 + 锈斑，背景透明。
+def _chain_texture_rust() -> Image.Image:
+    """锈铁链贴图 = 原版 chain.png 的**像素布局** + 锈色重染。
 
-    原版 chain.png 是一条约 4px 宽、上下交错的环；之前的画法把环画满 16px 宽，
-    物品栏里看起来是一根木条。这里按「每 8 像素两个环、环正对时 4px、侧对时 2px」画。
+    原版链贴图只在 x=0..5 的窄条里有像素，其余全透明——因为模型的两张面对
+    UV 只取 `[3,0,0,16]` 与 `[0,0,3,16]` 这两条窄带。第一版自己画了一条居中的竖条，
+    结果模型采样到的是透明区，链子在游戏里「看不见 / 只剩一点点影子」。
+    所以这里直接读原版贴图，按亮度映射到锈色，布局 100% 保持原样。
     """
+    base = vanilla_texture("block/chain.png")
+    ramp = [(52, 26, 14), (92, 46, 22), (130, 70, 32), (170, 106, 54)]
     img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
-    dark = _shade(main, 0.62)
-    rust = second
     for y in range(16):
-        phase = y % 8
-        if phase in (0, 1):
-            xs = range(6, 10)      # 环正面：宽 4px
-        elif phase in (2, 3, 4, 5):
-            xs = range(7, 9)       # 环侧面：窄 2px
-        else:
-            xs = range(6, 10)
-        for x in xs:
-            c = main
-            if x == min(xs):
-                c = _shade(main, 1.25)     # 左缘受光
-            elif x == max(xs):
-                c = dark                   # 右缘背光
-            if (x * 5 + y * 3) % 11 == 0:
-                c = rust                   # 锈斑
-            elif (x * 7 + y * 5) % 17 == 0:
-                c = _shade(rust, 1.2)
-            img.putpixel((x, y), c + (255,))
+        for x in range(16):
+            r, g, b, a = base.getpixel((x, y))
+            if a == 0:
+                continue
+            lum = (r * 0.299 + g * 0.587 + b * 0.114) / 255.0
+            index = 0 if lum < 0.30 else (1 if lum < 0.55 else (2 if lum < 0.80 else 3))
+            color = ramp[index]
+            # 稀稀落落地压几个暗坑，读起来是「锈蚀」，不是「一块铁」
+            if (x * 7 + y * 11) % 23 == 0:
+                color = tuple(max(0, c - 22) for c in color)
+            img.putpixel((x, y), color + (255,))
     return img
 
 
@@ -1443,12 +1450,28 @@ def _anvil_stand_texture(main, second, rnd: random.Random) -> Image.Image:
     return img
 
 
+def _chain_item_texture() -> Image.Image:
+    """物品栏用的链子图标：照原版 item/chain.png 的布局重染锈色（居中、细长，14 格高）。"""
+    base = vanilla_texture("item/chain.png")
+    ramp = [(52, 26, 14), (92, 46, 22), (130, 70, 32), (170, 106, 54)]
+    img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    for y in range(16):
+        for x in range(16):
+            r, g, b, a = base.getpixel((x, y))
+            if a == 0:
+                continue
+            lum = (r * 0.299 + g * 0.587 + b * 0.114) / 255.0
+            index = 0 if lum < 0.30 else (1 if lum < 0.55 else (2 if lum < 0.80 else 3))
+            img.putpixel((x, y), ramp[index] + (255,))
+    return img
+
+
 def _decor_textures() -> dict[str, Image.Image]:
     out: dict[str, Image.Image] = {}
     for did, (zh, en, kind, main, second, light) in DECOR_SPECS.items():
         rnd = _rng("decor", did)
         if kind == "chain":
-            img = _chain_texture_rust(main, second, rnd)
+            img = _chain_texture_rust()
         elif kind == "pillar":
             img = _pipe_texture(main, second, rnd)
             out[did + "_top"] = _pipe_top(main, second, _rng("decor_top", did))
@@ -1557,9 +1580,11 @@ def gen_decor_batch5() -> list[str]:
             }
             dump(ASSETS / f"blockstates/{did}.json", retarget(vanilla_blockstate("oak_fence"), mapping))
         elif kind == "chain":
-            # 原版 chain 的旋转不是 x:90/y:90，直接抄它的 blockstate 再换模型名
+            # 原版 chain 的旋转不是 x:90/y:90，直接抄它的 blockstate 再换模型名。
+            # 物品图标不能用方块贴图：方块贴图的像素只在 x=0..5 的窄条里（模型 UV 只采那两条带），
+            # 直接当 layer0 会得到「左边一条竖线」。要单独生成一张居中的 item 贴图。
             dump(ASSETS / f"models/item/{did}.json", {"parent": "minecraft:item/generated",
-                                                      "textures": {"layer0": f"godsmith:block/{did}"}})
+                                                      "textures": {"layer0": f"godsmith:item/{did}"}})
             dump(ASSETS / f"blockstates/{did}.json",
                  retarget(vanilla_blockstate("chain"), {"minecraft:block/chain": f"godsmith:block/{did}"}))
         elif kind == "pillar":
@@ -1706,6 +1731,12 @@ def main() -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         img.save(path)
         print(f"  + {path.relative_to(ROOT)}")
+
+    # 锈铁链的物品图标单独一张（方块贴图只在左边一条窄带里，当 layer0 会变成一条竖线）
+    chain_item = ASSETS / "textures" / "item" / "rusted_chain.png"
+    chain_item.parent.mkdir(parents=True, exist_ok=True)
+    _chain_item_texture().save(chain_item)
+    print(f"  + {chain_item.relative_to(ROOT)}")
 
     fire_path = ASSETS / "textures" / "block" / "ember_brazier_fire.png"
     sheet = Image.new("RGBA", (16, 16 * len(brazier_fire)), (0, 0, 0, 0))
