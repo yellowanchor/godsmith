@@ -1734,182 +1734,287 @@ def _function_seal(main, rune, open_state: bool) -> Image.Image:
 
     open_state=True 时符文熄灭、方框变成一道横线 —— 「已解封」要能一眼看出来，
     否则玩家只能靠 tooltip 猜这块封印还锁着没有。
+
+    色数口径（贴图规范 4~6 色）：底色 dk/md/lt + 符文 fr/cr = **5 色**，两态同底色、
+    只有符文两档不同。刻意不用值噪声——连续明暗会把色数顶到 9~10，而这块是
+    「人造金属板」，要的是干净斜面而不是石头那种团块感。
     """
     img = _img()
-    rnd = _rng("seal", "open" if open_state else "locked")
-    pal = {"dark": _shade(main, 0.72), "mid": main, "light": _shade(main, 1.22)}
-    noise = _noise_field(rnd)
+    # 底色 3 档（暗边 / 板面 / 左上斜面）
+    dk = _shade(main, 0.62)
+    md = main
+    lt = _shade(main, 1.30)
+    # 符文 2 档：上锁=亮紫（芯更亮），解封=灰紫刻痕（残火略亮一点，读作「刚熄」）
+    if open_state:
+        fr = _mix(main, rune, 0.20)
+        cr = _mix(main, rune, 0.38)
+    else:
+        fr = rune
+        cr = _shade(rune, 1.32)
     for y in range(16):
         for x in range(16):
-            img.putpixel((x, y), _tone(noise[y][x], pal) + (255,))
+            img.putpixel((x, y), md + (255,))
     # 1px 暗边（原版方块习惯：四边压一档，看起来像一块有厚度的板）
     for i in range(16):
         for (x, y) in ((i, 0), (i, 15), (0, i), (15, i)):
-            img.putpixel((x, y), _shade(main, 0.6) + (255,))
-    # 中央 8×8 符文框（解封后变成一道横线：框线留一点灰紫，别压成一团脏块）
-    frame = rune if not open_state else _mix(_shade(main, 1.3), rune, 0.25)
-    for i in range(4, 12):
-        for (x, y) in ((i, 4), (i, 11), (4, i), (11, i)):
-            img.putpixel((x, y), frame + (255,))
-    inner = _shade(frame, 1.35)
-    if open_state:
-        # 解封：框里只剩一道横线（比框线亮一档，像符文已经熄灭只剩刻痕）
-        for x in range(6, 10):
-            img.putpixel((x, 7), _shade(frame, 1.55) + (255,))
-    else:
-        # 上锁：十字 + 中心亮点（钥匙孔的意象）
-        for i in range(6, 10):
-            img.putpixel((7, i), inner + (255,))
-            img.putpixel((i, 7), inner + (255,))
-        img.putpixel((7, 7), (255, 240, 255, 255))
-    # 四角铆钉：左上亮、右下暗，光源约定在左上
-    for (x, y, c) in ((2, 2, _shade(main, 1.5)), (13, 2, _shade(main, 1.2)),
-                      (2, 13, _shade(main, 1.2)), (13, 13, _shade(main, 0.85))):
+            img.putpixel((x, y), dk + (255,))
+    # 左上 1px 高光斜面（光源约定左上）；右下不再另加暗，暗边已经够厚
+    for i in range(1, 15):
+        img.putpixel((i, 1), lt + (255,))
+        img.putpixel((1, i), lt + (255,))
+    # 四角铆钉：左上两颗吃光、右下两颗背光——同一块板上的球面受光
+    for (x, y, c) in ((2, 2, lt), (13, 2, lt), (2, 13, dk), (13, 13, dk)):
         img.putpixel((x, y), c + (255,))
+    # 中央符文阵：外圈 8×8 环 + 内圈 4×4 环（同心方环，切角）+ 中心亮芯
+    for i in range(5, 11):
+        img.putpixel((i, 4), fr + (255,))
+        img.putpixel((i, 11), fr + (255,))
+        img.putpixel((4, i), fr + (255,))
+        img.putpixel((11, i), fr + (255,))
+    if open_state:
+        # 解封：内圈消失，只剩外圈 + 中心一道熄灭的横线（4×2 比 1px 更读得出「断了」）
+        for x in range(6, 10):
+            img.putpixel((x, 7), cr + (255,))
+            img.putpixel((x, 8), cr + (255,))
+    else:
+        # 上锁：内圈（4×4 方环）+ 2×2 亮芯 —— 两层环 + 亮芯才有「法阵在运转」的感觉；
+        # 用 2px 十字填满 8×8 内腔会把外圈吃掉，远看只剩一个大加号（第一版实测）
+        for i in range(6, 10):
+            img.putpixel((i, 6), fr + (255,))
+            img.putpixel((i, 9), fr + (255,))
+            img.putpixel((6, i), fr + (255,))
+            img.putpixel((9, i), fr + (255,))
+        for (x, y) in ((7, 7), (8, 7), (7, 8), (8, 8)):
+            img.putpixel((x, y), cr + (255,))
     return img
 
 
 def _function_keyhole(main, hole) -> Image.Image:
-    """钥匙孔面板：铜板 + 1px 暗边 + 中央钥匙孔（圆孔 2×2 + 下方梯形槽）。"""
+    """钥匙孔面板：铜板 3 档 + 中央锁孔（圆孔 + 扁槽）+ 孔沿受光。
+
+    东西 / 上下四面只取这张图的 2px 边带（见 `_function_model` 的 UV），
+    所以**左边两列必须是平色边框**，否则侧面会拉出彩条。
+
+    色数口径：铜板 dk/md/lt + 孔沿高光 hl + 孔洞 hole = **5 色**。
+    第一版用「逐行 _mix 纵向缓变」，16 行 16 个色 → 审计 20 色、被判 P2；
+    现在改成 3 档取值：板面平、左上斜面亮、外框暗，色数可控且更像金属板。
+    """
     img = _img()
-    rnd = _rng("keyhole")
+    dk = _shade(main, 0.58)
+    md = main
+    lt = _shade(main, 1.30)
+    hl = _shade(main, 1.62)          # 孔沿高光：比板面亮两档，才看得出「挖进去」
     for y in range(16):
         for x in range(16):
-            # 纵向缓变明暗：金属板靠「上亮下暗」而不是噪点表达反光
-            t = y / 15.0
-            img.putpixel((x, y), _mix(_shade(main, 1.14), _shade(main, 0.88), t) + (255,))
+            img.putpixel((x, y), md + (255,))
     for i in range(16):
         for (x, y) in ((i, 0), (i, 15), (0, i), (15, i)):
-            img.putpixel((x, y), _shade(main, 0.58) + (255,))
-    # 内框：左上一道高光、右下一道暗边，让面板像嵌在封印块里
+            img.putpixel((x, y), dk + (255,))
+    # 内框：只在左上给一道与板面同宽的亮线会显得「两层框」，所以这里不做内框，
+    # 厚度交给「1px 暗边 + 1px 左上斜面 + 孔沿晕」三件事（第一版叠了内框，看着像套了两层木板）
     for i in range(2, 14):
-        img.putpixel((i, 2), _shade(main, 1.3) + (255,))
-        img.putpixel((2, i), _shade(main, 1.3) + (255,))
-        img.putpixel((i, 13), _shade(main, 0.75) + (255,))
-        img.putpixel((13, i), _shade(main, 0.75) + (255,))
-    # 钥匙孔：上面是圆的锁孔（3×3 挖角成八边形），下面是 1px 宽的钥匙槽。
-    # 第一版圆孔只有 2×2、和 2px 宽的槽连成一条竖缝，看起来像「通风格栅」而不是锁孔。
-    for (x, y) in ((7, 4), (8, 4), (7, 5), (8, 5), (7, 6), (8, 6), (6, 5), (9, 5)):
+        img.putpixel((i, 1), lt + (255,))
+        img.putpixel((1, i), lt + (255,))
+    # 锁孔形状：第 4~7 行是 4×4 圆孔，第 8~11 行是 2px 扁槽
+    hole_px = set()
+    for (x, y) in ((7, 4), (8, 4),
+                   (6, 5), (7, 5), (8, 5), (9, 5),
+                   (6, 6), (7, 6), (8, 6), (9, 6),
+                   (7, 7), (8, 7)):
+        hole_px.add((x, y))
+    for y in range(8, 12):
+        hole_px.add((7, y))
+        hole_px.add((8, y))
+    # 孔沿：孔的上侧/左侧邻格打亮、下侧/右侧邻格压暗 —— 这样孔才像「挖进去」，
+    # 手写固定坐标会跟孔的形状脱节（改一处孔形就得重算全部孔沿）。
+    lit, shade = set(), set()
+    for (hx, hy) in hole_px:
+        for (dx, dy) in ((-1, 0), (0, -1), (-1, -1)):
+            p = (hx + dx, hy + dy)
+            if p not in hole_px and 1 <= p[0] <= 14 and 1 <= p[1] <= 14:
+                lit.add(p)
+        for (dx, dy) in ((1, 0), (0, 1), (1, 1)):
+            p = (hx + dx, hy + dy)
+            if p not in hole_px and 1 <= p[0] <= 14 and 1 <= p[1] <= 14:
+                shade.add(p)
+    for (x, y) in lit:
+        img.putpixel((x, y), hl + (255,))
+    for (x, y) in shade - lit:
+        img.putpixel((x, y), dk + (255,))
+    for (x, y) in hole_px:
         img.putpixel((x, y), hole + (255,))
-    for y in range(7, 12):
-        img.putpixel((7, y), hole + (255,))
-        img.putpixel((8, y), hole + (255,) if y < 9 else _shade(main, 0.9) + (255,))
-    # 孔沿左上打亮、右下压暗，孔才有「凹进去」的厚度
-    for (x, y) in ((6, 4), (7, 3), (8, 3), (9, 4)):
-        img.putpixel((x, y), _shade(hole, 1.9) + (255,))
-    for (x, y) in ((6, 6), (8, 8), (8, 11)):
-        img.putpixel((x, y), _shade(hole, 1.35) + (255,))
-    rnd.randint(0, 1)  # 保持随机源确定性（当前不用噪点，留占位以防将来加磨损）
     return img
 
 
 def _function_banner_side(main, gold) -> Image.Image:
-    """战旗柱侧面：深红布面 + 中央金边竖旗 + 上下金箍。"""
+    """战旗柱侧面：布面竖褶（3 档）+ 上下金箍 + 两侧金边 + 中央金色菱形纹章。
+
+    色数口径：布 cd/cm/cl + 金 gd/gm/gl = **6 色**。
+    第一版布面用 `sin(y*0.9)` 做连续明暗、金条用棋盘格，色数顶到 17（P2）；
+    现在布褶按「列 % 4」取档、织纹按「行 % 3」点暗，6 色就能表达褶皱与编织感。
+    """
     img = _img()
-    rnd = _rng("banner_side")
-    cloth = _shade(main, 1.0)
-    noise = _noise_field(rnd)
+    cd = _shade(main, 0.72)
+    cm = main
+    cl = _shade(main, 1.34)
+    gd = _shade(gold, 0.70)
+    gm = gold
+    gl = _shade(gold, 1.26)
     for y in range(16):
         for x in range(16):
-            # 布面：竖纹为主（垂下来的一块布）
-            weave = 0.06 * math.sin(y * 0.9)
-            base = _tone(noise[y][x] * 0.55 + 0.3, {"dark": _shade(cloth, 0.82), "mid": cloth, "light": _shade(cloth, 1.16)})
-            img.putpixel((x, y), _shade(base, 1.0 + weave) + (255,))
-    # 上下金箍
-    for y in (0, 1, 14, 15):
-        for x in range(16):
-            img.putpixel((x, y), _shade(gold, 1.05 if y in (0, 14) else 0.8) + (255,))
-    # 中央竖旗：4px 宽金条，两侧压暗一档
+            img.putpixel((x, y), cm + (255,))
+    # 布面竖褶：每 4 列一个循环（高光 / 布 / 暗褶 / 布），再叠 3 行一次的横向织纹暗点
     for y in range(2, 14):
-        for x in (5, 10):
-            img.putpixel((x, y), _shade(gold, 0.72) + (255,))
-        for x in range(6, 10):
-            img.putpixel((x, y), gold + (255,) if (x + y) % 2 == 0 else _shade(gold, 0.92) + (255,))
-    # 旗心一颗菱形星（十字太像「加号」，菱形在 16px 里才读得出是纹章）
-    # 颜色用「深红布面提亮」而不是金色：金条上的金色星会糊成一片（实测第一版远看只剩一块黄）
-    star = _shade(main, 1.75)
-    for (x, y) in ((7, 3), (8, 3), (6, 4), (7, 4), (8, 4), (9, 4),
-                   (7, 5), (8, 5), (6, 5), (9, 5), (7, 6), (8, 6)):
-        img.putpixel((x, y), star + (255,))
-    for (x, y) in ((6, 3), (9, 3), (6, 6), (9, 6)):
-        img.putpixel((x, y), _shade(star, 0.7) + (255,))
+        for x in range(16):
+            m = x % 4
+            color = cl if m == 1 else (cd if m == 3 else cm)
+            if y % 3 == 2 and m == 0:
+                color = cd          # 纬线压暗：让竖褶之间有横向编织感
+            img.putpixel((x, y), color + (255,))
+    # 上下金箍（上亮下暗 = 卷起来的杆头）
+    for x in range(16):
+        img.putpixel((x, 0), gl + (255,))
+        img.putpixel((x, 1), gm + (255,))
+        img.putpixel((x, 14), gm + (255,))
+        img.putpixel((x, 15), gd + (255,))
+    # 两侧金边（右列压暗一档 = 金边也有厚度）
+    for y in range(2, 14):
+        img.putpixel((1, y), gm + (255,))
+        img.putpixel((14, y), gd + (255,))
+    # 中央纹章：菱形（曼哈顿距离 2 的实心 + 距离 3 的暗描边）
+    for (x, y) in ((7, 5), (8, 5), (6, 6), (7, 6), (8, 6), (9, 6),
+                   (5, 7), (6, 7), (7, 7), (8, 7), (9, 7), (10, 7),
+                   (6, 8), (7, 8), (8, 8), (9, 8), (7, 9), (8, 9)):
+        img.putpixel((x, y), gl + (255,))
+    for (x, y) in ((7, 4), (8, 4), (6, 5), (9, 5), (5, 6), (10, 6),
+                   (4, 7), (11, 7), (5, 8), (10, 8), (6, 9), (9, 9),
+                   (7, 10), (8, 10)):
+        img.putpixel((x, y), gd + (255,))
     return img
 
 
 def _function_banner_top(main, gold) -> Image.Image:
-    """战旗柱顶面：木箍 + 金心。"""
+    """战旗柱顶面：木圈（3 档）+ 内嵌金板（外沿暗 / 左上亮 / 四角铆钉）。
+
+    色数口径：木 wd/wm/wl + 金 gd/gm/gl = **6 色**。第一版只有 4 色、
+    且金板是一整块平色（远看像贴了张黄纸），这一版给金板加了斜面。
+    """
     img = _img()
+    wd = _shade(main, 0.60)
+    wm = main
+    wl = _shade(main, 1.28)
+    gd = _shade(gold, 0.78)
+    gm = gold
+    gl = _shade(gold, 1.22)
     for y in range(16):
         for x in range(16):
-            ring = max(abs(x - 7.5), abs(y - 7.5))
-            if ring > 6.5:
-                color = _shade(main, 0.72)
-            elif ring > 4.5:
-                color = _shade(main, 1.0)
-            elif ring > 2.5:
-                color = _shade(gold, 0.86)
+            if 4 <= x <= 11 and 4 <= y <= 11:
+                # 金板：外沿压暗、左上两行/列提亮、中心平金
+                if x in (4, 11) or y in (4, 11):
+                    color = gd
+                elif x == 5 or y == 5:
+                    color = gl
+                else:
+                    color = gm
+            elif x in (0, 15) or y in (0, 15):
+                color = wd                       # 木圈外框
+            elif x <= 2 and y <= 2:
+                color = wl                       # 左上角吃光
             else:
-                color = gold
+                color = wm
             img.putpixel((x, y), color + (255,))
-    for i in range(16):
-        for (x, y) in ((i, 0), (i, 15), (0, i), (15, i)):
-            img.putpixel((x, y), _shade(main, 0.55) + (255,))
+    # 四角铆钉（金板上，不是木圈上）
+    for (x, y) in ((5, 5), (10, 5), (5, 10), (10, 10)):
+        img.putpixel((x, y), gl + (255,))
     return img
 
 
 def _function_bellows_side(main, nozzle) -> Image.Image:
-    """风箱侧/顶面：横向木板 + 中段皮革褶（暗带）+ 两枚铜钉。"""
+    """风箱侧/顶面：上下两块木板（3 档）+ 中间皮革褶（2 档）+ 四枚铜钉。
+
+    色数口径：木 wd/wm/wl + 皮 ld/lm + 铜钉 stud = **6 色**。
+    第一版用 `sin(plank*2.3 + x*0.2)` 做逐像素明暗、皮革又用 _shade 现调，
+    色数 23（P2），远看像一块脏木板；现在木板按行取档、皮革按列交错出手风琴褶。
+    """
     img = _img()
-    rnd = _rng("bellows_side")
+    wd = _shade(main, 0.62)
+    wm = main
+    wl = _shade(main, 1.26)
+    ld = (54, 36, 22)          # 皮革暗褶
+    lm = (82, 56, 32)          # 皮革面
+    stud = _shade(nozzle, 0.92)
     for y in range(16):
         for x in range(16):
-            plank = y // 4
-            tone = 1.0 + 0.05 * math.sin(plank * 2.3 + x * 0.2)
-            color = _shade(main, tone)
-            if y % 4 == 3:  # 板缝
-                color = _shade(main, 0.7)
-            img.putpixel((x, y), color + (255,))
-    # 皮革褶：中段 6..9 行压暗，两侧留 1px 高光（像折起来的皮）
-    for y in range(6, 10):
-        for x in range(1, 15):
-            img.putpixel((x, y), _shade((72, 48, 28), 1.0 if y in (6, 9) else 0.85) + (255,))
-    for x in range(2, 14, 3):
-        img.putpixel((x, 6), _shade(nozzle, 0.9) + (255,))
-        img.putpixel((x, 12), _shade(nozzle, 0.9) + (255,))
+            img.putpixel((x, y), wm + (255,))
+    # 上板 y0..3 / 下板 y9..15：板缝压暗、板上沿给 1px 高光
+    for x in range(16):
+        img.putpixel((x, 0), wl + (255,))
+        img.putpixel((x, 3), wd + (255,))
+        img.putpixel((x, 8), wd + (255,))
+        img.putpixel((x, 9), wl + (255,))
+        img.putpixel((x, 15), wd + (255,))
+    # 皮革带 y4..7：3px 一道褶（暗褶 + 2px 皮面）+ 上沿高光 + 下沿阴影。
+    # 第一版是逐列两档交错、且横跨整条带，在 16px 里读起来像「金属格栅」；
+    # 改成斜向褶（(x+y) 取模）——手风琴折出来的褶本来就是斜的，也不会连成栅栏。
+    for y in range(4, 8):
+        for x in range(16):
+            img.putpixel((x, y), (ld if (x + y) % 4 == 0 else lm) + (255,))
+    for x in range(16):
+        img.putpixel((x, 4), lm + (255,))
+        img.putpixel((x, 7), ld + (255,))
+    # 铜钉：钉在上下木板上（不在皮革上），四角各一枚
+    for (x, y) in ((2, 1), (13, 1), (2, 13), (13, 13)):
+        img.putpixel((x, y), stud + (255,))
+    # 1px 外框压暗，让方块边界利落
     for i in range(16):
         for (x, y) in ((i, 0), (i, 15), (0, i), (15, i)):
-            img.putpixel((x, y), _shade(main, 0.6) + (255,))
-    rnd.randint(0, 1)
+            img.putpixel((x, y), wd + (255,))
     return img
 
 
 def _function_bellows_front(main, nozzle) -> Image.Image:
-    """风箱正面：木框 + 中央铜嘴（同心圆，越往里越暗，中心是透气的黑孔）。"""
+    """风箱正面：木板底（板缝压暗）+ 中央铜嘴（外亮内暗 3 圈 + 中心透气黑孔）。
+
+    色数口径：木 wd/wm + 铜 bd/bm/bl + 孔 hole = **6 色**。
+    这面只给 north 用（见 `_function_model`），铜嘴做 3 圈是因为第一版只有
+    2 圈 + 一圈平板，远看像一朵金色小花而不是风箱嘴。
+    """
     img = _img()
+    wd = _shade(main, 0.62)
+    wm = main
+    bd = _shade(nozzle, 0.68)
+    bm = nozzle
+    bl = _shade(nozzle, 1.28)
+    hole = (26, 22, 20)
     for y in range(16):
         for x in range(16):
-            plank = y // 4
-            color = _shade(main, 1.0 + 0.05 * math.sin(plank * 2.3))
-            if y % 4 == 3:
-                color = _shade(main, 0.7)
+            # 横向板缝：每 5 行压一档（风箱正面正面看得到几块拼板）
+            img.putpixel((x, y), (wd if y % 5 == 4 else wm) + (255,))
+    # 铜嘴：同心方环 3 圈（切角成八边形）+ 中心 2×2 黑孔。
+    # 用欧氏距离画圆在 16px 上会出 8 个凸点，远看像一朵金色小花（第一版实测），
+    # 切比雪夫距离 + 切角才是「机械法兰」的方硬感。
+    for y in range(16):
+        for x in range(16):
+            dx, dy = abs(x - 7.5), abs(y - 7.5)
+            r = max(dx, dy)
+            if r > 3.5 or dx + dy > 5.5:
+                continue                      # 5.5 切角：8×8 方环削掉四角，成八边形法兰
+            if r <= 0.5:
+                color = hole
+            elif r <= 1.5:
+                color = bd
+            elif r <= 2.5:
+                color = bm
+            else:
+                color = bl
             img.putpixel((x, y), color + (255,))
-    # 铜嘴同心圆
-    for y in range(16):
-        for x in range(16):
-            d = math.hypot(x - 7.5, y - 7.5)
-            if d <= 5.6:
-                if d <= 2.0:
-                    color = (30, 26, 24)
-                elif d <= 3.2:
-                    color = _shade(nozzle, 0.62)
-                elif d <= 4.6:
-                    color = nozzle
-                else:
-                    color = _shade(nozzle, 1.22)
-                img.putpixel((x, y), color + (255,))
+    # 固定铜嘴的 4 颗螺栓（在木板上，别压在铜嘴上）
+    for (x, y) in ((2, 2), (13, 2), (2, 13), (13, 13)):
+        img.putpixel((x, y), bl + (255,))
+    # 1px 外框压暗
     for i in range(16):
         for (x, y) in ((i, 0), (i, 15), (0, i), (15, i)):
-            img.putpixel((x, y), _shade(main, 0.6) + (255,))
+            img.putpixel((x, y), wd + (255,))
     return img
 
 
