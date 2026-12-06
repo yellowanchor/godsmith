@@ -45,6 +45,8 @@ public final class GodsmithConfig {
     public static final ModConfigSpec.IntValue TRUEFIRE_LAVA_USES;
     public static final ModConfigSpec.IntValue SLAG_CHANCE;
     public static final ModConfigSpec.IntValue REFINE_ADDITIVE_BONUS;
+    /** 回炉成功时附带产出言灵的概率（%）；言灵 = 词条强化的唯一货币。 */
+    public static final ModConfigSpec.IntValue ESSENCE_CHANCE;
 
     /* 装备锻造台（铁砧） */
     public static final ModConfigSpec.IntValue FORGE_ANVIL_CHANCE;
@@ -129,6 +131,11 @@ public final class GodsmithConfig {
         REFINE_ADDITIVE_BONUS = b
                 .comment("回炉时每一点「共享特性」降低多少个百分点失败率（最多计 2 点）")
                 .defineInRange("refineAdditiveBonus", 6, 0, 100);
+        ESSENCE_CHANCE = b
+                .comment("回炉成功时附带产出 1 个言灵（word_spirit）的概率（%）：言灵是词条强化的唯一货币",
+                        "0 = 关闭这条获取路径（此时言灵只能靠创造模式或数据包获得）",
+                        "回炉失败（出的是炉渣）不产出言灵")
+                .defineInRange("essenceChance", 20, 0, 100);
 
         b.comment("材料熔炉（docs/多方块结构.md §二·A）").push("furnace");
         TRUEFIRE_LAVA_USES = b

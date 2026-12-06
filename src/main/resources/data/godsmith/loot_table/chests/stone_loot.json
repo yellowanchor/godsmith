@@ -1,0 +1,35 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "godsmith:stone_inferior",
+          "weight": 40
+        },
+        {
+          "type": "minecraft:item",
+          "name": "godsmith:stone_common",
+          "weight": 26
+        },
+        {
+          "type": "minecraft:item",
+          "name": "godsmith:stone_superior",
+          "weight": 14
+        },
+        {
+          "type": "minecraft:item",
+          "name": "godsmith:stone_exquisite",
+          "weight": 5
+        },
+        {
+          "type": "minecraft:item",
+          "name": "godsmith:stone_ultimate",
+          "weight": 1
+        }
+      ]
+    }
+  ]
+}

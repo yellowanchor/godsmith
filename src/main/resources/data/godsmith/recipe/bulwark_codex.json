@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "minecraft:book"
+    },
+    {
+      "item": "minecraft:paper"
+    },
+    {
+      "item": "minecraft:paper"
+    },
+    {
+      "item": "godsmith:stone_superior"
+    }
+  ],
+  "result": {
+    "id": "godsmith:bulwark_codex",
+    "count": 1
+  }
+}

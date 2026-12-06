@@ -855,6 +855,117 @@ EN["message.godsmith.affix_upgrade_no_target"] = "No upgradable special affix on
 ZH["message.godsmith.codex.applied"] = "书灵化为言灵，写入了「%s」"
 EN["message.godsmith.codex.applied"] = "The codex speaks, granting %s"
 
+# ---------------------------------------------------------------- 合成配方（日程第 5 条，2026-12-06）
+# 口径：只给「已经实装的物品」补配方；尚未实装的 15 件装备（青铜剑/钢甲…）留给装备那条日程，
+# 清单里标「待实装」，不在这里凭空生成 —— 否则会生成指向不存在物品的配方（数据包报错、配方表静默丢条）。
+#
+# 三个机器方块：都要求「已有对应原版件 + 本模组材料」，让玩家先玩到原版再升级
+dump(DATA / "godsmith/recipe/material_furnace_core.json", {
+    "type": "minecraft:crafting_shaped",
+    "category": "misc",
+    "pattern": ["SSS", "SFS", "SBS"],
+    "key": {
+        "S": {"item": "minecraft:stone_bricks"},
+        "F": {"item": "minecraft:furnace"},
+        # 铁栏杆 = 成型后的观察窗，让配方本身就在提示「这台机器需要一扇能看火的窗」
+        "B": {"item": "minecraft:iron_bars"},
+    },
+    "result": {"id": "godsmith:material_furnace_core", "count": 1},
+})
+
+dump(DATA / "godsmith/recipe/forge_anvil.json", {
+    "type": "minecraft:crafting_shaped",
+    "category": "misc",
+    "pattern": ["III", " A ", "SSS"],
+    "key": {
+        "I": {"item": "minecraft:iron_block"},
+        # 原版铁砧是「入门砧」：用它在工作台上改造成带四槽的装备锻造台
+        "A": {"item": "minecraft:anvil"},
+        "S": {"item": "minecraft:stone_bricks"},
+    },
+    "result": {"id": "godsmith:forge_anvil", "count": 1},
+})
+
+dump(DATA / "godsmith/recipe/protection_charm.json", {
+    "type": "minecraft:crafting_shaped",
+    "category": "misc",
+    "pattern": ["GAG", "ALA", "GAG"],
+    "key": {
+        "G": {"item": "minecraft:gold_ingot"},
+        "A": {"item": "minecraft:amethyst_shard"},
+        "L": {"item": "minecraft:leather"},
+    },
+    "result": {"id": "godsmith:protection_charm", "count": 1},
+})
+
+# 书灵：书 + 纸×2 + 一颗对应档位的强化石（「把强化石的力量写成文字」）。
+# 特殊档（special，7 条）故意不给配方 —— 按设计只能从 boss 掉落 / 灵铸出（M2-C）。
+_CODEX_STONE = {
+    "common": "godsmith:stone_inferior",
+    "rare": "godsmith:stone_common",
+    "precious": "godsmith:stone_superior",
+    "epic": "godsmith:stone_exquisite",
+    "legendary": "godsmith:stone_ultimate",
+}
+_codex_recipes = 0
+for affix_id, rarity in sorted(AFFIX_RARITY.items()):
+    stone = _CODEX_STONE.get(rarity)
+    if stone is None:
+        continue  # special：boss 掉落，不合成
+    dump(DATA / f"godsmith/recipe/{affix_id}_codex.json", _shapeless([
+        {"item": "minecraft:book"},
+        {"item": "minecraft:paper"},
+        {"item": "minecraft:paper"},
+        {"item": stone},
+    ], f"godsmith:{affix_id}_codex"))
+    _codex_recipes += 1
+
+# ---------------------------------------------------------------- 强化石战利品（日程第 5 条）
+# 设计口径（docs/内容清单.md §二 材料表）：强化石是「战利品」，不是合成品 —— 所以做成
+# NeoForge 全局战利品修饰器：往原版箱子表里追加一张「强化石抽奖表」，权重按档位递减。
+# 注意：AddTableLootModifier 的 `table` 是 ResourceKey<Registries.LOOT_TABLE>；
+# 条件 LootTableIdCondition 只接受**单个** loot_table_id（不是数组），所以一个箱子表一个修饰器文件。
+dump(DATA / "godsmith/loot_table/chests/stone_loot.json", {
+    "type": "minecraft:chest",
+    "pools": [{
+        "rolls": 1,
+        "entries": [
+            {"type": "minecraft:item", "name": "godsmith:stone_inferior", "weight": 40},
+            {"type": "minecraft:item", "name": "godsmith:stone_common", "weight": 26},
+            {"type": "minecraft:item", "name": "godsmith:stone_superior", "weight": 14},
+            {"type": "minecraft:item", "name": "godsmith:stone_exquisite", "weight": 5},
+            {"type": "minecraft:item", "name": "godsmith:stone_ultimate", "weight": 1},
+        ],
+    }],
+})
+_STONE_CHESTS = {
+    "simple_dungeon": "地牢",
+    "abandoned_mineshaft": "废弃矿井",
+    "stronghold_library": "要塞图书馆",
+    "wooden_mansion": "林地府邸",
+    "ancient_city": "远古城市",
+    "end_city_treasure": "末地城",
+}
+for _chest in _STONE_CHESTS:
+    dump(DATA / f"godsmith/loot_modifiers/stone_loot_{_chest}.json", {
+        "type": "neoforge:add_table",
+        "conditions": [{
+            "condition": "neoforge:loot_table_id",
+            "loot_table_id": f"minecraft:chests/{_chest}",
+        }],
+        "table": "godsmith:chests/stone_loot",
+    })
+# 全局登记表：别的模组也可能往这里加条目，所以读旧 → 合并去重 → 写回（踩坑记录第 70 条）
+_glm_path = DATA / "neoforge/loot_modifiers/global_loot_modifiers.json"
+try:
+    _glm = json.loads(_glm_path.read_text(encoding="utf-8"))
+except Exception:
+    _glm = {"replace": False, "entries": []}
+_glm.setdefault("replace", False)
+_glm["entries"] = list(dict.fromkeys(
+    list(_glm.get("entries", [])) + [f"godsmith:stone_loot_{c}" for c in _STONE_CHESTS]))
+dump(_glm_path, _glm)
+
 # ---------------------------------------------------------------- 标签
 SWORDS = [
     "wooden_sword", "stone_sword", "iron_sword", "golden_sword",

@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "minecraft:book"
+    },
+    {
+      "item": "minecraft:paper"
+    },
+    {
+      "item": "minecraft:paper"
+    },
+    {
+      "item": "godsmith:stone_common"
+    }
+  ],
+  "result": {
+    "id": "godsmith:sure_grip_codex",
+    "count": 1
+  }
+}

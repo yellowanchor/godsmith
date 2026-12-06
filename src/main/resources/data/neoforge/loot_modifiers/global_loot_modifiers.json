@@ -1,0 +1,11 @@
+{
+  "replace": false,
+  "entries": [
+    "godsmith:stone_loot_simple_dungeon",
+    "godsmith:stone_loot_abandoned_mineshaft",
+    "godsmith:stone_loot_stronghold_library",
+    "godsmith:stone_loot_wooden_mansion",
+    "godsmith:stone_loot_ancient_city",
+    "godsmith:stone_loot_end_city_treasure"
+  ]
+}

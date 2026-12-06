@@ -17,6 +17,7 @@ import net.minecraft.world.Container;
 import net.minecraft.world.Containers;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ContainerData;
@@ -352,6 +353,24 @@ public class MaterialFurnaceCoreBlockEntity extends BlockEntity implements Conta
             output.grow(made.getCount());
         }
         this.setChanged();
+        // 回炉成功时按概率附带 1 个言灵（词条强化的唯一货币，设计见 docs/内容清单.md §4.7）。
+        // 为什么「掉在炉前」而不是塞产物槽：产物槽里这时正躺着回炉出来的精料，
+        // 一个槽塞不了两种物品。掉出来同时解决三件事——不覆盖产物、能看见「火花里蹦出言灵」、
+        // 不用处理「槽满了要不要丢」的边缘情况。
+        if (recipe.isRefine() && !slagged) {
+            int essenceChance = com.godsmith.config.GodsmithConfig.ESSENCE_CHANCE.get();
+            boolean gotEssence = essenceChance > 0 && this.level.random.nextInt(100) < essenceChance;
+            if (gotEssence && this.level instanceof ServerLevel dropLevel) {
+                ItemEntity drop = new ItemEntity(dropLevel,
+                        this.worldPosition.getX() + 0.5, this.worldPosition.getY() + 1.2,
+                        this.worldPosition.getZ() + 0.5,
+                        new ItemStack(com.godsmith.registry.ModItems.WORD_SPIRIT.get()));
+                drop.setDeltaMovement(0.0, 0.18, 0.0); // 轻轻蹦一下，不和精料叠在同一点
+                dropLevel.addFreshEntity(drop);
+                this.setChanged();
+            }
+            Godsmith.LOGGER.info("[回炉] 附带言灵={} 概率={}%", gotEssence, essenceChance);
+        }
         if (level instanceof ServerLevel serverLevel) {
             serverLevel.sendParticles(ParticleTypes.FLAME,
                     this.worldPosition.getX() + 0.5, this.worldPosition.getY() + 1.5, this.worldPosition.getZ() + 0.5,
