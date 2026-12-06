@@ -20,6 +20,8 @@ import re
 import sys
 import zipfile
 
+from PIL import Image
+
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 import recipe_audit as ra  # 复用「物品清单 + 来源」的唯一事实来源
@@ -37,6 +39,7 @@ for _cand in sorted((ROOT / "build/moddev/artifacts").glob("*client-extra*")):
         JAR = None
 
 _ICON_CACHE: dict[str, str | None] = {}
+_ICON_FRAMES: dict[str, int] = {}   # 每个图标来自几帧的动画贴图（1 = 静态）
 LOOT_INDEX: dict[str, str] = {}   # 由 build() 填充：物品 id → 战利品来源
 LANG_ZH: dict[str, str] = {}
 
@@ -109,6 +112,41 @@ def model_textures(ns: str, kind: str, path: str, depth: int = 0) -> list[str]:
     return out
 
 
+def single_frame(raw: bytes) -> tuple[bytes, int]:
+    """动画贴图 = 宽 16、高 16×N（再配一个同名 .mcmeta）。
+
+    整张直接塞进正方形 <img> 会被压成一条竖线，看上去「图标糊成一团」——
+    所以这里只裁一帧出来。挑哪一帧？取**与第 1 帧差异处于中位**的那帧：
+    取第 1 帧常常正好是「特效还没出现」的素模，取差异最大的那帧又常常是
+    最夸张的一瞬（星陨锭的色相循环会变成一条彩虹、灯面会整片发白）。
+    中位帧最接近「这物品平时看起来的样子」，同时特效也看得见。
+    帧数留给页面角标提示。
+    """
+    try:
+        img = Image.open(io.BytesIO(raw))
+        img.load()
+    except Exception:
+        return raw, 1
+    w, h = img.size
+    if w <= 0 or h <= w or h % w:
+        return raw, 1
+    frames = h // w
+    if frames < 2:
+        return raw, 1
+    base = img.crop((0, 0, w, w)).convert("RGBA").tobytes()
+    devs: list[tuple[int, int]] = []
+    for i in range(1, frames):
+        px = img.crop((0, i * w, w, (i + 1) * w)).convert("RGBA").tobytes()
+        # 逐字节比：RGBA 的 alpha 恒 255、差值恒 0，所以等价于只比 RGB
+        devs.append((sum(abs(a - b) for a, b in zip(px, base)), i))
+    devs.sort()
+    best_idx = devs[len(devs) // 2][1]
+    pick = img.crop((0, best_idx * w, w, (best_idx + 1) * w)).convert("RGBA")
+    buf = io.BytesIO()
+    pick.save(buf, "PNG")
+    return buf.getvalue(), frames
+
+
 def icon_b64(item_id: str) -> str | None:
     """物品图标：先找 item 贴图，再顺着模型链找，最后退回同名 block 贴图。"""
     if item_id in _ICON_CACHE:
@@ -123,17 +161,30 @@ def icon_b64(item_id: str) -> str | None:
                 break
     if raw is None:
         raw = tex_bytes(ns, f"block/{path}") or tex_bytes("godsmith", f"block/{path}")
+    frames = 1
+    if raw:
+        raw, frames = single_frame(raw)
     b64 = "data:image/png;base64," + base64.b64encode(raw).decode("ascii") if raw else None
     _ICON_CACHE[item_id] = b64
+    _ICON_FRAMES[item_id] = frames
     return b64
 
 
 def icon_tag(item_id: str, size: int = 32, title: str = "") -> str:
     b64 = icon_b64(item_id)
     label = html.escape(title or display_name(item_id))
+    frames = _ICON_FRAMES.get(item_id, 1)
+    # 悬停提示对所有尺寸都说明「这是动图」，否则读者会以为游戏里也不动
+    tip = label if frames <= 1 else f"{label}｜动画贴图 {frames} 帧（此处显示其中一帧）"
     if not b64:
-        return f'<span class="ph" title="{label}">?</span>'
-    return f'<img class="ico" src="{b64}" width="{size}" height="{size}" alt="{label}" title="{label}">'
+        return f'<span class="ph" title="{tip}">?</span>'
+    img = (f'<img class="ico" src="{b64}" width="{size}" height="{size}"'
+           f' alt="{label}" title="{tip}">')
+    if frames > 1 and size >= 34:
+        # 角标只给卡片头部的大图标：配方里 32px 的小图标加角标会糊成一团
+        return (f'<span class="ico-wrap">{img}'
+                f'<span class="anim" title="{tip}">{frames}帧</span></span>')
+    return img
 
 
 def display_name(item_id: str) -> str:
@@ -414,6 +465,10 @@ h2 { font-size:21px; margin:34px 0 12px; padding-bottom:6px; border-bottom:2px s
 h3 { font-size:15px; margin:0 0 8px; }
 .lead { color:var(--sub); margin:0 0 18px; }
 .ico { image-rendering: pixelated; vertical-align:middle; }
+.ico-wrap { position:relative; display:inline-block; line-height:0; }
+.anim { position:absolute; right:-6px; bottom:-5px; font-size:8px; line-height:10px;
+        padding:0 2px; border-radius:2px; background:#2f6fb3; color:#fff;
+        font-family:ui-monospace,Consolas,monospace; }
 .ph { display:inline-block; width:32px; height:32px; line-height:32px; text-align:center;
   background:var(--chip); color:var(--sub); border-radius:4px; font-size:12px; }
 .cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(290px,1fr)); gap:14px; }
@@ -639,6 +694,9 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
+
 
 
 
