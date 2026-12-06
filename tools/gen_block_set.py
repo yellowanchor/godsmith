@@ -73,13 +73,21 @@ FAMILIES = {
         "zh": "锈铁",
         "en": "Rusted Iron",
         # 参考原版 copper 的氧化色调：暗褐底 + 橙锈斑，不发光。
+        # 底色是「氧化的铁」而不是「土」：灰铁做主调，锈只出现在锈斑里。
+        # deep/mid 之间差 3~4 档是给噪声留层次，别拉太开（拉太开会变成花斑布）。
         "palette": {
-            "deep": (30, 20, 14),
-            "dark": (52, 34, 22),
-            "mid": (78, 50, 30),
-            "light": (108, 70, 42),
-            "accent": (162, 92, 48),
-            "grout": (24, 15, 10),
+            "deep": (38, 37, 40),
+            "dark": (54, 53, 58),
+            "mid": (70, 69, 74),
+            "light": (88, 87, 92),
+            "accent": (120, 84, 58),
+            "grout": (28, 27, 31),
+            # 锈斑三档：暗锈打边、中锈铺面、亮锈点高光
+            "rust": {
+                "dark": (92, 44, 22),
+                "mid": (128, 66, 30),
+                "light": (166, 96, 46),
+            },
         },
         "hardness": 5.0,
         "resistance": 6.0,
@@ -188,7 +196,43 @@ def _tone(v: float, pal) -> tuple:
     return pal["light"]
 
 
+def _fill_rusted(img: Image.Image, pal, rnd: random.Random) -> None:
+    """锈铁底：灰铁噪声 + 粗噪声遮罩的锈斑（锈斑边缘加深，斑内再分亮/中/暗）。"""
+    iron = _noise_field(rnd)
+    rust_mask = _value_noise(_rng("rust", pal["mid"]), cells=3)
+    for y in range(16):
+        for x in range(16):
+            base = _tone(iron[y][x], pal)
+            if rust_mask[y][x] > 0.56:
+                # 斑内按「离斑心多远」分档：越靠内越亮，边缘偏暗，
+                # 这样一坨锈看起来是鼓起来的，而不是平涂的一层色。
+                inner = (rust_mask[y][x] - 0.56) / 0.44
+                if inner > 0.62:
+                    base = _mix(pal["rust"]["mid"], pal["rust"]["light"], 0.45)
+                else:
+                    base = pal["rust"]["mid"]
+                # 斑边缘：四邻里只要有还没锈到的，就压成暗锈
+                for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                    nx2, ny2 = x + dx, y + dy
+                    if 0 <= nx2 < 16 and 0 <= ny2 < 16 and rust_mask[ny2][nx2] <= 0.56:
+                        base = pal["rust"]["dark"]
+                        break
+            img.putpixel((x, y), base + (255,))
+    # 少量深色凹坑：铁被蚀穿的针孔
+    for _ in range(4):
+        x, y = rnd.randrange(16), rnd.randrange(16)
+        img.putpixel((x, y), _shade(pal["deep"], 0.7) + (255,))
+
+
 def _fill_base(img: Image.Image, pal, rnd: random.Random) -> None:
+    """石质底：双频噪声 → 三档 + 少量深色小坑。
+
+    调色板里带 `rust` 的家族（锈铁）额外叠一层锈斑：锈斑用**粗**噪声（cells=3）取遮罩，
+    边缘 1px 压成暗锈，这样锈是「贴在铁上的一块块」，而不是把整张图染成橙色。
+    """
+    if "rust" in pal:
+        _fill_rusted(img, pal, rnd)
+        return
     """石质底：双频噪声 → 三档，再点 3 个极暗的小坑（原版石头的「脏点」）。"""
     field = _noise_field(rnd)
     for y in range(16):
@@ -234,7 +278,14 @@ def _bricks(img: Image.Image, pal, rnd: random.Random, brick_h: int = 4) -> None
             key = (y // brick_h, (x + offset) // brick_w)
             if key not in tone_cache:
                 r = brick_rng.random()
-                tone_cache[key] = pal["mid"] if r < 0.62 else _mix(pal["mid"], pal["light"], 0.55)
+                tone = pal["mid"] if r < 0.62 else _mix(pal["mid"], pal["light"], 0.55)
+                if "rust" in pal:
+                    # 每块砖的锈蚀程度不同：0.15 轻微、0.55 明显、0.9 几乎整块锈
+                    rust_amount = (abs(hash(key)) % 100) / 100.0
+                    tone = _mix(tone, pal["rust"]["mid"], 0.15 + 0.65 * rust_amount)
+                    if rust_amount > 0.75:
+                        tone = _mix(tone, pal["rust"]["light"], 0.30)
+                tone_cache[key] = tone
             tone = tone_cache[key]
             if y_in == 1:
                 tone = _mix(tone, pal["light"], 0.45)      # 上沿受光
@@ -257,6 +308,9 @@ def _tiles(img: Image.Image, pal, rnd: random.Random) -> None:
                 continue
             sample = field[(y // 4) * 4 % 16][(x // 4) * 4 % 16]
             tone = pal["mid"] if sample < 0.72 else _mix(pal["mid"], pal["light"], 0.75)
+            if "rust" in pal:
+                tile_rust = (abs(hash(((x // 4), (y // 4)))) % 100) / 100.0
+                tone = _mix(tone, pal["rust"]["mid"], 0.10 + 0.45 * tile_rust)
             if x % 4 == 1 or y % 4 == 1:
                 tone = _mix(tone, pal["light"], 0.35)
             if x % 4 == 3 or y % 4 == 3:
@@ -462,29 +516,30 @@ def _altar_top(color, rnd: random.Random) -> Image.Image:
 
 
 def _brazier_side(pal, rnd: random.Random) -> Image.Image:
-    """火盆侧面：竖着三块锈铁板 + 上下两圈箍 + 铆钉，靠明暗区分「盆沿/盆体/腿」三段。"""
+    """盆壁侧面：亮铁盆 + 上下两道箍 + 竖向铆钉。
+
+    第一版用了「整面暗铁 + 1px 深色描边」，配合整块实心方块，看起来像地上挖了个洞。
+    这里改成：底色偏亮、箍与铆钉是更亮的铁色、最外圈不描黑边，只在上下各压一道暗边。
+    """
     img = _img()
+    iron_dark = (44, 38, 33)
+    iron_mid = (78, 64, 52)
+    iron_light = (112, 92, 72)
     for y in range(16):
         for x in range(16):
-            # 横向分段：0-1 盆沿压暗，2-3 箍，4-12 盆体，13-15 底箍（模型里腿单独画）
-            if y <= 1:
-                color = pal["dark"]
-            elif y <= 3:
-                color = _mix(pal["mid"], pal["accent"], 0.45)
-            elif y <= 12:
-                color = pal["mid"] if (x // 4) % 2 == 0 else _mix(pal["mid"], pal["dark"], 0.35)
-            elif y <= 14:
-                color = _mix(pal["dark"], pal["accent"], 0.30)
+            # 竖向铁板：每 4 格一道 1px 接缝（4/9/14 列），其余是板面
+            seam = x % 5 == 4
+            band = y < 2 or y > 13          # 上下两道箍
+            if band:
+                base = iron_light if y in (2, 13) else iron_mid
+            elif seam:
+                base = _mix(iron_dark, iron_mid, 0.35)
             else:
-                color = pal["deep"]
-            img.putpixel((x, y), color + (255,))
-    # 板缝
-    for x in (4, 8, 12):
-        for y in range(4, 13):
-            img.putpixel((x, y), pal["deep"] + (255,))
-    # 铆钉
-    for cx, cy in ((2, 3), (13, 3), (2, 13), (13, 13)):
-        img.putpixel((cx, cy), _mix(pal["light"], (255, 220, 160), 0.45) + (255,))
+                base = _mix(iron_mid, iron_light, 0.45 + 0.25 * ((x * 7 + y * 3) % 5) / 5.0)
+            # 铆钉：箍上每 5 格一颗
+            if band and x % 5 == 2:
+                base = iron_light
+            img.putpixel((x, y), base + (255,))
     return img
 
 
@@ -718,83 +773,35 @@ ALTAR_ID = "forge_altar"
 
 
 BRAZIER_MODEL = {
-    "ambientocclusion": True,
+    # NeoForge 1.21.1 的 ExtendedBlockModelDeserializer 认这个字段（原版 1.21.4 才并入），
+    # 写在模型根节点上；火焰贴图四周是透明的，必须走 cutout，否则透明像素被画成黑块。
     "render_type": "minecraft:cutout",
     "textures": {
-        "particle": "godsmith:block/ember_brazier_top",
+        "particle": "godsmith:block/ember_brazier_side",
         "side": "godsmith:block/ember_brazier_side",
         "top": "godsmith:block/ember_brazier_top",
         "fire": "godsmith:block/ember_brazier_fire",
     },
     "elements": [
-        # 四条腿：1.5 宽、5 高，落在四角；底面略外撇，像支脚而不是方块柱
-        {"from": [2, 0, 2], "to": [4, 5, 4],
-         "faces": {"north": {"uv": [0, 8, 2, 16], "texture": "#side"},
-                   "east": {"uv": [0, 8, 2, 16], "texture": "#side"},
-                   "south": {"uv": [0, 8, 2, 16], "texture": "#side"},
-                   "west": {"uv": [0, 8, 2, 16], "texture": "#side"}}},
-        {"from": [12, 0, 2], "to": [14, 5, 4],
-         "faces": {"north": {"uv": [0, 8, 2, 16], "texture": "#side"},
-                   "east": {"uv": [0, 8, 2, 16], "texture": "#side"},
-                   "south": {"uv": [0, 8, 2, 16], "texture": "#side"},
-                   "west": {"uv": [0, 8, 2, 16], "texture": "#side"}}},
-        {"from": [2, 0, 12], "to": [4, 5, 14],
-         "faces": {"north": {"uv": [0, 8, 2, 16], "texture": "#side"},
-                   "east": {"uv": [0, 8, 2, 16], "texture": "#side"},
-                   "south": {"uv": [0, 8, 2, 16], "texture": "#side"},
-                   "west": {"uv": [0, 8, 2, 16], "texture": "#side"}}},
-        {"from": [12, 0, 12], "to": [14, 5, 14],
-         "faces": {"north": {"uv": [0, 8, 2, 16], "texture": "#side"},
-                   "east": {"uv": [0, 8, 2, 16], "texture": "#side"},
-                   "south": {"uv": [0, 8, 2, 16], "texture": "#side"},
-                   "west": {"uv": [0, 8, 2, 16], "texture": "#side"}}},
-        # 盆体：10 宽 5 高的桶，顶面用「炭」贴图
-        {"from": [3, 5, 3], "to": [13, 10, 13],
-         "faces": {"north": {"uv": [0, 5, 10, 10], "texture": "#side"},
-                   "east": {"uv": [0, 5, 10, 10], "texture": "#side"},
-                   "south": {"uv": [0, 5, 10, 10], "texture": "#side"},
-                   "west": {"uv": [0, 5, 10, 10], "texture": "#side"},
-                   "up": {"uv": [3, 3, 13, 13], "texture": "#top"},
-                   "down": {"uv": [0, 0, 10, 10], "texture": "#side"}}},
-        # 盆沿：比盆体大一圈，只做四段窄条，看起来是「翻边」而不是又一层方块
-        {"from": [2, 10, 2], "to": [14, 11, 5],
-         "faces": {"north": {"uv": [0, 2, 16, 3], "texture": "#side"},
-                   "east": {"uv": [0, 2, 3, 3], "texture": "#side"},
-                   "south": {"uv": [0, 2, 16, 3], "texture": "#side"},
-                   "west": {"uv": [0, 2, 3, 3], "texture": "#side"},
-                   "up": {"uv": [0, 0, 16, 3], "texture": "#top"},
-                   "down": {"uv": [0, 0, 16, 3], "texture": "#side"}}},
-        {"from": [2, 10, 11], "to": [14, 11, 14],
-         "faces": {"north": {"uv": [0, 2, 16, 3], "texture": "#side"},
-                   "east": {"uv": [0, 2, 3, 3], "texture": "#side"},
-                   "south": {"uv": [0, 2, 16, 3], "texture": "#side"},
-                   "west": {"uv": [0, 2, 3, 3], "texture": "#side"},
-                   "up": {"uv": [0, 0, 16, 3], "texture": "#top"},
-                   "down": {"uv": [0, 0, 16, 3], "texture": "#side"}}},
-        {"from": [2, 10, 5], "to": [5, 11, 11],
-         "faces": {"north": {"uv": [0, 2, 3, 3], "texture": "#side"},
-                   "east": {"uv": [0, 2, 6, 3], "texture": "#side"},
-                   "south": {"uv": [0, 2, 3, 3], "texture": "#side"},
-                   "west": {"uv": [0, 2, 6, 3], "texture": "#side"},
-                   "up": {"uv": [0, 0, 3, 6], "texture": "#top"},
-                   "down": {"uv": [0, 0, 3, 6], "texture": "#side"}}},
-        {"from": [11, 10, 5], "to": [14, 11, 11],
-         "faces": {"north": {"uv": [0, 2, 3, 3], "texture": "#side"},
-                   "east": {"uv": [0, 2, 6, 3], "texture": "#side"},
-                   "south": {"uv": [0, 2, 3, 3], "texture": "#side"},
-                   "west": {"uv": [0, 2, 6, 3], "texture": "#side"},
-                   "up": {"uv": [0, 0, 3, 6], "texture": "#top"},
-                   "down": {"uv": [0, 0, 3, 6], "texture": "#side"}}},
-        # 火焰：两片互相垂直的平面，双向渲染（cullface 不写，避免被剔除）
-        # 交叉火面：不是立方体，是两张零厚度的平面，只有朝 +/-z、+/-x 的四个面。
-        # y 从 9 起（盆口 11，火焰露在上面 9..15，看着是从炭床里烧出来而不是浮在半空）。
-        # render_type 必须是 cutout：贴图四周是透明的，用默认 solid 会渲染成黑框。
-        {"from": [4, 9, 8], "to": [12, 15, 8], "render_type": "minecraft:cutout",
-         "faces": {"north": {"uv": [0, 0, 16, 16], "texture": "#fire"},
-                   "south": {"uv": [0, 0, 16, 16], "texture": "#fire"}}},
-        {"from": [8, 9, 4], "to": [8, 15, 12], "render_type": "minecraft:cutout",
-         "faces": {"east": {"uv": [0, 0, 16, 16], "texture": "#fire"},
-                   "west": {"uv": [0, 0, 16, 16], "texture": "#fire"}}},
+        # 四条腿：外圈 2..4 / 12..14，高 0..6。腿细、留空多，侧面才看得出是「架子」
+        {"from": [2, 0, 2], "to": [4, 6, 4], "faces": {"up": {"uv": [0, 0, 2, 2], "texture": "#side"}, "down": {"uv": [0, 0, 2, 2], "texture": "#side"}, "north": {"uv": [0, 0, 2, 6], "texture": "#side"}, "south": {"uv": [14, 0, 16, 6], "texture": "#side"}, "east": {"uv": [14, 0, 16, 6], "texture": "#side"}, "west": {"uv": [0, 0, 2, 6], "texture": "#side"}}},
+        {"from": [12, 0, 2], "to": [14, 6, 4], "faces": {"up": {"uv": [14, 0, 16, 2], "texture": "#side"}, "down": {"uv": [14, 0, 16, 2], "texture": "#side"}, "north": {"uv": [14, 0, 16, 6], "texture": "#side"}, "south": {"uv": [0, 0, 2, 6], "texture": "#side"}, "east": {"uv": [0, 0, 2, 6], "texture": "#side"}, "west": {"uv": [14, 0, 16, 6], "texture": "#side"}}},
+        {"from": [2, 0, 12], "to": [4, 6, 14], "faces": {"up": {"uv": [0, 14, 2, 16], "texture": "#side"}, "down": {"uv": [0, 14, 2, 16], "texture": "#side"}, "north": {"uv": [0, 0, 2, 6], "texture": "#side"}, "south": {"uv": [14, 0, 16, 6], "texture": "#side"}, "east": {"uv": [14, 0, 16, 6], "texture": "#side"}, "west": {"uv": [0, 0, 2, 6], "texture": "#side"}}},
+        {"from": [12, 0, 12], "to": [14, 6, 14], "faces": {"up": {"uv": [14, 14, 16, 16], "texture": "#side"}, "down": {"uv": [14, 14, 16, 16], "texture": "#side"}, "north": {"uv": [14, 0, 16, 6], "texture": "#side"}, "south": {"uv": [0, 0, 2, 6], "texture": "#side"}, "east": {"uv": [0, 0, 2, 6], "texture": "#side"}, "west": {"uv": [14, 0, 16, 6], "texture": "#side"}}},
+        # 盆体下段：4..12 宽，6..9 高（比翻边窄 2px，形成收腰）
+        {"from": [4, 6, 4], "to": [12, 9, 12], "faces": {"up": {"uv": [4, 4, 12, 12], "texture": "#top"}, "down": {"uv": [0, 0, 16, 16], "texture": "#side"}, "north": {"uv": [0, 0, 16, 6], "texture": "#side"}, "south": {"uv": [0, 0, 16, 6], "texture": "#side"}, "east": {"uv": [0, 0, 16, 6], "texture": "#side"}, "west": {"uv": [0, 0, 16, 6], "texture": "#side"}}},
+        # 盆体上段：3..13 宽，9..10 高，比下段宽一圈
+        {"from": [3, 9, 3], "to": [13, 10, 13], "faces": {"up": {"uv": [3, 3, 13, 13], "texture": "#top"}, "down": {"uv": [0, 0, 16, 16], "texture": "#side"}, "north": {"uv": [0, 0, 16, 4], "texture": "#side"}, "south": {"uv": [0, 0, 16, 4], "texture": "#side"}, "east": {"uv": [0, 0, 16, 4], "texture": "#side"}, "west": {"uv": [0, 0, 16, 4], "texture": "#side"}}},
+        # 外翻边：2..14 的四条框，高 10..11，向外凸出 1px
+        {"from": [2, 10, 2], "to": [14, 11, 4], "faces": {"up": {"uv": [0, 0, 16, 2], "texture": "#side"}, "down": {"uv": [0, 0, 16, 2], "texture": "#side"}, "north": {"uv": [0, 0, 16, 4], "texture": "#side"}, "south": {"uv": [0, 0, 16, 4], "texture": "#side"}}},
+        {"from": [2, 10, 12], "to": [14, 11, 14], "faces": {"up": {"uv": [0, 14, 16, 16], "texture": "#side"}, "down": {"uv": [0, 14, 16, 16], "texture": "#side"}, "north": {"uv": [0, 0, 16, 4], "texture": "#side"}, "south": {"uv": [0, 0, 16, 4], "texture": "#side"}}},
+        {"from": [2, 10, 4], "to": [4, 11, 12], "faces": {"up": {"uv": [0, 0, 2, 16], "texture": "#side"}, "down": {"uv": [0, 0, 2, 16], "texture": "#side"}, "east": {"uv": [0, 0, 16, 4], "texture": "#side"}, "west": {"uv": [0, 0, 16, 4], "texture": "#side"}}},
+        {"from": [12, 10, 4], "to": [14, 11, 12], "faces": {"up": {"uv": [14, 0, 16, 16], "texture": "#side"}, "down": {"uv": [14, 0, 16, 16], "texture": "#side"}, "east": {"uv": [0, 0, 16, 4], "texture": "#side"}, "west": {"uv": [0, 0, 16, 4], "texture": "#side"}}},
+        # 炭床：4..12，顶面用炭贴图，坐在盆体上段里
+        {"from": [4, 10, 4], "to": [12, 11, 12], "faces": {"up": {"uv": [0, 0, 16, 16], "texture": "#top"}, "down": {"uv": [0, 0, 16, 16], "texture": "#top"}}},
+        # 火舌：两张零厚度平面，从炭面（y=11）烧到 15
+        {"from": [4, 11, 8], "to": [12, 15, 8], "faces": {"north": {"uv": [0, 0, 16, 16], "texture": "#fire"}, "south": {"uv": [0, 0, 16, 16], "texture": "#fire"}}},
+        {"from": [8, 11, 4], "to": [8, 15, 12], "faces": {"east": {"uv": [0, 0, 16, 16], "texture": "#fire"}, "west": {"uv": [0, 0, 16, 16], "texture": "#fire"}}},
     ],
 }
 

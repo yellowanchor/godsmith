@@ -52,8 +52,27 @@ public final class MaterialTooltipProbe {
                     lines.isEmpty() ? false : !lines.get(0).getString().equals("tooltip.godsmith.material.tier"),
                     lines.size() < 3 ? false : !lines.get(2).getString().startsWith("material.godsmith."));
             // 标签过滤谓词：F3+H 下的 "Item Tags:" / "Block Tags:" / 中文「方块标签」都要认成标题，
-            // 普通说明文字（比如我们的「特性：…」）不能被误判掉
-            Godsmith.LOGGER.info("[M2A] tag-filter item={} block={} zh={} entity={} lore={}",
+            // 普通说明文字（比如我们的「特性：…」）不能被误判掉。
+            //
+            // 火盆模型烘焙探针：方块模型只要有一个元素写错（字段名、UV、1.21.1 不认识的 render_type），
+            // 整份模型就会烘焙成空壳，游戏里表现为「看不见、点不中」。这里直接数烘焙出的 quad：
+            // quads=0 ⇒ 模型没烘出来（和「材质难看」是两件事）。
+            var brazierModel = minecraft.getModelManager().getModel(
+                    new net.minecraft.client.resources.model.ModelResourceLocation(
+                            net.minecraft.resources.ResourceLocation.parse("godsmith:ember_brazier"), ""));
+            int brazierQuads = brazierModel.getQuads(null, null,
+                    net.minecraft.util.RandomSource.create(42L),
+                    net.neoforged.neoforge.client.model.data.ModelData.EMPTY, null).size();
+            Godsmith.LOGGER.info("[M2B] brazier-model quads={} gui3d={}", brazierQuads, brazierModel.isGui3d());
+            var brazierState = com.godsmith.registry.ModBlocks.EMBER_BRAZIER.get().defaultBlockState();
+            var brazierTypes = brazierModel.getRenderTypes(brazierState,
+                    net.minecraft.util.RandomSource.create(42L),
+                    net.neoforged.neoforge.client.model.data.ModelData.EMPTY);
+            Godsmith.LOGGER.info("[M2B] brazier-rendertype cutout={} layers={}",
+                    brazierTypes.contains(net.minecraft.client.renderer.RenderType.cutout()),
+                    brazierTypes);
+
+        Godsmith.LOGGER.info("[M2A] tag-filter item={} block={} zh={} entity={} lore={}",
                     com.godsmith.client.TooltipTagFilter.isTagHeader("Item Tags:"),
                     com.godsmith.client.TooltipTagFilter.isTagHeader("Block Tags:"),
                     com.godsmith.client.TooltipTagFilter.isTagHeader("方块标签"),
