@@ -992,7 +992,10 @@ def preview_sheet():
     rows = max(1, (len(files) + per_row - 1) // per_row)
     sheet = Image.new("RGBA", (cell * per_row, cell * rows), (32, 34, 38, 255))
     for i, rel in enumerate(files):
-        tile = Image.open(ASSETS / rel).convert("RGBA").resize((16 * scale, 16 * scale), Image.NEAREST)
+        img = Image.open(ASSETS / rel).convert("RGBA")
+        if img.height > 16:                        # 动画贴图只取第 1 帧（否则会被压成一堆条纹）
+            img = img.crop((0, 0, 16, 16))
+        tile = img.resize((16 * scale, 16 * scale), Image.NEAREST)
         x = (i % per_row) * cell + pad
         y = (i // per_row) * cell + pad
         sheet.alpha_composite(tile, (x, y))
@@ -1231,26 +1234,70 @@ def earth_vein():
 # 做法：原版底图（石头/深板岩/下界岩/末地石）+ 同一张「矿脉团」掩码换色。
 # 为什么不给 24 个矿各画一张：矿脉形状应该统一（玩家靠「底图 + 颜色」认矿），
 # 每张只换颜色才能保证同一金属的主世界版与深板岩版看起来是同一族。
-ORE_MASK = [
-    "................",
-    "................",
-    "....cc......cc..",
-    "...cbb.....cbb..",
-    "...abb......bb..",
-    "...........ab...",
-    "..cc............",
-    ".cbb...cc...cc..",
-    ".abb..cbb..cbb..",
-    ".......abb..abb.",
-    "................",
-    "...cc......cc...",
-    "..cbb.....cbb...",
-    "..abb.....abb...",
-    "................",
-    "................",
-]
+# 每个矿按 id 确定性生成一套 16×16 矿脉形状：形状不同，才不会「24 种矿看起来是一个模子」。
+# 形状填好后按邻居关系再分三档明暗（左上亮 / 中间 / 右下暗），做出原版矿石那种凹凸感。
+ORE_SHAPE_CACHE = {}
 
-# 矿 id → (底图, 颜色键)；颜色键先在 METAL 里找，找不到再用 ORE_SPECIAL_COLORS
+
+def _ore_shape(key):
+    """同一个 id 永远得到同一张形状（random 用 id 做种子），改配色不影响形状。"""
+    if key in ORE_SHAPE_CACHE:
+        return ORE_SHAPE_CACHE[key]
+    rnd = random.Random(sum((index + 1) * ord(ch) for index, ch in enumerate(key)))
+    filled = [[False] * 16 for _ in range(16)]
+    # 矿团用「小椭圆块」画，而不是逐像素拼——椭圆块内部才有像素能画成受光/背光两档，
+    # 一眼看过去才有原版矿石那种「鼓起来」的凹凸感；纯像素簇只能得到一圈描边。
+    anchors = [(2.9, 2.9), (9.6, 2.6), (4.6, 7.6), (11.4, 7.4), (2.6, 11.6), (9.4, 11.4)]
+    chosen = [a for a in anchors if rnd.random() > 0.18] or anchors[:4]
+    if len(chosen) < 4:
+        chosen = anchors[:4]
+    for ax, ay in chosen:
+        radius = rnd.uniform(1.9, 2.5)
+        radius_y = radius * rnd.choice((0.72, 0.85, 1.0, 1.15))
+        cx = ax + rnd.uniform(-0.5, 0.5)
+        cy = ay + rnd.uniform(-0.5, 0.5)
+        for y in range(16):
+            for x in range(16):
+                dx = (x + 0.5 - cx) / radius
+                dy = (y + 0.5 - cy) / radius_y
+                if dx * dx + dy * dy <= 1.0:
+                    filled[y][x] = True
+    # 再撒 1~2 颗紧贴矿团的小矿粒，避免六个椭圆排得太规整
+    for _ in range(rnd.choice((1, 2, 2))):
+        x, y = rnd.randrange(1, 15), rnd.randrange(1, 15)
+        if not filled[y][x]:
+            for ox, oy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                if filled[y + oy][x + ox]:
+                    filled[y][x] = True
+                    break
+
+    rows = []
+    for y in range(16):
+        for_row = []
+        for x in range(16):
+            if not filled[y][x]:
+                for_row.append(".")
+                continue
+            # 只要四邻有空位就算「边缘」——边缘画深色描边，矿团才会像一块块嵌进石头里的矿石，
+            # 而不是糊成一片的浅色斑；原版矿石用的也是这个思路（深边 + 内部亮）。
+            edge = False
+            for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                nx, ny = x + dx, y + dy
+                if not (0 <= nx < 16 and 0 <= ny < 16) or not filled[ny][nx]:
+                    edge = True
+                    break
+            if edge:
+                for_row.append("a")
+                continue
+            # 内部像素：正上方两格之内还有矿脉的，说明它靠近受光的顶面，给最亮的一档
+            lit = y >= 2 and filled[y - 2][x]
+            for_row.append("c" if lit else "b")
+        rows.append("".join(for_row))
+    ORE_SHAPE_CACHE[key] = rows
+    return rows
+
+
+# 矿 id → (底图, 颜色键)；颜色键先在 EXTRA_METAL_COLORS 里找，找不到再用 tin 的默认色
 ORE_TEXTURES = {
     "bauxite_ore": ("stone", "aluminium"),
     "deepslate_bauxite_ore": ("deepslate", "aluminium"),
@@ -1301,29 +1348,58 @@ def _base_luminance(img):
 
 def _ore_palette(color, base_img):
     """
-    生成矿脉三档色：先提高饱和度（暗灰金属在灰石头上会「糊」成一片），
-    再保证与底图亮度差 ≥ 62，避免「钨矿贴在深板岩上看不见」这类低对比度问题。
+    矿脉三档色：
+    - 先按 1.28 提饱和度，让暗灰金属不和灰石头糊在一起；
+    - 亮度只做温和的提亮/压暗（系数夹在 0.68~1.45）。第一版把系数一路推到 2.6
+      去凑「亮度差 ≥62」，结果深板岩上的矿全变成白色团块，看不出是什么金属；
+    - 三档分别是：左上亮边（受光）/ 中间本色 / 右下暗边（背光）。
     """
     lum = _luminance(color)
-    # 以自身亮度为轴放大色差：越灰的颜色被拉得越有颜色感
-    boosted = tuple(max(0, min(255, int(lum + (c - lum) * 1.35))) for c in color)
+    boosted = tuple(max(0, min(255, int(lum + (c - lum) * 1.28))) for c in color)
     base_lum = _base_luminance(base_img)
+    target = 52.0 if base_lum < 110 else -46.0      # 暗底提亮、亮底压暗
     factor = 1.0
-    step = 0.06 if _luminance(boosted) >= base_lum else -0.06
-    while abs(_luminance(_shade(boosted, factor)[:3]) - base_lum) < 62 and 0.35 < factor < 2.6:
+    step = 0.05 if target > 0 else -0.05
+    for _ in range(24):                              # 最多 24 步，够不着也停，系数靠夹取兜底
+        if abs(_luminance(_shade(boosted, factor)[:3]) - base_lum) >= abs(target):
+            break
         factor += step
+    factor = max(0.68, min(1.45, factor))
+    # 浅色金属（银/铂/白锡）如果直接把本色当中间色，受光档会顶到纯白、看起来就是个白斑，
+    # 所以先把浅色的中间色压到 0.86，让「亮档」还有提亮空间。
+    if _luminance(boosted) > 175:
+        factor *= 0.86
     adjusted = _shade(boosted, factor)[:3]
     return {
         ".": (0, 0, 0, 0),
-        "a": _shade(adjusted, 0.55),
-        "b": adjusted + (255,),
-        "c": _shade(adjusted, 1.30),
+        "a": _shade(adjusted, 0.74),        # 边缘：稍深的描边，做出"嵌进石头"的轮廓
+        "b": adjusted + (255,),             # 内部：本色
+        "c": _shade(adjusted, 1.26),        # 内部受光面：比本色亮一档
     }
 
 
-def _draw_ore(img, palette, mask=ORE_MASK):
+def _draw_ore(img, palette, shape):
+    """
+    先给矿团外圈压暗一圈石头（halo），再画矿脉三档色。
+    原版矿石都有这圈影子，没有它矿看起来是「浮」在贴图上的贴纸，而不是嵌在石头里。
+    """
     px = img.load()
-    for y, row in enumerate(mask):
+    for y in range(16):
+        for x in range(16):
+            if shape[y][x] != ".":
+                continue
+            near = False
+            for dy in (-1, 0, 1):
+                for dx in (-1, 0, 1):
+                    nx, ny = x + dx, y + dy
+                    if 0 <= nx < 16 and 0 <= ny < 16 and shape[ny][nx] != ".":
+                        near = True
+                        break
+                if near:
+                    break
+            if near:
+                px[x, y] = _shade(px[x, y][:3], 0.74)
+    for y, row in enumerate(shape):
         for x, ch in enumerate(row):
             if ch == ".":
                 continue
@@ -1331,12 +1407,12 @@ def _draw_ore(img, palette, mask=ORE_MASK):
 
 
 def ore_blocks():
-    """普通矿 20 个（含 5 个深板岩变体与锡矿 2 个）。"""
+    """普通矿 20 个（含 5 个深板岩变体与锡矿 2 个），每个矿一套自己的形状。"""
     colors = dict(EXTRA_METAL_COLORS)
     colors["tin"] = (184, 196, 200)
     for ore_id, (base_name, color_key) in ORE_TEXTURES.items():
         img = vanilla_texture(f"block/{base_name}.png")
-        _draw_ore(img, _ore_palette(colors[color_key], img))
+        _draw_ore(img, _ore_palette(colors[color_key], img), _ore_shape(ore_id))
         save(img, f"block/{ore_id}.png")
 
 
@@ -1351,56 +1427,73 @@ def _scaled(color, factor):
     return tuple(max(0, min(255, int(c * factor))) for c in color[:3])
 
 
-# 六个矿团的中心，与 ORE_MASK 里六团的位置一一对应（写死坐标，保证每次生成完全一致）
-DIVINE_CENTERS = [(4, 3), (11, 3), (5, 8), (11, 8), (5, 13), (11, 13)]
 DIVINE_FRAMES = 8
 
 
-def _star_frames(base, light, mid, dark, spark):
+def _shape_pixels(shape):
+    return [(x, y) for y, row in enumerate(shape) for x, ch in enumerate(row) if ch != "."]
+
+
+def _spark_anchors(shape, count):
+    """从矿脉形状里均匀挑几个像素当「闪光点」，保证闪在矿上而不是旁边的石头上。"""
+    pixels = _shape_pixels(shape)
+    if not pixels:
+        return []
+    step = max(1, len(pixels) // count)
+    return pixels[::step][:count]
+
+
+def _shaded_palette(light, mid, dark, t):
+    """天地造物矿的明暗三档：t 是动画强度 0~1。"""
+    return {
+        ".": (0, 0, 0, 0),
+        "a": _mix_rgb(dark, mid, 0.15 + 0.25 * t) + (255,),
+        "b": _mix_rgb(mid, light, 0.10 + 0.35 * t) + (255,),
+        "c": _mix_rgb(light, (255, 255, 255), 0.10 + 0.30 * t) + (255,),
+    }
+
+
+def _star_frames(base, light, mid, dark, spark, shape):
     """
-    星辰矿：参考原版「下界之星」——白到发蓝的晶体，六团各有一颗会闪的十字星。
-    十字星按相位错开，所以同一帧里不会六颗一起亮（那样像贴了六个灯泡）。
+    星辰矿：参考原版「下界之星」——白到发蓝的晶体，矿脉上几颗按相位错开的十字闪。
     """
     frames = []
+    anchors = _spark_anchors(shape, 6)
     for frame in range(DIVINE_FRAMES):
         img = base.copy()
         phase = frame / DIVINE_FRAMES * math.tau
-        pulse = 0.84 + 0.24 * (0.5 + 0.5 * math.cos(phase))
-        _draw_ore(img, {
-            ".": (0, 0, 0, 0),
-            "a": _scaled(dark, 0.92 + 0.16 * pulse) + (255,),
-            "b": _mix_rgb(mid, light, 0.15 + 0.30 * pulse) + (255,),
-            "c": _mix_rgb(light, spark, 0.35 + 0.35 * pulse) + (255,),
-        })
+        pulse = 0.55 + 0.45 * (0.5 + 0.5 * math.cos(phase))
+        _draw_ore(img, _shaded_palette(light, mid, dark, pulse), shape)
         px = img.load()
-        for index, (cx, cy) in enumerate(DIVINE_CENTERS):
+        for index, (cx, cy) in enumerate(anchors):
             glow = math.sin(phase * 2 + index * 1.1)
             px[cx, cy] = spark + (255,)
             if glow > 0.35:
                 for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                    px[cx + dx, cy + dy] = _scaled(spark, 0.85) + (255,)
+                    if 0 <= cx + dx < 16 and 0 <= cy + dy < 16:
+                        px[cx + dx, cy + dy] = _scaled(spark, 0.85) + (255,)
             if glow > 0.82:
                 for dx, dy in ((1, 1), (-1, -1), (1, -1), (-1, 1)):
-                    px[cx + dx, cy + dy] = _scaled(light, 0.95) + (255,)
+                    if 0 <= cx + dx < 16 and 0 <= cy + dy < 16:
+                        px[cx + dx, cy + dy] = _mix_rgb(light, spark, 0.6) + (255,)
         frames.append(img)
     return frames
 
 
-def _earth_vein_frames(base, light, mid, dark, spark):
+def _earth_vein_frames(base, light, mid, dark, spark, shape):
     """
-    地脉矿：矿团向外拉出裂缝，裂缝芯是暗的、两侧岩壁被透出的光染亮。
-    裂缝长度随帧伸缩（0→3 格），看起来像地底在裂开又合上。
+    地脉矿：矿脉之下有裂缝，裂缝随帧伸缩、缝壁渗光；矿脉本身压在最上层。
+    （第一版裂缝画在矿脉上面、每条 4 格，整块变成蛛网把矿盖住了，已改成"先裂缝、后矿脉"）
     """
     frames = []
+    anchors = _spark_anchors(shape, 4)
     for frame in range(DIVINE_FRAMES):
         img = base.copy()
         breathe = 0.5 - 0.5 * math.cos(frame / DIVINE_FRAMES * math.tau)
         px = img.load()
-        # ① 先画裂缝（矿脉之下）：每团向外两条短裂缝，长度 1~2 格随帧伸缩。
-        #    第一版把裂缝画在矿脉上面、每团三条四格长，结果整块变成「蛛网」把矿盖住了。
         crack_core = _mix_rgb(dark, (28, 20, 14), 0.55)
-        for index, (cx, cy) in enumerate(DIVINE_CENTERS):
-            outward = math.atan2(cy - 7.5, cx - 7.5)  # 由图心指向该团，裂缝朝外加宽
+        for cx, cy in anchors:
+            outward = math.atan2(cy - 7.5, cx - 7.5)
             for ray in (-0.7, 0.7):
                 angle = outward + ray
                 length = 1 + int(round(breathe))
@@ -1413,36 +1506,25 @@ def _earth_vein_frames(base, light, mid, dark, spark):
                     for ox, oy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
                         nx, ny = x + ox, y + oy
                         if 0 <= nx < 16 and 0 <= ny < 16:
-                            px[nx, ny] = _mix_rgb(px[nx, ny][:3], mid, 0.22 + 0.25 * breathe) + (255,)
-        # ② 再画矿脉（盖在裂缝上），整体随「裂开程度」变亮
-        _draw_ore(img, {
-            ".": (0, 0, 0, 0),
-            "a": _mix_rgb(dark, mid, 0.18) + (255,),
-            "b": _mix_rgb(mid, light, 0.10 + 0.20 * breathe) + (255,),
-            "c": _mix_rgb(light, spark, 0.25 + 0.30 * breathe) + (255,),
-        })
-        # ③ 地脉深处的绿光点：只有「裂得最开」的那两帧亮
+                            px[nx, ny] = _mix_rgb(px[nx, ny][:3], mid, 0.18 + 0.25 * breathe) + (255,)
+        _draw_ore(img, _shaded_palette(light, mid, dark, 0.35 + 0.45 * breathe), shape)
         if breathe > 0.72:
-            for cx, cy in DIVINE_CENTERS[1:4:2]:
+            for cx, cy in anchors[:2]:
                 px[cx, cy] = spark + (255,)
         frames.append(img)
     return frames
 
 
-def _true_fire_frames(base, light, mid, dark, spark):
-    """真火团：整体「烧红-暗下去」的呼吸 + 两粒从矿团往上飘的火星。"""
+def _true_fire_frames(base, light, mid, dark, spark, shape):
+    """真火团：整体「烧红-暗下去」的呼吸 + 两粒从矿脉往上飘的火星。"""
     frames = []
+    anchors = _spark_anchors(shape, 2)
     for frame in range(DIVINE_FRAMES):
         img = base.copy()
-        heat = 0.70 + 0.30 * (0.5 + 0.5 * math.cos(frame / DIVINE_FRAMES * math.tau))
-        _draw_ore(img, {
-            ".": (0, 0, 0, 0),
-            "a": _mix_rgb(dark, mid, 0.22 + 0.32 * heat) + (255,),
-            "b": _mix_rgb(mid, light, 0.12 + 0.45 * heat) + (255,),
-            "c": _mix_rgb(light, spark, 0.28 + 0.60 * heat) + (255,),
-        })
+        heat = 0.55 + 0.45 * (0.5 + 0.5 * math.cos(frame / DIVINE_FRAMES * math.tau))
+        _draw_ore(img, _shaded_palette(light, mid, dark, heat), shape)
         px = img.load()
-        for index, (cx, cy) in enumerate((DIVINE_CENTERS[0], DIVINE_CENTERS[3])):
+        for index, (cx, cy) in enumerate(anchors):
             rise = (frame + index * 4) % DIVINE_FRAMES
             x = cx + (1 if index else -1)
             y = cy - rise // 2
@@ -1453,25 +1535,25 @@ def _true_fire_frames(base, light, mid, dark, spark):
     return frames
 
 
-def _primordial_frames(base, light, mid, dark, spark):
-    """原初矿：矿团内部像液态金属一样在转，另有两颗绕圈旋转的亮点。"""
+def _primordial_frames(base, light, mid, dark, spark, shape):
+    """原初矿：矿脉内部像液态金属一样绕着图心转，另有两颗绕圈的亮点。"""
     frames = []
     for frame in range(DIVINE_FRAMES):
         img = base.copy()
         px = img.load()
         swirl_phase = frame / DIVINE_FRAMES * math.tau
-        for y, row in enumerate(ORE_MASK):
+        for y, row in enumerate(shape):
             for x, ch in enumerate(row):
                 if ch == ".":
                     continue
                 ang = math.atan2(y - 7.5, x - 7.5)
                 swirl = 0.5 + 0.5 * math.sin(ang * 2 + swirl_phase)
                 if ch == "a":
-                    px[x, y] = _mix_rgb(dark, mid, 0.18 + 0.50 * swirl) + (255,)
+                    px[x, y] = _mix_rgb(dark, mid, 0.15 + 0.45 * swirl) + (255,)
                 elif ch == "b":
-                    px[x, y] = _mix_rgb(mid, light, 0.12 + 0.45 * swirl) + (255,)
+                    px[x, y] = _mix_rgb(mid, light, 0.10 + 0.40 * swirl) + (255,)
                 else:
-                    px[x, y] = _mix_rgb(light, spark, 0.22 + 0.55 * swirl) + (255,)
+                    px[x, y] = _mix_rgb(light, spark, 0.20 + 0.50 * swirl) + (255,)
         for k in (0, 1):
             a = swirl_phase + k * math.pi
             x = int(round(7.5 + math.cos(a) * 5.0))
@@ -1484,8 +1566,8 @@ def _primordial_frames(base, light, mid, dark, spark):
 
 def divine_ores():
     """
-    天地造物矿 4 个：不只是换色，每个自带一套 8 帧循环动画（动画贴图 = 高 16×8 的 PNG + 同名 .mcmeta）。
-    模型不用改（block/cube_all 指向这张图即可），客户端自动逐帧播放。
+    天地造物矿 4 个：每个有自己的矿脉形状 + 8 帧循环动画
+    （动画贴图 = 高 16×8 的 PNG + 同名 .mcmeta，模型不用改）。
     """
     builders = {
         "star_ore": _star_frames,
@@ -1495,7 +1577,7 @@ def divine_ores():
     }
     for ore_id, (base_name, light, mid, dark, spark) in DIVINE_ORE_TEXTURES.items():
         base = vanilla_texture(f"block/{base_name}.png")
-        frames = builders[ore_id](base, light, mid, dark, spark)
+        frames = builders[ore_id](base, light, mid, dark, spark, _ore_shape(ore_id))
         save_animated(frames, f"block/{ore_id}.png", frametime=4)
 
 
@@ -1513,7 +1595,6 @@ def divine_ore_preview():
     path.parent.mkdir(parents=True, exist_ok=True)
     sheet.save(path)
     print(f"  + {path.relative_to(ROOT)}")
-
 
 
 def save_animated(frames, relative_path: str, frametime: int = 2):
