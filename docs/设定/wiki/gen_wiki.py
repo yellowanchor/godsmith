@@ -436,11 +436,11 @@ BOSSES = [
 
 SECTIONS = []
 
-def add(sid, title, sub, cards=None, article=None, hero=None):
+def add(sid, title, sub, cards=None, article=None, hero=None, lede=""):
     """article 非空 = 图文长文分区（不渲染卡片网格）；hero = (图片路径, 图注)。"""
     SECTIONS.append(dict(id=sid, title=title, sub=sub,
                          cards=[c for c in (cards or []) if c],
-                         article=article, hero=hero))
+                         article=article, hero=hero, lede=lede))
 
 NAMES.append(card("装备品质七档",
                    "劣质 → 普通 → 耐用 → 优品 → 精良 → 史诗 → 传说。品质只决定两件事：容得下几条习性（词条）、保底从哪一档起。",
@@ -530,7 +530,30 @@ blocks += [card(nm, "光照 " + lv + "。灯面有动效：一圈光从中心往
 WORK_DECOR = {"seal_block", "display_pedestal", "catalyst_basin", "forge_bellows",
               "mold_rack", "quenching_basin", "anvil_stand", "forge_banner"}
 blocks += [card(nm, d, ["装饰"], kind="block", ident=i) for i, nm, d in DECOR if i not in WORK_DECOR]
-blocks += [card(nm, where, ["自然", "世界生成"], kind="block", ident=i) for i, nm, where, kind in NATURE]
+NATURE_LORE = {
+    "star_ore": "冷壳里那块初忆的矿脉：挖开它，里面是一颗会往上飘的星。",
+    "true_fire_ore": "炉膛里没熄的那口火结成了矿——它还记得自己烧过什么。",
+    "primordial_ore": "世界成形之前就在的那块铁，火够不到，所以谁也问不动它。",
+    "earth_vein_ore": "砧面被压了几十亿年的那一层，压出了一条还在跳的脉。",
+    "stardust_cluster": "冷壳上结的星尘，敲碎时掉下来的就是掌中星辰。",
+    "thunder_crystal": "雷暴天被引雷针钉住的电，在石头上结了晶。",
+    "void_crystal": "断口里长出来的晶体——看一眼，像是被什么看回来。",
+    "ice_crystal": "冰刺之地里，水想往上长的那一下被冻住，成了晶。",
+    "sea_crystal": "深海石缝里长出的结晶，像被水泡软了的光。",
+    "bone_crystal": "远古城市库房里的抄本与遗骸，压了几百年，结成了晶。",
+    "stardust_moss": "铺在冷壳上的薄苔，踩一脚会浮起细碎的星点。",
+    "frost_grass": "冰刺之地唯一还活着的东西，一夜长一寸，天亮就冻住。",
+    "sea_tendril": "深海海底随水流摆动的须状植物，摸上去是暖的。",
+    "thunder_vine": "攀着云台往上长的藤，雷雨天会自己亮起来。",
+    "void_mycelium": "断口边缘爬着的菌丝：碰到它，你会忘记自己刚才要去哪儿。",
+    "ember_bloom": "熔池边上开的花，花瓣是还没冷透的灰。",
+    "stardust_sand": "冷壳风化成的沙，抓一把会漏出星点。",
+    "ember_ash": "烧过头的灰，握在手里还有一点温。",
+    "frost_soil": "冻了几百年的土，挖开下面还是冰。",
+    "abyss_sand": "深海的沙，压得很实，踩上去没有声音。",
+}
+blocks += [card(nm, NATURE_LORE.get(i, where), ["自然", "世界生成"], kind="block", ident=i, note=where)
+           for i, nm, where, kind in NATURE]
 add("block", "方块", "自然生成、九家族建材、灯与装饰。会干活的那批在下一页「工作方块」。", blocks)
 
 # ===== 工作方块：机器、祭坛、台面 =====
@@ -573,7 +596,12 @@ for i, nm, d, _tags in MACHINE:
 for i, nm, d in DECOR:
     if i in WORK_DECOR:
         work.append(card(nm, WORK_DESC.get(i, d), WORK_TAGS.get(i, ["工序"]), kind="block", ident=i))
-add("work", "工作方块", "能右键、能放东西、会干活的那一类：机器、祭坛、台面、封印。", work)
+WORK_LEDE = (
+    '<p class="lede">世界里没有七台机器，只有<b>同一个炉子在不同位置上换问法</b>。所以这里的东西按用途分三组：'
+    '问它（材料熔炉、锻造铁砧、重塑台）、把它叫回来（锻造祭坛、钥匙孔、战旗柱、封印块），'
+    '以及给这些事垫场子的台面（催化池、风箱、模具架、淬火池、铁砧座、展示台、工坊旗）。'
+    '没有一样是为「多一个机器」而存在的——每一样都对应一句已经写进设定的话。</p>')
+add("work", "工作方块", "能右键、能放东西、会干活的那一类：机器、祭坛、台面、封印。", work, lede=WORK_LEDE)
 
 bosses = [card(nm, d, [fan, "血量 " + hp, site], kind="block", ident=fam + "_bricks", note=drop) for _, nm, fan, hp, site, fam, d, drop in BOSSES]
 add("boss", "七位半成品", "同一件作品的七份草稿：越晚越强，新稿只会更晚更强。每处工地世界里只生成一座，全部在出生点外一万格之内。图标暂用各处的工地建材。", bosses)
@@ -639,6 +667,8 @@ nav = "".join('<a href="#%s">%s%s</a>' % (s["id"], esc(s["title"]),
 body = []
 for s in SECTIONS:
     head = '<header class="sec"><h2>%s</h2><p>%s</p></header>' % (esc(s["title"]), esc(s["sub"]))
+    if s.get("lede"):
+        head += '<div class="lede-wrap">%s</div>' % s["lede"]
     if s.get("article"):
         src, cap = s["hero"]
         hero = ('<figure class="hero"><img src="%s" alt="%s"><figcaption>%s</figcaption></figure>'
@@ -742,6 +772,11 @@ figure.hero figcaption{padding:10px 16px;font-size:12.5px;color:var(--dim2);bord
 .prose b{color:#ffcf9a;font-weight:600}
 .prose .pull{margin:40px auto 6px;max-width:52ch;text-align:center;font-size:19px;letter-spacing:.08em;
   color:#ffcf9a;padding:20px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+
+.lede-wrap{max-width:88ch;margin:0 0 30px;padding:18px 22px;border-left:2px solid var(--line2);
+  background:linear-gradient(90deg,#2a1a1044,transparent 85%)}
+.lede-wrap .lede{margin:0;font-size:15.5px;line-height:1.9;color:#d8c4ac}
+.lede-wrap b{color:#ffcf9a;font-weight:600}
 
 .term{display:flex;align-items:center;justify-content:center;width:48px;height:48px;
   font-size:26px;line-height:1;color:#ffcf9a;letter-spacing:0;
