@@ -27,6 +27,7 @@ TEX = ROOT / "src/main/resources/assets/godsmith/textures"
 # 3D（elements）物品的预渲染图，由 render_item3d.py 生成；有图就优先用它
 RENDER = ROOT / "docs/设定/wiki/render"
 RENDERED = []   # 本次用到了哪些 3D 预渲染图（用于给卡片加「3D」角标）
+ANIMATED = []   # 本次用了哪些动态竖条（用于统计与角标）
 OUT = ROOT / "docs/设定/wiki/index.html"
 
 lang = json.loads(io.open(LANG, encoding="utf-8").read())
@@ -50,54 +51,110 @@ TIERS = {
 }
 
 # ---------- 图标 ----------
-def _median_frame(png_path):
-    """动画贴图（宽 16 × 高 16N）取与首帧差异居中的那一帧，避免彩虹/全白瞬间。"""
+def _open(png_path):
     from PIL import Image
-    im = Image.open(png_path).convert("RGBA")
+    return Image.open(png_path).convert("RGBA")
+
+
+def _frames_of(png_path):
+    """动画贴图 = 宽 16 × 高 16N 的竖条；返回 (整张图, 帧数)。"""
+    im = _open(png_path)
     w, h = im.size
-    if h <= w or h % w:
+    if h > w and h % w == 0:
+        return im, h // w
+    return im, 1
+
+
+def _frametime_ticks(png_path):
+    """读同名 .mcmeta 的 frametime（单位：刻，默认 1）。没有 mcmeta 就不算动画。"""
+    meta = Path(str(png_path) + ".mcmeta")
+    if not meta.is_file():
+        return 0
+    try:
+        data = json.loads(meta.read_text(encoding="utf-8"))
+    except Exception:
+        return 0
+    anim = data.get("animation", {}) if isinstance(data, dict) else {}
+    return int(anim.get("frametime", 1) or 1)
+
+
+def _median_frame(png_path):
+    """动画贴图取与首帧差异居中的那一帧，避免彩虹/全白瞬间。"""
+    im, n = _frames_of(png_path)
+    if n == 1:
         return im
-    n = h // w
+    w = im.width
     frames = [im.crop((0, i * w, w, (i + 1) * w)) for i in range(n)]
     base = frames[0].tobytes()
     scored = sorted(((sum(abs(a - b) for a, b in zip(f.tobytes(), base)), i) for i, f in enumerate(frames)))
     return frames[scored[len(scored) // 2][1]]
 
-_cache = {}
-def icon_uri(kind, ident):
-    """返回 data URI；找不到返回 None（调用方用占位符）。"""
-    if not ident:
-        return None
-    ck = (kind, ident)
-    if ck in _cache:
-        return _cache[ck]
-    if kind == "item":
-        rp = RENDER / (ident + ".png")
-        if rp.is_file():
-            _cache[ck] = _data_uri(rp)
-            RENDERED.append(ident)
-            return _cache[ck]
-    names = [ident, ident + "_side", ident + "_front", ident + "_top", ident + "_bottom"]
-    cand = []
-    for n in names:
-        if kind == "item":
-            cand.append(TEX / "item" / (n + ".png"))
-        cand.append(TEX / "block" / (n + ".png"))
-    uri = None
-    for p in cand:
-        if p.exists():
-            uri = _data_uri(p)
-            break
-    _cache[ck] = uri
-    return uri
+
+def _median_index(png_path):
+    im, n = _frames_of(png_path)
+    if n == 1:
+        return 0
+    w = im.width
+    frames = [im.crop((0, i * w, w, (i + 1) * w)) for i in range(n)]
+    base = frames[0].tobytes()
+    scored = sorted(((sum(abs(a - b) for a, b in zip(f.tobytes(), base)), i) for i, f in enumerate(frames)))
+    return scored[len(scored) // 2][1]
 
 
-def _data_uri(path):
-    """把贴图文件编成 data URI；动画贴图（宽 16 × 高 16N）只取中位帧。"""
-    img = _median_frame(path)
+def _png_uri(img):
     buf = io.BytesIO()
     img.save(buf, format="PNG", optimize=True)
     return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+
+
+def _data_uri(path):
+    """单帧 data URI（动画贴图取中位帧）。"""
+    return _png_uri(_median_frame(path))
+
+
+# 贴图解析：3D 预渲染 > 物品贴图 > 方块贴图 > 方块分面贴图
+def _texture_path(kind, ident):
+    if not ident:
+        return None
+    if kind == "item":
+        rp = RENDER / (ident + ".png")
+        if rp.is_file():
+            return rp
+    for n in (ident, ident + "_side", ident + "_front", ident + "_top", ident + "_bottom"):
+        if kind == "item":
+            p = TEX / "item" / (n + ".png")
+            if p.is_file():
+                return p
+        p = TEX / "block" / (n + ".png")
+        if p.is_file():
+            return p
+    return None
+
+
+def has_icon(kind, ident):
+    return _texture_path(kind, ident) is not None
+
+
+def ico_inner(kind, ident):
+    """返回 .ico 里的 HTML：3D 渲染图 / 动态竖条 / 静态图 / 占位符。"""
+    path = _texture_path(kind, ident)
+    if path is None:
+        return '<img src="%s" alt="" loading="lazy">' % PLACEHOLDER
+    if path.parent.name == "render":
+        RENDERED.append(ident)
+        return '<img class="smooth" src="%s" alt="" loading="lazy">' % _data_uri(path)
+    im, n = _frames_of(path)
+    ticks = _frametime_ticks(path) if n > 1 else 0
+    if n > 1 and ticks:
+        dur = n * ticks / 20.0
+        mid = _median_index(path)
+        ANIMATED.append(ident)
+        return ('<span class="spr" style="--n:%d;--dur:%.2fs;--mid:%d" title="动画贴图 %d 帧">'
+                '<img src="%s" alt=""><i class="frm">动</i></span>'
+                % (n, dur, mid, n, _png_uri(im)))
+    return '<img src="%s" alt="" loading="lazy">' % _data_uri(path)
+
+
 
 PLACEHOLDER = (
     "data:image/svg+xml;utf8,"
@@ -112,7 +169,12 @@ PLACEHOLDER = (
 
 # ---------- 条目 ----------
 def card(name, desc, tags=(), meta="", kind="item", ident=None, tier=None, note=""):
-    return dict(name=name, desc=desc, tags=list(tags), meta=meta, kind=kind, ident=ident, tier=tier, note=note)
+    # 标签去重且保持顺序：「天地造物」可能既是品级又是分组标签，不该出现两枚
+    uniq = []
+    for tg in tags:
+        if tg and tg not in uniq:
+            uniq.append(tg)
+    return dict(name=name, desc=desc, tags=uniq, meta=meta, kind=kind, ident=ident, tier=tier, note=note)
 
 def mat_card(ident, extra_tags=(), desc=None, name=None):
     p = profiles.get(ident, {})
@@ -126,7 +188,9 @@ def mat_card(ident, extra_tags=(), desc=None, name=None):
         if d.startswith(pre):
             d = d[len(pre):]
             break
-    return card(nm, d, tags=list(extra_tags) + tiers + tname, kind="item", ident=ident, tier=tier)
+    c = card(nm, d, tags=list(extra_tags) + tiers + tname, kind="item", ident=ident, tier=tier)
+    c["mat"] = True
+    return c
 
 # ===== 一、世界观 =====
 W = [
@@ -355,11 +419,11 @@ def chip(text, cls=""):
     return '<span class="chip %s">%s</span>' % (cls, esc(text))
 
 def render_card(c):
-    uri = icon_uri(c["kind"], c["ident"]) or PLACEHOLDER
+    inner = ico_inner(c["kind"], c["ident"])
     tier_cls = " tier-" + c["tier"] if c["tier"] else ""
     tcol = (' style="--tc:%s"' % TIERS[c["tier"]][1]) if c["tier"] in TIERS else ""
     chips = "".join(chip(x, "tier" if x in [v[0] for v in TIERS.values()] else "") for x in c["tags"])
-    if uri == PLACEHOLDER:
+    if "image/svg+xml" in inner:
         chips = '<span class="chip ph">占位图</span>' + chips
     elif c["ident"] and c["ident"] in RENDERED:
         chips = '<span class="chip d3d">3D 模型</span>' + chips
@@ -368,11 +432,33 @@ def render_card(c):
     desc = ('<p class="desc">%s</p>' % esc(c["desc"])) if c["desc"] else ""
     data = esc(c["name"] + " " + " ".join(c["tags"]) + " " + c["desc"])
     return ('<article class="card%s" data-s="%s"%s>'
-            '<div class="ico"><img src="%s" alt="" loading="lazy"%s></div>'
+            '<div class="ico">%s</div>'
             '<div class="body"><h3>%s</h3>%s%s%s%s</div></article>'
-            % (tier_cls, data, tcol, uri,
-               ' class="smooth"' if (c["ident"] and c["ident"] in RENDERED) else "",
+            % (tier_cls, data, tcol, inner,
                esc(c["name"]), chips and '<div class="chips">%s</div>' % chips, desc, meta, note))
+
+# ---------- 去重（只针对材料条目） ----------
+# primordial_metal 既是「主轴材料」又在「天地造物」清单里被列了一次，会画两张卡。
+# 注意：别的分区（世界观 / 装备 / 方块）的卡片只是「借某个 id 的图标」，
+# 不能按 ident 全局去重，否则「忘铁（炉渣）」「七位半成品」这类概念卡会被误删。
+DUPLICATES = []
+for sec in SECTIONS:
+    if sec["id"] != "material":
+        continue
+    seen = {}
+    kept = []
+    for c in sec["cards"]:
+        if c.get("mat") and c["ident"] in seen:
+            first = seen[c["ident"]]
+            for tg in c["tags"]:
+                if tg not in first["tags"]:
+                    first["tags"].append(tg)
+            DUPLICATES.append(c["ident"])
+            continue
+        if c.get("mat"):
+            seen[c["ident"]] = c
+        kept.append(c)
+    sec["cards"] = kept
 
 nav = "".join('<a href="#%s">%s<i>%d</i></a>' % (s["id"], esc(s["title"]), len(s["cards"])) for s in SECTIONS)
 body = []
@@ -472,6 +558,18 @@ header.sec p{margin:10px 0 20px;color:var(--dim2);font-size:13px}
 .card .ico:after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 18px #ff7a1a18;pointer-events:none}
 .card .ico img{width:48px;height:48px;image-rendering:pixelated}
 .card .ico img.smooth{image-rendering:auto}   /* 3D 等轴测渲染图：平滑缩放 */
+/* 动画贴图：把 16×16N 的竖条当成雪碧图逐帧滚动（steps 的跳变刚好等于一帧高） */
+.card .ico .spr{display:block;position:relative;width:48px;height:48px;overflow:hidden}
+.card .ico .spr img{position:absolute;left:0;top:0;width:48px;height:calc(48px * var(--n));
+  image-rendering:pixelated;animation:spr var(--dur) steps(var(--n)) infinite}
+.card .ico .spr .frm{position:absolute;right:-2px;bottom:-2px;font-size:9px;line-height:1;
+  font-style:normal;padding:1px 2px;border-radius:2px;color:#ffd9a0;background:#000000aa;
+  border:1px solid #7a5322;letter-spacing:0}
+@keyframes spr{to{transform:translateY(-100%)}}
+@media (prefers-reduced-motion:reduce){
+  /* 减少动效时停在「中位帧」——和以前静态图看到的是同一帧 */
+  .card .ico .spr img{animation:none;transform:translateY(calc(-100% * var(--mid) / var(--n)))}
+}
 .card .body{min-width:0;flex:1}
 .card h3{margin:0 0 6px;font-size:16px;color:#ffe0b8;letter-spacing:.03em}
 .chips{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 8px}
@@ -539,8 +637,10 @@ html = HTML.replace("__NAV__", nav).replace("__BODY__", "\n".join(body))
 OUT.parent.mkdir(parents=True, exist_ok=True)
 io.open(OUT, "w", encoding="utf-8", newline="\n").write(html)
 
-icons = sum(1 for s in SECTIONS for c in s["cards"] if icon_uri(c["kind"], c["ident"]))
+icons = sum(1 for s in SECTIONS for c in s["cards"] if has_icon(c["kind"], c["ident"]))
 total = sum(len(s["cards"]) for s in SECTIONS)
-print("SECTIONS=%d CARDS=%d ICONS=%d PLACEHOLDER=%d BYTES=%d" %
-      (len(SECTIONS), total, icons, total - icons, len(html.encode("utf-8"))))
+print("SECTIONS=%d CARDS=%d ICONS=%d PLACEHOLDER=%d ANIM=%d BYTES=%d" %
+      (len(SECTIONS), total, icons, total - icons, len(ANIMATED), len(html.encode("utf-8"))))
+if DUPLICATES:
+    print("DEDUP=" + ",".join(DUPLICATES))
 print("OUT=" + str(OUT.relative_to(ROOT)).replace("\\", "/"))
