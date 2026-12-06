@@ -17,6 +17,29 @@ def dump(path: Path, obj) -> None:
     path.write_text(json.dumps(obj, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
+def merge_tag(path: Path, values: list[str]) -> None:
+    """把 values 并进已有标签文件（读旧 → 去重 → 写回）。
+
+    为什么不能直接 dump：`tools/gen_block_set.py` 也会往同一批标签里写方块，
+    谁后跑谁覆盖的话，后跑的那个会把前一个的条目整段吃掉（矿石挖了不掉、方块不掉落，且不报错）。
+    """
+    existing: list[str] = []
+    data: dict = {}
+    if path.exists():
+        data = json.loads(path.read_text(encoding="utf-8"))
+        existing = list(data.get("values", []))
+    merged = dict(data)
+    merged["values"] = list(dict.fromkeys(existing + values))
+    dump(path, merged)
+
+
+def merge_lang(path: Path, table: dict[str, str]) -> None:
+    """把 table 并进已有 lang（读旧 → update → 写回），避免覆盖别的生成器写过的词条。"""
+    existing = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    existing.update(table)
+    dump(path, existing)
+
+
 # ---------------------------------------------------------------- 语言文件
 ZH = {
     "itemGroup.godsmith": "神匠",
@@ -890,7 +913,9 @@ for _ore_id, _zh, _en, _tool, _drop, _fortune in ORE_SPECS:
     _ORE_IDS_FOR_PICKAXE.append(f"godsmith:{_ore_id}")
 
 for _tool, _values in _ORE_BY_TOOL.items():
-    dump(DATA / f"minecraft/tags/block/{_NEEDS_TAG[_tool].split(':')[1]}.json", {"values": _values})
+    # 用 merge 而不是 dump：needs_* 标签里还有 gen_block_set.py 写的方块条目，
+    # 直接 dump 会把它们整段吃掉（那几个方块就变成「木镐也能挖」，而且不报错）。
+    merge_tag(DATA / f"minecraft/tags/block/{_NEEDS_TAG[_tool].split(':')[1]}.json", _values)
 
 # 4) 常见标签（c:ores / c:raw_materials / c:ingots）：别的模组/配方靠这些标签找我们的矿，
 #    写错命名空间会静默不生效，所以这里统一用 data/c/tags/... 而不是 data/godsmith/tags/...
@@ -1118,12 +1143,10 @@ for _rid, (_in, _cat, _out, _ticks, _tier) in _REFINE_RECIPES.items():
         "mode": "refine",
     })
 
-dump(DATA / "minecraft/tags/block/mineable/pickaxe.json", {
-    # 矿石必须写进 pickaxe 标签：否则用镐挖也按「无正确工具」处理，方块直接消失、不掉落（也不报错）
-    "values": ["godsmith:enhancement_table", "godsmith:material_furnace_core",
-               "godsmith:truefire_magma_block"]
-              + [f"godsmith:{ore}" for ore in ORE_IDS],
-})
+merge_tag(DATA / "minecraft/tags/block/mineable/pickaxe.json",
+          ["godsmith:enhancement_table", "godsmith:material_furnace_core",
+           "godsmith:truefire_magma_block"]
+          + [f"godsmith:{ore}" for ore in ORE_IDS])
 
 # ---- 真火熔岩：流体方块 + 桶 ----
 # 流体方块不给方块模型，只给 particle 贴图（原版 block/lava.json 也是这么写的），
@@ -1475,7 +1498,7 @@ for _pid, _tier, _traits, _zh, _en in _EXTRA_MATERIALS:
 
 # 语言文件必须最后统一落盘：前面每一段都是往 ZH/EN 里 add 词条，
 # 分散 dump 会让「后面才 add 的词条」静默丢失（矿石方块名曾因此全为空 = 游戏里显示 block.godsmith.xxx）
-dump(ASSETS / "lang/zh_cn.json", ZH)
-dump(ASSETS / "lang/en_us.json", EN)
+merge_lang(ASSETS / "lang/zh_cn.json", ZH)
+merge_lang(ASSETS / "lang/en_us.json", EN)
 
 print("数据文件生成完毕")
