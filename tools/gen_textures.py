@@ -467,9 +467,46 @@ SLAG_PALETTE = {
 
 
 def word_spirit():
-    """言灵：词条强化的唯一消耗品。"""
+    """
+    言灵：词条强化的唯一消耗品。一枚发光符文菱形（日程第 2 条「言灵等材质重绘」）。
+
+    旧版只有 2 色（描边 + 中心），体检里判 P1「色数 <= 2」——放大看就是一块
+    双色贴纸，没有「符石」的重量感。这一版按 5 色重建，几何用曼哈顿距离算，
+    不再手画字符网格（改尺寸/改圆角只要调那几个阈值）：
+
+        d = |x - 7.5| + |y - 5.5|
+        d >  4.5  -> 透明
+        d >  3.5  -> 描边 rim
+        d >  2.5  -> 主体 body
+        d >  0.5  -> 内凹的符文面 field（比主体暗，像刻进去的凹槽）
+        否则      -> 中心 core（最亮，代表「字」本身）
+
+    高光是左上弧的描边格（光照左上，符合 docs/贴图规范.md）。
+    5 色 = rim / body / field / core / highlight，无半透明像素。
+    """
+    rim = (60, 168, 168)        # 深青描边
+    body = (79, 224, 224)       # 主色青
+    field = (30, 120, 124)      # 内凹面（比主体暗两档）
+    core = (226, 252, 252)      # 中心亮核
+    shine = (168, 246, 246)     # 左上弧高光
     img = new_image()
-    from_rows(img, WORD_SPIRIT_ROWS, WORD_SPIRIT_PALETTE)
+    for y in range(16):
+        for x in range(16):
+            d = abs(x - 7.5) + abs(y - 5.5)
+            if d > 4.5:
+                continue
+            if d > 3.5:
+                # 左上弧描边打高光：x 偏左、y 偏上（贴图 v 向下，所以 y 小 = 上方）
+                color = shine if (x <= 7 and y <= 5) else rim
+            elif d > 2.5:
+                color = body
+            elif d > 1.5:
+                color = field
+            else:
+                color = core
+            img.putpixel((x, y), color + (255,))
+    colors = {px for px in img.get_flattened_data() if px[3] > 0}
+    assert 4 <= len(colors) <= 6, f"word_spirit 色数 {len(colors)} 不在 4-6 之间"
     save(img, "item/word_spirit.png")
 
 
@@ -1073,6 +1110,52 @@ def _shade(color, factor):
     return tuple(max(0, min(255, int(c * factor))) for c in color) + (255,)
 
 
+def detail_ingot_rows(rows):
+    """
+    把 3 色的锭/坯字符网格（只用 o / W / #）细化成 5 色网格。
+
+    【为什么必须做】INGOT_ROWS 当初只用了三个不透明字符，直出就是 3 色；
+    docs/贴图规范.md 要求单图 4-6 色，而体检脚本 tools/report_art_assets.py
+    把「色数 == 3」直接判成 P2 —— 25 张锭（12 主轴 + 13 扩展金属）全卡在这条。
+
+    补色规则只看**原始网格的相邻关系**，不手画像素，换任何主色都自动成立：
+      * W 与 o 相邻 -> g（顶脊过渡：比高光暗、比主色亮）
+      * o 与 # 相邻 -> d（底部/右侧暗过渡，替代一刀切的硬描边）
+
+    「先整体算完再返回」是刻意的：边算边改会让左上角的改动影响右下角的判断，
+    同一张图重跑两次可能得到不同结果。
+    """
+    height = len(rows)
+    width = len(rows[0])
+    out = [list(row) for row in rows]
+    for y in range(height):
+        for x in range(width):
+            ch = rows[y][x]
+            if ch not in ("W", "o"):
+                continue
+            neighbours = []
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                nx, ny = x + dx, y + dy
+                if 0 <= nx < width and 0 <= ny < height:
+                    neighbours.append(rows[ny][nx])
+            if ch == "W" and "o" in neighbours:
+                out[y][x] = "g"
+            elif ch == "o" and "#" in neighbours:
+                out[y][x] = "d"
+
+    # 第二遍：下沿的描边再压一档（k）。3 色锭只是「一圈等深描边」，
+    # 看起来像贴纸；真实物体下缘受不到光，压深一点立刻有「压在工作台上」的重量感。
+    # 判定条件 = 自己是描边、且正下方没有像素（轮廓的最低点）。
+    for y in range(height):
+        for x in range(width):
+            if rows[y][x] != "#":
+                continue
+            below = rows[y + 1][x] if y + 1 < height else "."
+            if below == ".":
+                out[y][x] = "k"
+    return ["".join(row) for row in out]
+
+
 def material_items():
     """12 种材料的图标：锭用梯形、坯/合金坯用方坯。"""
     for material_id, base in MATERIAL_COLORS.items():
@@ -1084,9 +1167,10 @@ def material_items():
             "g": _shade(base, 1.18),
             "W": _shade(base, 1.30),
             "d": _shade(base, 0.72),
+            "k": _shade(base, 0.42),
         }
         img = new_image()
-        from_rows(img, rows, palette)
+        from_rows(img, detail_ingot_rows(rows), palette)
         save(img, f"item/{material_id}.png")
 
 
@@ -1130,9 +1214,10 @@ def extra_metal_ingots():
             "g": _shade(base, 1.18),
             "W": _shade(base, 1.30),
             "d": _shade(base, 0.72),
+            "k": _shade(base, 0.42),
         }
         img = new_image()
-        from_rows(img, INGOT_ROWS, palette)
+        from_rows(img, detail_ingot_rows(INGOT_ROWS), palette)
         save(img, f"item/{metal}_ingot.png")
 
 
