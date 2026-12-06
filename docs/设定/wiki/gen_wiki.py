@@ -607,7 +607,7 @@ footer .sig{color:#7d6a58}
 </div>
 
 <footer>
-  <div>图标为占位符的条目表示游戏内还没有对应贴图；材料品级 / 特性 / 描述直接取自 <code>material</code> 注册表与 lang，与游戏内 tooltip 同源。</div>
+  <div>图标为占位符的条目表示游戏内还没有对应贴图；带「动」角标的是游戏里的动画贴图，页面上按原速循环播放（系统开了「减少动态效果」时停在代表帧）。材料品级 / 特性 / 描述直接取自 <code>material</code> 注册表与 lang，与游戏内 tooltip 同源。</div>
   <div class="sig">《天工录》抄本 · 宋应星 笔 / 祝融 火 / 欧冶子 锤</div>
 </footer>
 </div>
