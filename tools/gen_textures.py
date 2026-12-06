@@ -1260,7 +1260,10 @@ VEIN_FRAMES = 12
 
 # 地脉之核的宝石轮廓：桌面上窄、腰线最宽、底部收成一个尖（第 2~12 行，单位像素）。
 # 用「每行半宽」直接写死，比极坐标公式好控，16×16 下能一眼认出是宝石而不是硬币。
-_VEIN_HALF_WIDTH = {1: 2, 2: 3, 3: 4, 4: 5, 5: 6, 6: 6, 7: 6, 8: 5, 9: 4, 10: 3, 11: 2, 12: 1}
+# 2026-12-06 用户反馈「上下两端像被削掉」：原来首行 5px、末行 3px 都是平口，
+# 现在顶端 1px 起收、底端 1px 收尖，整块才有完整的水滴/宝石轮廓。
+_VEIN_HALF_WIDTH = {1: 1, 2: 3, 3: 4, 4: 5, 5: 6, 6: 6, 7: 6, 8: 6,
+                    9: 5, 10: 4, 11: 3, 12: 2, 13: 1}
 
 
 def _vein_mask():
@@ -1302,7 +1305,7 @@ def earth_vein():
     crack_lit = (255, 200, 118)
     vein_green = (140, 240, 146)
 
-    cx, cy = 7.5, 6.8            # 洞心略偏上，桌面那一片才留得下切面
+    cx, cy = 7.5, 7.3            # 洞心略偏上一点，上下都留得下切面（造型加高后跟着下移）
     rays = [(-1, -1), (1, -1), (0, 1)]
     frames = []
     for frame in range(VEIN_FRAMES):
@@ -1338,11 +1341,16 @@ def earth_vein():
                     # 这一圈是宝石表面被掏空的厚壁，亮暗和洞腔内部相反才对（光从左上打来）
                     px[x, y] = (wall_dark if dx + dy < 0 else wall_lit) + (255,)
                     continue
+                if y in (1, 13):
+                    # 顶端与底端各收成 1 格宽的尖：整格涂成深色边色，
+                    # 看上去是宝石的暗尖，而不是被横着切平的断面
+                    px[x, y] = rim + (255,)
+                    continue
                 # 宝石切面：左侧偏亮、右侧偏暗、下半越往下越暗（幅度都压小，避免一半黑一半黄）
                 if y <= 4:
                     tone = hi
-                elif y >= 9:
-                    tone = _mix_rgb(mid, dark, min(1.0, (y - 8) / 3.0) * 0.55)
+                elif y >= 8:
+                    tone = _mix_rgb(mid, dark, min(1.0, (y - 7) / 4.0) * 0.55)
                 elif x <= 7:
                     tone = _mix_rgb(mid, hi, 0.30)
                 else:
@@ -1351,7 +1359,7 @@ def earth_vein():
                 # 让平面的梯形看起来是「被打磨过的几个切面」而不是一块铜牌
                 if y == 3:
                     tone = _mix_rgb(tone, hi, 0.55)
-                elif x == 7 and 4 <= y <= 8:
+                elif x == 7 and 5 <= y <= 9:
                     tone = _mix_rgb(tone, hi, 0.22)
                 px[x, y] = _scaled(tone, breathe) + (255,)
 
