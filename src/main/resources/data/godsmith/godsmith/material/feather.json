@@ -1,0 +1,8 @@
+{
+  "item": "minecraft:feather",
+  "tier": "inferior",
+  "traits": [
+    "light"
+  ],
+  "note": "material.godsmith.feather.desc"
+}

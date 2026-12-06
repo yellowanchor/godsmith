@@ -1,0 +1,9 @@
+{
+  "item": "minecraft:echo_shard",
+  "tier": "epic",
+  "traits": [
+    "arcane",
+    "dense"
+  ],
+  "note": "material.godsmith.echo_shard.desc"
+}

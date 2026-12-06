@@ -1,0 +1,9 @@
+{
+  "item": "minecraft:dragon_egg",
+  "tier": "world",
+  "traits": [
+    "dragon",
+    "arcane"
+  ],
+  "note": "material.godsmith.dragon_egg.desc"
+}

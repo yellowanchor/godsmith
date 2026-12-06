@@ -1,0 +1,9 @@
+{
+  "item": "minecraft:ghast_tear",
+  "tier": "superior",
+  "traits": [
+    "quenching",
+    "arcane"
+  ],
+  "note": "material.godsmith.ghast_tear.desc"
+}

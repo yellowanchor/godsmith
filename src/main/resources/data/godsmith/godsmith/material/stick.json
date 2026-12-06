@@ -1,0 +1,9 @@
+{
+  "item": "minecraft:stick",
+  "tier": "inferior",
+  "traits": [
+    "fibrous",
+    "flammable"
+  ],
+  "note": "material.godsmith.stick.desc"
+}

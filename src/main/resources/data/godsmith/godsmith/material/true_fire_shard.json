@@ -1,0 +1,9 @@
+{
+  "item": "godsmith:true_fire_shard",
+  "tier": "world",
+  "traits": [
+    "heatproof",
+    "blast"
+  ],
+  "note": "material.godsmith.true_fire_shard.desc"
+}

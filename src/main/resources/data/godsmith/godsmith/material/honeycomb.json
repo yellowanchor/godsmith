@@ -1,0 +1,8 @@
+{
+  "item": "minecraft:honeycomb",
+  "tier": "inferior",
+  "traits": [
+    "tough"
+  ],
+  "note": "material.godsmith.honeycomb.desc"
+}

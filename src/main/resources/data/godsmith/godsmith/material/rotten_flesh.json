@@ -1,0 +1,9 @@
+{
+  "item": "minecraft:rotten_flesh",
+  "tier": "inferior",
+  "traits": [
+    "rot_resistant",
+    "toxic"
+  ],
+  "note": "material.godsmith.rotten_flesh.desc"
+}

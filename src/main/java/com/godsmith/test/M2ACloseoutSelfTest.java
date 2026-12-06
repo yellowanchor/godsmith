@@ -176,6 +176,15 @@ public final class M2ACloseoutSelfTest {
                 {"godsmith:steel_ingot", "steel_ingot"},
                 {"godsmith:palm_star", "palm_star"},
                 {"godsmith:tungsten_ingot", "tungsten_ingot"},
+                // 2026-12-06 扩容：粒 / 木棍 / 烈焰棒 / 下界之星 / 龙蛋 / 真火碎片 / 竹子 都要有档案
+                {"minecraft:iron_nugget", "iron_nugget"},
+                {"minecraft:gold_nugget", "gold_nugget"},
+                {"minecraft:stick", "stick"},
+                {"minecraft:bamboo", "bamboo"},
+                {"minecraft:blaze_rod", "blaze_rod"},
+                {"minecraft:nether_star", "nether_star"},
+                {"minecraft:dragon_egg", "dragon_egg"},
+                {"godsmith:true_fire_shard", "true_fire_shard"},
         };
         for (String[] sample : samples) {
             var id = net.minecraft.resources.ResourceLocation.parse(sample[0]);

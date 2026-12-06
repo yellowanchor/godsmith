@@ -1,0 +1,9 @@
+{
+  "item": "minecraft:nether_star",
+  "tier": "world",
+  "traits": [
+    "blast",
+    "arcane"
+  ],
+  "note": "material.godsmith.nether_star.desc"
+}

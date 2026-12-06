@@ -1,0 +1,8 @@
+{
+  "item": "minecraft:slime_ball",
+  "tier": "inferior",
+  "traits": [
+    "elastic"
+  ],
+  "note": "material.godsmith.slime_ball.desc"
+}

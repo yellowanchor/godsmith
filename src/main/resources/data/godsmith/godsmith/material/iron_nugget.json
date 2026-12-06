@@ -1,0 +1,8 @@
+{
+  "item": "minecraft:iron_nugget",
+  "tier": "inferior",
+  "traits": [
+    "hardenable"
+  ],
+  "note": "material.godsmith.iron_nugget.desc"
+}

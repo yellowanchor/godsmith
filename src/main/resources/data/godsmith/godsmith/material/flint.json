@@ -1,0 +1,8 @@
+{
+  "item": "minecraft:flint",
+  "tier": "inferior",
+  "traits": [
+    "brittle"
+  ],
+  "note": "material.godsmith.flint.desc"
+}

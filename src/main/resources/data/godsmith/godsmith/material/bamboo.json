@@ -1,0 +1,9 @@
+{
+  "item": "minecraft:bamboo",
+  "tier": "inferior",
+  "traits": [
+    "fibrous",
+    "flammable"
+  ],
+  "note": "material.godsmith.bamboo.desc"
+}

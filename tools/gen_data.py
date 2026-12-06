@@ -1291,7 +1291,7 @@ _TRAITS_ZH = {
     "heatproof": "耐热", "conductive": "导电", "dense": "致密", "corrosion_resistant": "抗腐蚀",
     "light": "轻量", "brittle": "脆", "heavy": "沉重", "toxic": "带毒", "bane": "杀伤",
     "wear_resistant": "耐磨", "flammable": "易燃", "elastic": "弹性", "fibrous": "纤维",
-    "rot_resistant": "防腐",
+    "rot_resistant": "防腐", "blast": "爆裂", "dragon": "龙威", "star": "星辉",
 }
 _TRAITS_EN = {
     "hardenable": "Case-hardenable", "quenching": "Quenchable", "tough": "Toughening",
@@ -1299,7 +1299,8 @@ _TRAITS_EN = {
     "dense": "Dense", "corrosion_resistant": "Corrosion-resistant", "light": "Light",
     "brittle": "Brittle", "heavy": "Heavy", "toxic": "Toxic", "bane": "Bane",
     "wear_resistant": "Wear-resistant", "flammable": "Flammable", "elastic": "Elastic",
-    "fibrous": "Fibrous", "rot_resistant": "Rot-resistant",
+    "fibrous": "Fibrous", "rot_resistant": "Rot-resistant", "blast": "Blast",
+    "dragon": "Dragon's Might", "star": "Starlight",
 }
 for _k, _v in _MAT_TIER_ZH.items():
     ZH[f"material.godsmith.{_k}"] = _v
@@ -1396,6 +1397,9 @@ for _metal, (_tier, _traits, _zh, _en) in _EXTRA_METAL_TRAITS.items():
 _material_profile("palm_star", "godsmith:palm_star", "world", ("arcane", "dense"),
                   "掌中星辰：一小块被压缩的星空，握在手里仍在缓慢上浮。",
                   "A Palm Star: a compressed scrap of night sky that still drifts upward.")
+_material_profile("true_fire_shard", "godsmith:true_fire_shard", "world", ("heatproof", "blast"),
+                  "真火碎片：一小团不会熄灭的火，靠近就烫手。",
+                  "A True Fire Shard: a scrap of flame that never goes out.")
 _material_profile("earth_vein", "godsmith:earth_vein", "world", ("tough", "conductive"),
                   "地脉之核：大地脉络交汇处凝成的一颗核，裂缝里有东西在流动。",
                   "An Earth Vein core: the knot where ley lines meet, still flowing inside.")
@@ -1422,6 +1426,44 @@ _VANILLA_MATERIALS = [
 ]
 for _pid, _tier, _traits, _zh, _en in _VANILLA_MATERIALS:
     _material_profile(_pid, f"minecraft:{_pid}", _tier, _traits, _zh, _en)
+
+# --- 第二批：只要有当材料用的可能就给档案（粒、木棍、烈焰棒、下界之星、龙蛋……）---
+# 规则同 §二·A3：档位表示「当主料时能顶到哪一档」，特性决定它能给谁当添加剂。
+_EXTRA_MATERIALS = [
+    # 金属粒：比锭低两档，专门当「少量添加剂」用
+    ("iron_nugget", "inferior", ("hardenable",), "铁粒：一小撮熟铁，渗碳试验的最小单位。", "Iron nugget. The smallest unit of wrought iron."),
+    ("gold_nugget", "inferior", ("arcane", "corrosion_resistant"), "金粒：导魔添加剂，制符与纹饰常见。", "Gold nugget. A common arcane additive."),
+    # 木与纤维
+    ("stick", "inferior", ("fibrous", "flammable"), "木棍：纤维料，缠柄增韧最常见的选择。", "Stick. Fibrous and cheap; the usual choice for wrapping a grip."),
+    ("bamboo", "inferior", ("fibrous", "flammable"), "竹子：中空纤维，轻但不耐烧。", "Bamboo. Hollow fibre: light, but it burns."),
+    # 骨与皮革
+    ("bone", "inferior", ("tough",), "骨头：煅烧后可做骨炭，也能磨粉增韧。", "Bone. Calcines into bone char, or grinds down for toughening."),
+    ("scute", "common", ("tough",), "海龟鳞甲：天然甲片，耐冲击。", "Scute. Natural plating, impact-resistant."),
+    ("phantom_membrane", "common", ("elastic", "light"), "幻翼膜：极轻且有弹性，做轻甲内衬。", "Phantom membrane. Light and elastic."),
+    ("feather", "inferior", ("light",), "羽毛：轻量化添加剂。", "Feather. A lightweight additive."),
+    ("slime_ball", "inferior", ("elastic",), "黏液球：弹性来源，也能当黏合剂。", "Slimeball. Elasticity, and a decent binder."),
+    ("honeycomb", "inferior", ("tough",), "蜜脾：蜡质纤维，防水防腐。", "Honeycomb. Waxy fibre; waterproof and rot-resistant."),
+    ("rotten_flesh", "inferior", ("rot_resistant", "toxic"), "腐肉：脏料，防腐但带毒，成功率会掉。", "Rotten flesh. Cheap and toxic: preserves, but costs success rate."),
+    # 火与热
+    ("blaze_rod", "superior", ("heatproof", "conductive"), "烈焰棒：耐高温又导电，下界合金的关键助熔剂。", "Blaze rod. Heatproof and conductive; key to netherite work."),
+    ("quartz", "superior", ("heatproof",), "下界石英：耐高温的白色填料。", "Nether quartz. A heatproof white filler."),
+    ("clay_ball", "inferior", ("heatproof",), "黏土球：烧成耐火砖的原料，退火时也能包覆。", "Clay ball. Fired into firebrick, or used to pack a piece for annealing."),
+    ("flint", "inferior", ("brittle",), "燧石：硬而脆，开刃时用来刮削。", "Flint. Hard and brittle; used to scrape an edge."),
+    # 宝石与魔法
+    ("emerald", "superior", ("tough", "arcane"), "绿宝石：坚韧又导魔，通用添加剂。", "Emerald. Tough and arcane; a general-purpose additive."),
+    ("echo_shard", "epic", ("arcane", "dense"), "回响碎片：远古城市的残响凝成，导魔极强。", "Echo shard. Condensed resonance from the ancient city."),
+    ("ender_pearl", "common", ("arcane",), "末影珍珠：空间系导魔材料。", "Ender pearl. Spatial arcana."),
+    ("ghast_tear", "superior", ("quenching", "arcane"), "恶魂之泪：淬冷与导魔兼具。", "Ghast tear. Both a quenchant and an arcane reagent."),
+    ("prismarine_shard", "superior", ("tough",), "海晶碎片：海水凝成的硬质结晶。", "Prismarine shard. Hard crystal grown in seawater."),
+    ("prismarine_crystals", "superior", ("arcane", "conductive"), "海晶灯结晶：导魔兼导电。", "Prismarine crystals. Arcane and conductive."),
+    ("nautilus_shell", "common", ("tough",), "鹦鹉螺壳：天然螺旋结构，抗压。", "Nautilus shell. A natural spiral that resists pressure."),
+    # 天地造物（原版两种）
+    ("nether_star", "world", ("blast", "arcane"), "下界之星：最便宜的天地造物，爆裂而不稳。", "Nether star. The cheapest Worldborn relic: explosive and unstable."),
+    ("dragon_egg", "world", ("dragon", "arcane"), "龙蛋：最强的天地造物，龙威凝于壳内。", "Dragon egg. The strongest Worldborn relic, holding a dragon's might."),
+]
+for _pid, _tier, _traits, _zh, _en in _EXTRA_MATERIALS:
+    _material_profile(_pid, f"minecraft:{_pid}", _tier, _traits, _zh, _en)
+
 
 # 语言文件必须最后统一落盘：前面每一段都是往 ZH/EN 里 add 词条，
 # 分散 dump 会让「后面才 add 的词条」静默丢失（矿石方块名曾因此全为空 = 游戏里显示 block.godsmith.xxx）

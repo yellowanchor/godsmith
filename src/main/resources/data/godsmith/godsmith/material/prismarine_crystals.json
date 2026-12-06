@@ -1,0 +1,9 @@
+{
+  "item": "minecraft:prismarine_crystals",
+  "tier": "superior",
+  "traits": [
+    "arcane",
+    "conductive"
+  ],
+  "note": "material.godsmith.prismarine_crystals.desc"
+}

@@ -1,0 +1,8 @@
+{
+  "item": "minecraft:clay_ball",
+  "tier": "inferior",
+  "traits": [
+    "heatproof"
+  ],
+  "note": "material.godsmith.clay_ball.desc"
+}

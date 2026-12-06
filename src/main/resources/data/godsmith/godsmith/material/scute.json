@@ -1,0 +1,8 @@
+{
+  "item": "minecraft:scute",
+  "tier": "common",
+  "traits": [
+    "tough"
+  ],
+  "note": "material.godsmith.scute.desc"
+}

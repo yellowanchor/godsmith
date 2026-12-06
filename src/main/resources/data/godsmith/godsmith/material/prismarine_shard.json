@@ -1,0 +1,8 @@
+{
+  "item": "minecraft:prismarine_shard",
+  "tier": "superior",
+  "traits": [
+    "tough"
+  ],
+  "note": "material.godsmith.prismarine_shard.desc"
+}

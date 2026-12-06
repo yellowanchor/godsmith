@@ -1,0 +1,8 @@
+{
+  "item": "minecraft:ender_pearl",
+  "tier": "common",
+  "traits": [
+    "arcane"
+  ],
+  "note": "material.godsmith.ender_pearl.desc"
+}

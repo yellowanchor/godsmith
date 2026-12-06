@@ -1,0 +1,9 @@
+{
+  "item": "minecraft:blaze_rod",
+  "tier": "superior",
+  "traits": [
+    "heatproof",
+    "conductive"
+  ],
+  "note": "material.godsmith.blaze_rod.desc"
+}

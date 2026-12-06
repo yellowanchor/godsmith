@@ -1,0 +1,9 @@
+{
+  "item": "minecraft:emerald",
+  "tier": "superior",
+  "traits": [
+    "tough",
+    "arcane"
+  ],
+  "note": "material.godsmith.emerald.desc"
+}
