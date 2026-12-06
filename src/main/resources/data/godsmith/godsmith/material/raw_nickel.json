@@ -1,0 +1,9 @@
+{
+  "item": "godsmith:raw_nickel",
+  "tier": "inferior",
+  "traits": [
+    "corrosion_resistant",
+    "tough"
+  ],
+  "note": "material.godsmith.raw_nickel.desc"
+}

@@ -1,0 +1,9 @@
+{
+  "item": "minecraft:diamond",
+  "tier": "epic",
+  "traits": [
+    "brittle",
+    "arcane"
+  ],
+  "note": "material.godsmith.diamond.desc"
+}

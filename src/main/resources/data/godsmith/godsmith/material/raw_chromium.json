@@ -1,0 +1,9 @@
+{
+  "item": "godsmith:raw_chromium",
+  "tier": "common",
+  "traits": [
+    "corrosion_resistant",
+    "hardenable"
+  ],
+  "note": "material.godsmith.raw_chromium.desc"
+}

@@ -1,0 +1,9 @@
+{
+  "item": "godsmith:raw_tungsten",
+  "tier": "exquisite",
+  "traits": [
+    "heatproof",
+    "dense"
+  ],
+  "note": "material.godsmith.raw_tungsten.desc"
+}

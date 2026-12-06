@@ -1,0 +1,9 @@
+{
+  "item": "godsmith:iridium_ingot",
+  "tier": "epic",
+  "traits": [
+    "dense",
+    "heatproof"
+  ],
+  "note": "material.godsmith.iridium_ingot.desc"
+}

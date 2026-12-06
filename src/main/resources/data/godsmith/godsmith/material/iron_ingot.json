@@ -1,0 +1,9 @@
+{
+  "item": "minecraft:iron_ingot",
+  "tier": "common",
+  "traits": [
+    "hardenable",
+    "tough"
+  ],
+  "note": "material.godsmith.iron_ingot.desc"
+}

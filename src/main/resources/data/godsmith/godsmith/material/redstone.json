@@ -1,0 +1,8 @@
+{
+  "item": "minecraft:redstone",
+  "tier": "common",
+  "traits": [
+    "conductive"
+  ],
+  "note": "material.godsmith.redstone.desc"
+}

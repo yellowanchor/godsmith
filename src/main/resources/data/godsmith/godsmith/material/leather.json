@@ -1,0 +1,8 @@
+{
+  "item": "minecraft:leather",
+  "tier": "inferior",
+  "traits": [
+    "tough"
+  ],
+  "note": "material.godsmith.leather.desc"
+}

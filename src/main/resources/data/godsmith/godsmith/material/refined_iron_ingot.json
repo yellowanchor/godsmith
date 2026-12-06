@@ -1,0 +1,9 @@
+{
+  "item": "godsmith:refined_iron_ingot",
+  "tier": "superior",
+  "traits": [
+    "hardenable",
+    "tough"
+  ],
+  "note": "material.godsmith.refined_iron_ingot.desc"
+}

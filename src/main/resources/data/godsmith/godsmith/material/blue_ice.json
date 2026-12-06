@@ -1,0 +1,8 @@
+{
+  "item": "minecraft:blue_ice",
+  "tier": "superior",
+  "traits": [
+    "quenching"
+  ],
+  "note": "material.godsmith.blue_ice.desc"
+}

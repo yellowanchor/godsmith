@@ -1,0 +1,9 @@
+{
+  "item": "godsmith:cobalt_ingot",
+  "tier": "superior",
+  "traits": [
+    "heatproof",
+    "conductive"
+  ],
+  "note": "material.godsmith.cobalt_ingot.desc"
+}

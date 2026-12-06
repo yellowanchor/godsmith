@@ -1,0 +1,9 @@
+{
+  "item": "godsmith:magnesium_ingot",
+  "tier": "inferior",
+  "traits": [
+    "light",
+    "flammable"
+  ],
+  "note": "material.godsmith.magnesium_ingot.desc"
+}

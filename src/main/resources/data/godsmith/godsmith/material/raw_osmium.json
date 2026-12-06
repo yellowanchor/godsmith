@@ -1,0 +1,9 @@
+{
+  "item": "godsmith:raw_osmium",
+  "tier": "superior",
+  "traits": [
+    "dense",
+    "wear_resistant"
+  ],
+  "note": "material.godsmith.raw_osmium.desc"
+}

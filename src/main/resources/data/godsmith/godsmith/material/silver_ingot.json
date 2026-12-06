@@ -1,0 +1,9 @@
+{
+  "item": "godsmith:silver_ingot",
+  "tier": "common",
+  "traits": [
+    "bane",
+    "corrosion_resistant"
+  ],
+  "note": "material.godsmith.silver_ingot.desc"
+}

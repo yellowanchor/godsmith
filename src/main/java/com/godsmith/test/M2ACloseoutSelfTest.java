@@ -76,6 +76,7 @@ public final class M2ACloseoutSelfTest {
             checkFurnaceRatios();
             checkFortune(player);
             checkTinCompat(server);
+            checkMaterialProfiles(server);
             Godsmith.LOGGER.info("[M2A] closeout done");
         } catch (Throwable t) {
             Godsmith.LOGGER.error("[M2A] closeout crashed", t);
@@ -155,6 +156,42 @@ public final class M2ACloseoutSelfTest {
     }
 
     // ------------------------------------------------------------------ 锡矿兼容
+
+    // ------------------------------------------------------------ 材料档案（M2-A 之后追加）
+
+    /**
+     * 材料档案自检：注册表里一共有多少份档案、几个代表物品能查到什么档位与特性。
+     * <p>
+     * 只用 ASCII 输出：`C:\tmp\mcclient.log` 里的中文会被控制台编码替换成 U+FFFD，
+     * 带中文的日志等于没法 grep。
+     */
+    private static void checkMaterialProfiles(MinecraftServer server) {
+        var access = server.registryAccess();
+        int total = com.godsmith.material.MaterialProfiles.all(access).size();
+        Godsmith.LOGGER.info("[M2A] material profiles={}", total);
+
+        String[][] samples = {
+                {"minecraft:iron_ingot", "iron_ingot"},
+                {"minecraft:diamond", "diamond"},
+                {"godsmith:steel_ingot", "steel_ingot"},
+                {"godsmith:palm_star", "palm_star"},
+                {"godsmith:tungsten_ingot", "tungsten_ingot"},
+        };
+        for (String[] sample : samples) {
+            var id = net.minecraft.resources.ResourceLocation.parse(sample[0]);
+            var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(id);
+            var stack = new net.minecraft.world.item.ItemStack(item);
+            var profile = com.godsmith.material.MaterialProfiles.find(access, stack);
+            Godsmith.LOGGER.info("[M2A] material id={} found={} tier={} traits={}",
+                    sample[0], profile.isPresent(),
+                    profile.map(h -> h.value().tier().id()).orElse("-"),
+                    profile.map(h -> String.join("|", h.value().traits())).orElse("-"));
+        }
+        // 石头不是材料：查不到档案才算「没把整个物品表都当材料」
+        var stone = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE);
+        Godsmith.LOGGER.info("[M2A] material stone found={}",
+                com.godsmith.material.MaterialProfiles.find(access, stone).isPresent());
+    }
 
     private static void checkTinCompat(MinecraftServer server) {
         List<String> loaded = new ArrayList<>();

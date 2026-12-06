@@ -1,0 +1,9 @@
+{
+  "item": "godsmith:raw_lead",
+  "tier": "inferior",
+  "traits": [
+    "heavy",
+    "toxic"
+  ],
+  "note": "material.godsmith.raw_lead.desc"
+}

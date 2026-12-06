@@ -1,0 +1,8 @@
+{
+  "item": "minecraft:copper_ingot",
+  "tier": "inferior",
+  "traits": [
+    "conductive"
+  ],
+  "note": "material.godsmith.copper_ingot.desc"
+}

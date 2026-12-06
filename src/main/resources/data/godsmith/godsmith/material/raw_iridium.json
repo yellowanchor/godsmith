@@ -1,0 +1,9 @@
+{
+  "item": "godsmith:raw_iridium",
+  "tier": "exquisite",
+  "traits": [
+    "dense",
+    "heatproof"
+  ],
+  "note": "material.godsmith.raw_iridium.desc"
+}

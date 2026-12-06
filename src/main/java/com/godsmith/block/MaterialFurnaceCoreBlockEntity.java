@@ -303,7 +303,8 @@ public class MaterialFurnaceCoreBlockEntity extends BlockEntity implements Conta
         boolean slagged = false;
         if (recipe.isRefine()) {
             int chance = com.godsmith.config.GodsmithConfig.SLAG_CHANCE.get();
-            int shared = com.godsmith.smith.MaterialQualityTable.sharedTraits(input, catalyst);
+            int shared = com.godsmith.smith.MaterialQualityTable.sharedTraits(input, catalyst,
+                this.level instanceof net.minecraft.server.level.ServerLevel sl ? sl.registryAccess() : null);
             chance -= Math.min(2, shared) * com.godsmith.config.GodsmithConfig.REFINE_ADDITIVE_BONUS.get();
             chance = Math.max(0, chance);
             slagged = this.level.random.nextInt(100) < chance;

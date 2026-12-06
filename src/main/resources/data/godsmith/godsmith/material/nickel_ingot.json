@@ -1,0 +1,9 @@
+{
+  "item": "godsmith:nickel_ingot",
+  "tier": "common",
+  "traits": [
+    "corrosion_resistant",
+    "tough"
+  ],
+  "note": "material.godsmith.nickel_ingot.desc"
+}

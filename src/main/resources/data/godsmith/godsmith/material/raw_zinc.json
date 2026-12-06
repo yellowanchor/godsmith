@@ -1,0 +1,8 @@
+{
+  "item": "godsmith:raw_zinc",
+  "tier": "inferior",
+  "traits": [
+    "brittle"
+  ],
+  "note": "material.godsmith.raw_zinc.desc"
+}

@@ -1,0 +1,9 @@
+{
+  "item": "minecraft:obsidian",
+  "tier": "superior",
+  "traits": [
+    "tough",
+    "heatproof"
+  ],
+  "note": "material.godsmith.obsidian.desc"
+}

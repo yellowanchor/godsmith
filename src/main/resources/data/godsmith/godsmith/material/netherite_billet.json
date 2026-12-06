@@ -1,0 +1,9 @@
+{
+  "item": "godsmith:netherite_billet",
+  "tier": "epic",
+  "traits": [
+    "heatproof",
+    "dense"
+  ],
+  "note": "material.godsmith.netherite_billet.desc"
+}

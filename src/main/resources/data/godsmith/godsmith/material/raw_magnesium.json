@@ -1,0 +1,9 @@
+{
+  "item": "godsmith:raw_magnesium",
+  "tier": "inferior",
+  "traits": [
+    "light",
+    "flammable"
+  ],
+  "note": "material.godsmith.raw_magnesium.desc"
+}

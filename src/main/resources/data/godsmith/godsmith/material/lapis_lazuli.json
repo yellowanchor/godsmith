@@ -1,0 +1,8 @@
+{
+  "item": "minecraft:lapis_lazuli",
+  "tier": "inferior",
+  "traits": [
+    "arcane"
+  ],
+  "note": "material.godsmith.lapis_lazuli.desc"
+}

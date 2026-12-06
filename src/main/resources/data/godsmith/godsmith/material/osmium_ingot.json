@@ -1,0 +1,9 @@
+{
+  "item": "godsmith:osmium_ingot",
+  "tier": "exquisite",
+  "traits": [
+    "dense",
+    "wear_resistant"
+  ],
+  "note": "material.godsmith.osmium_ingot.desc"
+}

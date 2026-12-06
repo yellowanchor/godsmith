@@ -1,0 +1,10 @@
+{
+  "item": "godsmith:primordial_metal",
+  "tier": "world",
+  "traits": [
+    "arcane",
+    "heatproof",
+    "dense"
+  ],
+  "note": "material.godsmith.primordial_metal.desc"
+}

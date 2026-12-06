@@ -1,0 +1,9 @@
+{
+  "item": "godsmith:earth_vein",
+  "tier": "world",
+  "traits": [
+    "tough",
+    "conductive"
+  ],
+  "note": "material.godsmith.earth_vein.desc"
+}

@@ -1,0 +1,8 @@
+{
+  "item": "godsmith:tin_ingot",
+  "tier": "inferior",
+  "traits": [
+    "conductive"
+  ],
+  "note": "material.godsmith.tin_ingot.desc"
+}

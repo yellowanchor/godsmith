@@ -5,7 +5,13 @@ import com.godsmith.affix.Affix;
 import com.godsmith.affix.AffixManager;
 import com.godsmith.registry.ModDataComponents;
 import com.godsmith.menu.GodsmithSmithingMenu;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.network.chat.Component;
+
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Style;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ContainerLevelAccess;
@@ -55,6 +61,9 @@ public final class ModEvents {
     @SubscribeEvent
     public static void onNewDataPackRegistry(DataPackRegistryEvent.NewRegistry event) {
         event.dataPackRegistry(AffixManager.REGISTRY_KEY, Affix.CODEC, Affix.CODEC);
+        // 材料档案：data/godsmith/godsmith/material/*.json（双层命名空间）
+        event.dataPackRegistry(com.godsmith.material.MaterialProfiles.REGISTRY_KEY,
+                com.godsmith.material.MaterialProfile.CODEC, com.godsmith.material.MaterialProfile.CODEC);
     }
 
     /** 服务器起来时打一行日志，方便确认词条表真的读到了。 */
@@ -177,10 +186,64 @@ public final class ModEvents {
         return changed;
     }
 
-    /** 物品悬停提示：追加词条与强化等级。 */
+    /** 物品悬停提示：追加词条与强化等级 + 材料档案（品级 / 特性 / 描述）。 */
     @SubscribeEvent
     public static void onItemTooltip(ItemTooltipEvent event) {
         AffixManager.appendTooltip(event.getItemStack(), event.getContext().registries(), event.getToolTip());
+        appendMaterialPanel(event);
+    }
+
+    /**
+     * 材料面板：任何原版 / 本模组物品只要在 {@code godsmith:material} 注册表里有档案，就在 tooltip 末尾追加
+     * 「品级 / 特性 / 描述」三行。
+     * <p>
+     * 为什么放 tooltip 而不是做独立 GUI：材料有 50+ 种，玩家是在背包里、铁砧槽里看它们的；
+     * tooltip 是唯一「不用打开任何界面就能读」的位置。
+     */
+    private static void appendMaterialPanel(ItemTooltipEvent event) {
+        event.getToolTip().addAll(materialPanel(event.getContext().registries(), event.getItemStack()));
+    }
+
+    /**
+     * 组装材料面板的三行（品级 / 特性 / 描述）。
+     * <p>
+     * 抽成公开方法不是为了让外部乱用，而是让客户端探针 {@code MaterialTooltipProbe} 能拿到
+     * 「真正会被渲染的那三行」——另写一套字符串很容易和正式代码走偏，验了等于没验。
+     *
+     * @return 空列表 = 这个物品没有材料档案（石头、工具、方块都不会显示面板）
+     */
+    public static List<Component> materialPanel(HolderLookup.Provider registries, ItemStack stack) {
+        List<Component> lines = new ArrayList<>();
+        var profile = com.godsmith.material.MaterialProfiles.find(registries, stack);
+        if (profile.isEmpty()) {
+            return lines;
+        }
+        var value = profile.get().value();
+
+        // 品级行：颜色随档位，一眼能分出「下品灰 / 传说金 / 天地造物红」
+        lines.add(Component.translatable("tooltip.godsmith.material.tier",
+                        Component.translatable(value.tier().translationKey())
+                                .withStyle(Style.EMPTY.withColor(value.tier().tooltipColor())))
+                .withStyle(Style.EMPTY.withColor(0xAAAAAA)));
+
+        // 特性行：多个特性用「 · 」连起来；没有特性就不占一行
+        if (!value.traits().isEmpty()) {
+            MutableComponent traits = Component.empty();
+            for (int i = 0; i < value.traits().size(); i++) {
+                if (i > 0) {
+                    traits.append(Component.literal(" · ").withStyle(Style.EMPTY.withColor(0x777777)));
+                }
+                traits.append(Component.translatable("trait.godsmith." + value.traits().get(i))
+                        .withStyle(Style.EMPTY.withColor(0x8FD9C0)));
+            }
+            lines.add(Component.translatable("tooltip.godsmith.material.traits", traits)
+                    .withStyle(Style.EMPTY.withColor(0xAAAAAA)));
+        }
+
+        // 描述行：暗灰斜体，最后一行，作为「这是什么材料」的一句话解释
+        lines.add(Component.translatable(value.noteKey(profile.get().key().location()))
+                .withStyle(Style.EMPTY.withColor(0x888888).withItalic(true)));
+        return lines;
     }
 
     /**

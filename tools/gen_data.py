@@ -1272,6 +1272,157 @@ for _dim, _features in _ORE_BY_DIMENSION.items():
         _modifier["neoforge:conditions"] = [{"type": "godsmith:tin_ore_worldgen"}]
     dump(DATA / f"godsmith/neoforge/biome_modifier/ore_{_dim}.json", _modifier)
 
+# ===== 材料档案：数据包注册表 godsmith:material =====
+# 路径是 data/godsmith/godsmith/material/<id>.json（**双层 godsmith/**，和词条同一个坑：
+# 少一层会落到 data/godsmith/material/，游戏不报错也不加载）。
+# 这里描述「哪种物品算材料、几档、有哪些特性家族、一句话说明」，
+# tooltip 的「品级 / 特性 / 描述」三行全部读这份数据，Java 里不写死任何材料名。
+
+_MAT_TIER_ZH = {
+    "inferior": "下品", "common": "中品", "superior": "上品", "exquisite": "极品",
+    "epic": "史诗", "legendary": "传说", "world": "天地造物",
+}
+_MAT_TIER_EN = {
+    "inferior": "Inferior", "common": "Common", "superior": "Superior", "exquisite": "Exquisite",
+    "epic": "Epic", "legendary": "Legendary", "world": "Worldborn",
+}
+_TRAITS_ZH = {
+    "hardenable": "可渗碳", "quenching": "可淬冷", "tough": "增韧", "arcane": "导魔",
+    "heatproof": "耐热", "conductive": "导电", "dense": "致密", "corrosion_resistant": "抗腐蚀",
+    "light": "轻量", "brittle": "脆", "heavy": "沉重", "toxic": "带毒", "bane": "杀伤",
+    "wear_resistant": "耐磨", "flammable": "易燃", "elastic": "弹性", "fibrous": "纤维",
+    "rot_resistant": "防腐",
+}
+_TRAITS_EN = {
+    "hardenable": "Case-hardenable", "quenching": "Quenchable", "tough": "Toughening",
+    "arcane": "Arcane", "heatproof": "Heatproof", "conductive": "Conductive",
+    "dense": "Dense", "corrosion_resistant": "Corrosion-resistant", "light": "Light",
+    "brittle": "Brittle", "heavy": "Heavy", "toxic": "Toxic", "bane": "Bane",
+    "wear_resistant": "Wear-resistant", "flammable": "Flammable", "elastic": "Elastic",
+    "fibrous": "Fibrous", "rot_resistant": "Rot-resistant",
+}
+for _k, _v in _MAT_TIER_ZH.items():
+    ZH[f"material.godsmith.{_k}"] = _v
+for _k, _v in _MAT_TIER_EN.items():
+    EN[f"material.godsmith.{_k}"] = _v
+for _k, _v in _TRAITS_ZH.items():
+    ZH[f"trait.godsmith.{_k}"] = _v
+for _k, _v in _TRAITS_EN.items():
+    EN[f"trait.godsmith.{_k}"] = _v
+ZH["tooltip.godsmith.material.tier"] = "品级：%s"
+EN["tooltip.godsmith.material.tier"] = "Grade: %s"
+ZH["tooltip.godsmith.material.traits"] = "特性：%s"
+EN["tooltip.godsmith.material.traits"] = "Traits: %s"
+
+
+def _material_profile(pid, target, tier, traits, zh_note, en_note, kind="item"):
+    """写一份材料档案 JSON，并把三行 tooltip 需要的 lang 词条塞进 ZH/EN。"""
+    entry = {kind: target, "tier": tier, "traits": list(traits),
+             "note": f"material.godsmith.{pid}.desc"}
+    dump(DATA / f"godsmith/godsmith/material/{pid}.json", entry)
+    ZH[f"material.godsmith.{pid}.desc"] = zh_note
+    EN[f"material.godsmith.{pid}.desc"] = en_note
+
+
+# --- 主轴 12 种（本模组炼出来的锭/坯）---
+_MAIN_MATERIALS = [
+    ("iron_billet", "godsmith:iron_billet", "inferior", ("hardenable", "tough"),
+     "未经渗碳的熟铁坯，含碳低、软，是所有铁基合金的起点。",
+     "Low-carbon wrought iron. Soft, and the starting point of every iron alloy."),
+    ("copper_billet", "godsmith:copper_billet", "inferior", ("conductive", "corrosion_resistant"),
+     "纯铜坯，导电性极好，但太软，只能当底料或配青铜。",
+     "Pure copper. Excellent conductor, too soft to hold an edge on its own."),
+    ("tin_ingot", "godsmith:tin_ingot", "inferior", ("conductive",),
+     "锡锭。单独用几乎没有强度，与铜坯按比例熔合才是青铜。",
+     "Tin. Nearly useless alone; alloyed with copper it becomes bronze."),
+    ("bronze_ingot", "godsmith:bronze_ingot", "common", ("tough", "corrosion_resistant"),
+     "铜锡合金：比纯铜硬、比铁耐腐蚀，古代兵器的标准料。",
+     "Copper-tin alloy. Harder than copper, more corrosion-resistant than iron."),
+    ("steel_ingot", "godsmith:steel_ingot", "common", ("hardenable", "dense"),
+     "渗碳后的钢锭，能淬硬，是通用武器与护甲的主力材料。",
+     "Case-hardened steel. Takes a quench and holds an edge; the workhorse material."),
+    ("refined_iron_ingot", "godsmith:refined_iron_ingot", "superior", ("hardenable", "tough"),
+     "反复折叠锻打除去杂质的精铁，韧性与硬度都上了一档。",
+     "Refined by repeated folding and forging. Noticeably tougher than plain steel."),
+    ("obsidian_ingot", "godsmith:obsidian_ingot", "superior", ("tough", "heatproof"),
+     "玄石熔铸的锭，极耐热、极难折断，敲上去像敲在石头上。",
+     "Cast from obsidian. Extremely heatproof and hard to break."),
+    ("mithril_ingot", "godsmith:mithril_ingot", "exquisite", ("arcane", "tough"),
+     "秘银：轻、韧、能导魔，符文工艺的首选载体。",
+     "Mithril. Light, tough, and highly arcane-conductive; the runesmith's favourite."),
+    ("netherite_billet", "godsmith:netherite_billet", "epic", ("heatproof", "dense"),
+     "下界合金坯，来自下界深处的高温高压，几乎不怕火与岩浆。",
+     "Netherite billet. Forged under hellish heat; nearly immune to fire and lava."),
+    ("starmetal_ingot", "godsmith:starmetal_ingot", "epic", ("quenching", "arcane"),
+     "星陨锭，天外坠落时自带急冷，内部应力极不均匀，淬火效果惊人。",
+     "Starmetal. Quenched by its own fall from the sky; quenches other metals superbly."),
+    ("orichalcum_ingot", "godsmith:orichalcum_ingot", "legendary", ("arcane", "dense"),
+     "山铜（精金）：传说中失传的合金，常温下泛着不自然的光泽。",
+     "Orichalcum. A lost legendary alloy with an unnatural sheen."),
+    ("primordial_metal", "godsmith:primordial_metal", "world", ("arcane", "heatproof", "dense"),
+     "原初金属：世界成形之前就存在的物质，无法炼制，只能从原初矿里取出。",
+     "Primordial metal. Predates the world itself; cannot be smelted, only mined."),
+]
+for _pid, _target, _tier, _traits, _zh, _en in _MAIN_MATERIALS:
+    _material_profile(_pid, _target, _tier, _traits, _zh, _en)
+
+# --- 扩展金属 13 种（M2-A 落地）：只当主料/添加剂，不单独出装备 ---
+_EXTRA_METAL_TRAITS = {
+    "aluminium": ("inferior", ("light", "tough"), "轻而韧，做轻量化主料", "Light and tough; a lightweight base."),
+    "magnesium": ("inferior", ("light", "flammable"), "极轻，但一遇高温就烧起来", "Very light, but burns readily."),
+    "zinc": ("inferior", ("brittle",), "常温下脆，主要用来给铜或钢做镀层", "Brittle; mostly used to coat copper or steel."),
+    "lead": ("common", ("heavy", "toxic"), "软而沉重，挡辐射、配重都靠它", "Soft and heavy; shielding and counterweights."),
+    "silver": ("common", ("bane", "corrosion_resistant"), "对不死生物有额外杀伤，且几乎不锈", "Deadly to the undead and nearly rustproof."),
+    "nickel": ("common", ("corrosion_resistant", "tough"), "耐蚀又韧，是不锈钢与白铜的关键", "Corrosion-resistant and tough; key to stainless steel."),
+    "cobalt": ("superior", ("heatproof", "conductive"), "耐高温的蓝色金属，常见于下界", "Heatproof blue metal found in the Nether."),
+    "chromium": ("superior", ("corrosion_resistant", "hardenable"), "让钢「不锈」的那一味，也能提高淬透性", "What makes steel stainless, and improves hardening."),
+    "titanium": ("exquisite", ("light", "tough"), "又轻又强，航空级主料", "Light and strong; aerospace-grade base."),
+    "osmium": ("exquisite", ("dense", "wear_resistant"), "密度极高、极耐磨，做重甲与刃口", "Extremely dense and wear-resistant; armour and edges."),
+    "tungsten": ("epic", ("heatproof", "dense"), "熔点最高的金属之一，耐热主料", "One of the highest melting points; a heatproof base."),
+    "platinum": ("epic", ("arcane", "corrosion_resistant"), "贵金属，导魔且永不腐蚀", "Precious, arcane-conductive, and never corrodes."),
+    "iridium": ("epic", ("dense", "heatproof"), "最耐蚀的金属，几乎不与任何东西反应", "The most corrosion-proof metal known."),
+}
+for _metal, (_tier, _traits, _zh, _en) in _EXTRA_METAL_TRAITS.items():
+    _material_profile(f"{_metal}_ingot", f"godsmith:{_metal}_ingot", _tier, _traits,
+                      f"{_zh}（{_metal} 锭）。", f"{_en} ({_metal.title()} Ingot).")
+    # 粗矿比锭低一档：还没经过熔炼提纯，特性相同但强度打折
+    _raw_tier = {"common": "inferior", "superior": "common", "exquisite": "superior",
+                 "epic": "exquisite"}.get(_tier, "inferior")
+    _material_profile(f"raw_{_metal}", f"godsmith:raw_{_metal}", _raw_tier, _traits,
+                      f"未提纯的{_metal}粗矿，只含少量金属，需要熔炼成锭。",
+                      f"Unrefined {_metal} ore. Must be smelted into an ingot first.")
+
+# --- 天地造物（可作材料的两种）---
+_material_profile("palm_star", "godsmith:palm_star", "world", ("arcane", "dense"),
+                  "掌中星辰：一小块被压缩的星空，握在手里仍在缓慢上浮。",
+                  "A Palm Star: a compressed scrap of night sky that still drifts upward.")
+_material_profile("earth_vein", "godsmith:earth_vein", "world", ("tough", "conductive"),
+                  "地脉之核：大地脉络交汇处凝成的一颗核，裂缝里有东西在流动。",
+                  "An Earth Vein core: the knot where ley lines meet, still flowing inside.")
+
+# --- 原版物品：让「铁锭/钻石/煤」这些也能进铁砧的匹配逻辑，并在 tooltip 里有档位 ---
+_VANILLA_MATERIALS = [
+    ("iron_ingot", "common", ("hardenable", "tough"), "原版铁锭：含碳量低，可渗碳成钢。", "Vanilla iron ingot. Low carbon; can be case-hardened into steel."),
+    ("copper_ingot", "inferior", ("conductive",), "原版铜锭：导电好、偏软。", "Vanilla copper ingot. Conductive but soft."),
+    ("gold_ingot", "common", ("arcane", "corrosion_resistant"), "原版金锭：导魔、不锈，但太软。", "Vanilla gold ingot. Arcane and rustproof, but soft."),
+    ("netherite_ingot", "epic", ("heatproof", "dense"), "原版下界合金锭：耐热致密。", "Vanilla netherite ingot. Heatproof and dense."),
+    ("diamond", "epic", ("brittle", "arcane"), "钻石：极硬但脆，受力方向不对就崩。", "Diamond. Extremely hard but brittle; it chips under the wrong stress."),
+    ("coal", "inferior", ("hardenable",), "煤：渗碳用的碳源。", "Coal. A carbon source for case-hardening."),
+    ("charcoal", "inferior", ("hardenable",), "木炭：比煤更纯的渗碳碳源。", "Charcoal. A cleaner carbon source than coal."),
+    ("obsidian", "superior", ("tough", "heatproof"), "黑曜石：耐热、难碎。", "Obsidian. Heatproof and hard to shatter."),
+    ("amethyst_shard", "inferior", ("quenching", "arcane"), "紫水晶碎片：淬冷与导魔都能用。", "Amethyst shard. Useful for quenching and arcane work."),
+    ("lapis_lazuli", "inferior", ("arcane",), "青金石：传统的导魔材料。", "Lapis lazuli. A traditional arcane material."),
+    ("blaze_powder", "common", ("heatproof",), "烈焰粉：耐热添加剂。", "Blaze powder. A heatproof additive."),
+    ("magma_cream", "common", ("heatproof",), "岩浆膏：黏稠耐热，常用于下界合金。", "Magma cream. Viscous and heatproof."),
+    ("redstone", "common", ("conductive",), "红石：最强的导魔/导电粉末。", "Redstone. The strongest conductive powder."),
+    ("glowstone_dust", "superior", ("arcane", "flammable"), "荧石粉：导魔，但怕火。", "Glowstone dust. Arcane, but burns."),
+    ("blue_ice", "superior", ("quenching",), "蓝冰：淬冷首选，降温又快又匀。", "Blue ice. The best quenchant; cools fast and evenly."),
+    ("leather", "inferior", ("tough",), "皮革：增韧、包柄用。", "Leather. For toughening and wrapping grips."),
+    ("string", "inferior", ("tough",), "线：纤维增韧。", "String. Fibrous toughening."),
+]
+for _pid, _tier, _traits, _zh, _en in _VANILLA_MATERIALS:
+    _material_profile(_pid, f"minecraft:{_pid}", _tier, _traits, _zh, _en)
+
 # 语言文件必须最后统一落盘：前面每一段都是往 ZH/EN 里 add 词条，
 # 分散 dump 会让「后面才 add 的词条」静默丢失（矿石方块名曾因此全为空 = 游戏里显示 block.godsmith.xxx）
 dump(ASSETS / "lang/zh_cn.json", ZH)

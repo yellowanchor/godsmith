@@ -1,0 +1,9 @@
+{
+  "item": "godsmith:raw_platinum",
+  "tier": "exquisite",
+  "traits": [
+    "arcane",
+    "corrosion_resistant"
+  ],
+  "note": "material.godsmith.raw_platinum.desc"
+}

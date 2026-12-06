@@ -1,0 +1,9 @@
+{
+  "item": "godsmith:titanium_ingot",
+  "tier": "exquisite",
+  "traits": [
+    "light",
+    "tough"
+  ],
+  "note": "material.godsmith.titanium_ingot.desc"
+}

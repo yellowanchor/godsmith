@@ -1,0 +1,9 @@
+{
+  "item": "godsmith:bronze_ingot",
+  "tier": "common",
+  "traits": [
+    "tough",
+    "corrosion_resistant"
+  ],
+  "note": "material.godsmith.bronze_ingot.desc"
+}

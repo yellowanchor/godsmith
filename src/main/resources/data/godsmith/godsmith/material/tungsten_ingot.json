@@ -1,0 +1,9 @@
+{
+  "item": "godsmith:tungsten_ingot",
+  "tier": "epic",
+  "traits": [
+    "heatproof",
+    "dense"
+  ],
+  "note": "material.godsmith.tungsten_ingot.desc"
+}

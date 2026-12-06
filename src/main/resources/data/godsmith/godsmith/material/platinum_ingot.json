@@ -1,0 +1,9 @@
+{
+  "item": "godsmith:platinum_ingot",
+  "tier": "epic",
+  "traits": [
+    "arcane",
+    "corrosion_resistant"
+  ],
+  "note": "material.godsmith.platinum_ingot.desc"
+}

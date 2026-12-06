@@ -1,0 +1,9 @@
+{
+  "item": "godsmith:raw_titanium",
+  "tier": "superior",
+  "traits": [
+    "light",
+    "tough"
+  ],
+  "note": "material.godsmith.raw_titanium.desc"
+}

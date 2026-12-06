@@ -1,0 +1,9 @@
+{
+  "item": "godsmith:starmetal_ingot",
+  "tier": "epic",
+  "traits": [
+    "quenching",
+    "arcane"
+  ],
+  "note": "material.godsmith.starmetal_ingot.desc"
+}

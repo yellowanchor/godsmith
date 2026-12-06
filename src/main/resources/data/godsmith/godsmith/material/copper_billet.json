@@ -1,0 +1,9 @@
+{
+  "item": "godsmith:copper_billet",
+  "tier": "inferior",
+  "traits": [
+    "conductive",
+    "corrosion_resistant"
+  ],
+  "note": "material.godsmith.copper_billet.desc"
+}

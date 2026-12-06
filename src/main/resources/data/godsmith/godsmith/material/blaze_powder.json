@@ -1,0 +1,8 @@
+{
+  "item": "minecraft:blaze_powder",
+  "tier": "common",
+  "traits": [
+    "heatproof"
+  ],
+  "note": "material.godsmith.blaze_powder.desc"
+}

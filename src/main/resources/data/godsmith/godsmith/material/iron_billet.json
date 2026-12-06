@@ -1,0 +1,9 @@
+{
+  "item": "godsmith:iron_billet",
+  "tier": "inferior",
+  "traits": [
+    "hardenable",
+    "tough"
+  ],
+  "note": "material.godsmith.iron_billet.desc"
+}

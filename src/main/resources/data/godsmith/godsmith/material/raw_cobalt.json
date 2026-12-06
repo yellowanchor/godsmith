@@ -1,0 +1,9 @@
+{
+  "item": "godsmith:raw_cobalt",
+  "tier": "common",
+  "traits": [
+    "heatproof",
+    "conductive"
+  ],
+  "note": "material.godsmith.raw_cobalt.desc"
+}

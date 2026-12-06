@@ -1,0 +1,9 @@
+{
+  "item": "godsmith:palm_star",
+  "tier": "world",
+  "traits": [
+    "arcane",
+    "dense"
+  ],
+  "note": "material.godsmith.palm_star.desc"
+}

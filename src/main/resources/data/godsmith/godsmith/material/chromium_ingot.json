@@ -1,0 +1,9 @@
+{
+  "item": "godsmith:chromium_ingot",
+  "tier": "superior",
+  "traits": [
+    "corrosion_resistant",
+    "hardenable"
+  ],
+  "note": "material.godsmith.chromium_ingot.desc"
+}

@@ -1,0 +1,9 @@
+{
+  "item": "godsmith:lead_ingot",
+  "tier": "common",
+  "traits": [
+    "heavy",
+    "toxic"
+  ],
+  "note": "material.godsmith.lead_ingot.desc"
+}

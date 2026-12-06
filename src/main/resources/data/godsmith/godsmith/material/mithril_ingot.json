@@ -1,0 +1,9 @@
+{
+  "item": "godsmith:mithril_ingot",
+  "tier": "exquisite",
+  "traits": [
+    "arcane",
+    "tough"
+  ],
+  "note": "material.godsmith.mithril_ingot.desc"
+}

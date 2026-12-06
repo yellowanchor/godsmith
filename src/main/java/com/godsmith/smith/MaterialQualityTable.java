@@ -1,6 +1,7 @@
 package com.godsmith.smith;
 
 import com.godsmith.registry.ModItems;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
@@ -100,9 +101,27 @@ public final class MaterialQualityTable {
         return stack.isEmpty() ? null : QUALITY.get(stack.getItem());
     }
 
+    /**
+     * 数据包优先版：先查 {@code godsmith:material} 注册表（整合包/新加的料），查不到再回退静态表。
+     * <p>
+     * 静态表（12 种本模组材料 + 17 种原版物品）是过渡实现；注册表是唯一可扩展的入口。
+     * 调用方拿不到 {@link HolderLookup.Provider}（比如早期启动阶段）时继续用上面那个无参版本即可。
+     */
+    public static MaterialQuality qualityOf(ItemStack stack, HolderLookup.Provider registries) {
+        var profile = com.godsmith.material.MaterialProfiles.find(registries, stack);
+        return profile.map(h -> h.value().tier()).orElseGet(() -> qualityOf(stack));
+    }
+
     /** 这个物品的特性家族；不认识的物品返回空集（= 不匹配任何主料）。 */
     public static Set<String> traitsOf(ItemStack stack) {
         return stack.isEmpty() ? Set.of() : TRAITS.getOrDefault(stack.getItem(), Set.of());
+    }
+
+    /** 数据包优先版：注册表里有档案就用档案的特性，否则回退静态表。 */
+    public static Set<String> traitsOf(ItemStack stack, HolderLookup.Provider registries) {
+        var profile = com.godsmith.material.MaterialProfiles.find(registries, stack);
+        return profile.map(h -> (Set<String>) new LinkedHashSet<>(h.value().traits()))
+                .orElseGet(() -> traitsOf(stack));
     }
 
     /** 材料档位对应的品质保底；null 时按劣质算（不认识的料不该白送高品质）。 */
@@ -127,8 +146,16 @@ public final class MaterialQualityTable {
     }
     /** 两个物品共享几个特性家族（0 = 完全不匹配）。 */
     public static int sharedTraits(ItemStack main, ItemStack additive) {
-        Set<String> a = traitsOf(main);
-        Set<String> b = traitsOf(additive);
+        return sharedTraits(main, additive, null);
+    }
+
+    /**
+     * 数据包优先版的共享特性计数：{@code registries} 为 null 时退化成纯静态表。
+     * 铁砧/回炉每次结算都会调一次，注册表查找只在悬停/结算这种低频路径上，不做缓存。
+     */
+    public static int sharedTraits(ItemStack main, ItemStack additive, HolderLookup.Provider registries) {
+        Set<String> a = registries == null ? traitsOf(main) : traitsOf(main, registries);
+        Set<String> b = registries == null ? traitsOf(additive) : traitsOf(additive, registries);
         if (a.isEmpty() || b.isEmpty()) {
             return 0;
         }

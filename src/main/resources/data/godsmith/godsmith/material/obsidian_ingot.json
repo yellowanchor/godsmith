@@ -1,0 +1,9 @@
+{
+  "item": "godsmith:obsidian_ingot",
+  "tier": "superior",
+  "traits": [
+    "tough",
+    "heatproof"
+  ],
+  "note": "material.godsmith.obsidian_ingot.desc"
+}

@@ -1,0 +1,9 @@
+{
+  "item": "godsmith:raw_aluminium",
+  "tier": "inferior",
+  "traits": [
+    "light",
+    "tough"
+  ],
+  "note": "material.godsmith.raw_aluminium.desc"
+}

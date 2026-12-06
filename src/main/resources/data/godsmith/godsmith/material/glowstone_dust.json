@@ -1,0 +1,9 @@
+{
+  "item": "minecraft:glowstone_dust",
+  "tier": "superior",
+  "traits": [
+    "arcane",
+    "flammable"
+  ],
+  "note": "material.godsmith.glowstone_dust.desc"
+}

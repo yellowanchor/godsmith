@@ -1,0 +1,9 @@
+{
+  "item": "minecraft:amethyst_shard",
+  "tier": "inferior",
+  "traits": [
+    "quenching",
+    "arcane"
+  ],
+  "note": "material.godsmith.amethyst_shard.desc"
+}

@@ -1,0 +1,8 @@
+{
+  "item": "minecraft:charcoal",
+  "tier": "inferior",
+  "traits": [
+    "hardenable"
+  ],
+  "note": "material.godsmith.charcoal.desc"
+}

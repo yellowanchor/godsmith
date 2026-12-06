@@ -1,0 +1,9 @@
+{
+  "item": "godsmith:raw_silver",
+  "tier": "inferior",
+  "traits": [
+    "bane",
+    "corrosion_resistant"
+  ],
+  "note": "material.godsmith.raw_silver.desc"
+}

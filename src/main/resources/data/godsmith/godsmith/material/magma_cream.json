@@ -1,0 +1,8 @@
+{
+  "item": "minecraft:magma_cream",
+  "tier": "common",
+  "traits": [
+    "heatproof"
+  ],
+  "note": "material.godsmith.magma_cream.desc"
+}

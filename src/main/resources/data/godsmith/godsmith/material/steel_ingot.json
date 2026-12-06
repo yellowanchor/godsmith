@@ -1,0 +1,9 @@
+{
+  "item": "godsmith:steel_ingot",
+  "tier": "common",
+  "traits": [
+    "hardenable",
+    "dense"
+  ],
+  "note": "material.godsmith.steel_ingot.desc"
+}

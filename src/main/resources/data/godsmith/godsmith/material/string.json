@@ -1,0 +1,8 @@
+{
+  "item": "minecraft:string",
+  "tier": "inferior",
+  "traits": [
+    "tough"
+  ],
+  "note": "material.godsmith.string.desc"
+}

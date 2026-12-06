@@ -43,7 +43,7 @@ public final class ForgeAnvilService {
         // 保底从「主料本身的品质」起算：
         // - 主料是装备时，SmithQuality.of 已经按它用什么料做的推出来了（钻石剑=精良）；
         // - 主料是材料时（玩家把锭直接放上去），按材料档位换算（下品→劣质…天地造物→传说）。
-        MaterialQuality mainMaterial = MaterialQualityTable.qualityOf(main);
+        MaterialQuality mainMaterial = MaterialQualityTable.qualityOf(main, registries);
         SmithQuality floor = mainMaterial != null ? MaterialQualityTable.floorOf(mainMaterial) : SmithQuality.of(main);
 
         // ① 数一数匹配/错配的添加剂。只算 maxAdditives 份，多放的不生效（
@@ -61,8 +61,8 @@ public final class ForgeAnvilService {
             //   只有特性对得上、档位更低的（比如往铁坯里塞皮革）帮不上忙，算错配；
             //   只有档位高、特性完全无关的（比如往铁坯里塞蓝冰）同样是错配。
             // 主料是成品装备时没有 MaterialQuality，用它的品质反推一个基准档。
-            int shared = MaterialQualityTable.sharedTraits(main, additive);
-            MaterialQuality additiveMaterial = MaterialQualityTable.qualityOf(additive);
+            int shared = MaterialQualityTable.sharedTraits(main, additive, registries);
+            MaterialQuality additiveMaterial = MaterialQualityTable.qualityOf(additive, registries);
             MaterialQuality baseline = mainMaterial != null
                     ? mainMaterial
                     : MaterialQualityTable.fromSmithQuality(floor);

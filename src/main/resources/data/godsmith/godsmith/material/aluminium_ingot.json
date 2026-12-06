@@ -1,0 +1,9 @@
+{
+  "item": "godsmith:aluminium_ingot",
+  "tier": "inferior",
+  "traits": [
+    "light",
+    "tough"
+  ],
+  "note": "material.godsmith.aluminium_ingot.desc"
+}
