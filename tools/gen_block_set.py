@@ -296,11 +296,17 @@ def _flatten(img: Image.Image, levels: int) -> Image.Image:
         if not moved:
             break
 
-    # 代表色 = 该档像素的 RGB 均值（保色相）；空档用相邻中心凑一个
+    # 代表色 = 该档里出现次数最多的原色（众数），空档用相邻中心凑一个。
+    # 不用 RGB 均值：均值会把同亮度的两种东西（深灰石头 + 暗紫矿体）平均成一块灰紫泥，
+    # 取众数能保证调色板里的每个颜色都真实存在于原图，色相不被平均掉。
+    counts: dict[tuple[int, int, int], int] = {}
+    for _, _, c in opaque:
+        counts[c] = counts.get(c, 0) + 1
     palette: list[tuple[int, int, int]] = []
     for i, bucket in enumerate(buckets):
         if bucket:
-            palette.append(tuple(int(round(sum(c[k] for c in bucket) / len(bucket))) for k in range(3)))
+            best = max(bucket, key=lambda c: (counts.get(c, 0), luma(c)))
+            palette.append(tuple(best))
         else:
             base = ordered[min(len(ordered) - 1, int((i + 0.5) / levels * len(ordered)))]
             palette.append(tuple(base))
