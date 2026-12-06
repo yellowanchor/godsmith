@@ -1432,7 +1432,11 @@ ORE_WORLDGEN = [
     # （报错长这样：Failed to parse either. First: Not a number ... Second: No key max_inclusive in Map）。
     ("star_ore", [("star_ore", _END)], 3, {"type": "minecraft:uniform", "min_inclusive": 2, "max_inclusive": 4}, 50, 78, 1, "end_outer"),
     ("true_fire_ore", [("true_fire_ore", _NETHER)], 4, 2, 28, 40, 1, "nether"),
-    ("primordial_ore", [("primordial_ore", _NETHER)], 3, 2, 8, 30, 1, "nether"),
+    # 原初矿 = **主世界**深板岩层（用户 2026-12-06 纠正：这条矿从一开始就设定在主世界，
+    # 上一版误放到下界了）。位置取砧面最下层 y −60…−32，只替换深板岩；
+    # 稀有度用 rarity_filter=4，即约四分之一区块才有一处、每处 2 块 ——
+    # 天地造物里最稀的一档（地脉矿在主世界 −40…0、3 次/区块，两者不会挤在同一层）。
+    ("primordial_ore", [("primordial_ore", _DEEPSLATE)], 2, 1, -60, -32, 4, "overworld"),
     ("earth_vein_ore", [("earth_vein_ore", _DEEPSLATE)], 3, 3, -40, 0, 1, "overworld"),
 ]
 

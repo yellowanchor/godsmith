@@ -19,6 +19,7 @@
     "godsmith:osmium_ore",
     "godsmith:tungsten_ore",
     "godsmith:platinum_ore",
+    "godsmith:primordial_ore",
     "godsmith:earth_vein_ore"
   ],
   "step": "underground_ores"

@@ -4,8 +4,7 @@
   "features": [
     "godsmith:cobalt_ore",
     "godsmith:cobalt_ore_high",
-    "godsmith:true_fire_ore",
-    "godsmith:primordial_ore"
+    "godsmith:true_fire_ore"
   ],
   "step": "underground_ores"
 }

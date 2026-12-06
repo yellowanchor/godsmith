@@ -171,8 +171,9 @@ public final class WorldgenSelfTest {
                 net.minecraft.world.level.block.Blocks.DEEPSLATE, new net.minecraft.core.BlockPos(8, -36, 8), "");
         probeFeature(event.getServer(), net.minecraft.world.level.Level.NETHER, "true_fire_ore",
                 net.minecraft.world.level.block.Blocks.NETHERRACK, new net.minecraft.core.BlockPos(8, 110, 8), "");
-        probeFeature(event.getServer(), net.minecraft.world.level.Level.NETHER, "primordial_ore",
-                net.minecraft.world.level.block.Blocks.NETHERRACK, new net.minecraft.core.BlockPos(8, 100, 8), "");
+        // 原初矿在主世界深板岩层（用户 2026-12-06 纠正：它从设计之初就属于主世界，不是下界）
+        probeFeature(event.getServer(), net.minecraft.world.level.Level.OVERWORLD, "primordial_ore",
+                net.minecraft.world.level.block.Blocks.DEEPSLATE, new net.minecraft.core.BlockPos(8, -40, 8), "");
         probeFeature(event.getServer(), net.minecraft.world.level.Level.END, "iridium_ore",
                 net.minecraft.world.level.block.Blocks.END_STONE, new net.minecraft.core.BlockPos(8, 40, 8), "");
 
