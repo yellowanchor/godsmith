@@ -148,14 +148,14 @@ public final class WorldgenSelfTest {
         // 先扫原点附近（那里一定生成过真实地形）当「计数逻辑对照」：
         // 如果原点石头 > 0，说明扫描代码没问题，远处扫出 0 就是世界生成/区块本身的问题。
         scanDimension(event.getServer(), net.minecraft.world.level.Level.OVERWORLD, 2, 0, 0, "世界生成对照");
-        scanDimension(event.getServer(), net.minecraft.world.level.Level.OVERWORLD, 5, 2400, 2400, "世界生成自检");
+        scanDimension(event.getServer(), net.minecraft.world.level.Level.OVERWORLD, 6, 3600, 3600, "世界生成自检");
         // 下界换一片更大的区域：真火（Y118+）、原初（Y90+）都贴着天花板，概率本来就低，
         // 扫太小会把「概率低」误判成「没生效」。
-        scanDimension(event.getServer(), net.minecraft.world.level.Level.NETHER, 8, 2600, 2600, "世界生成自检");
+        scanDimension(event.getServer(), net.minecraft.world.level.Level.NETHER, 3, 3600, 3600, "世界生成自检");
         // 末地只扫**一片新区块**：区块一旦生成就永久烘死，之前用坏掉的目标标签生成过的区块
         // （origin、80,80 都已经被扫过）无论怎么改数据包都不会再出现矿，只会得到「改完还是 0」的假象。
         // 外岛（end_highlands 等）与主岛（the_end）都在 #minecraft:is_end 里，铱与星辰一趟能一起验。
-        scanDimension(event.getServer(), net.minecraft.world.level.Level.END, 10, 400, 400, "世界生成自检(末地)");
+        scanDimension(event.getServer(), net.minecraft.world.level.Level.END, 3, 1200, 1200, "世界生成自检(末地)");
         // 稀有矿的「特征接线」不能靠概率样本：铱 1/8、铂 1/6、锇/钨 1/3，几十个区块里 0 块既可能是概率也可能是坏了。
         // 这里把目标方块放好，直接让 configured_feature 在那一格跑一次 —— 只验「特征能识别目标方块并替换成我们的矿」，
         // 不验放置修饰符（count/rarity/height 那部分由上面的区块扫描负责）。

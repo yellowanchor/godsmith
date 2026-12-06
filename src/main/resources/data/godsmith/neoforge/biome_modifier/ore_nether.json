@@ -3,6 +3,7 @@
   "biomes": "#minecraft:is_nether",
   "features": [
     "godsmith:cobalt_ore",
+    "godsmith:cobalt_ore_high",
     "godsmith:true_fire_ore",
     "godsmith:primordial_ore"
   ],

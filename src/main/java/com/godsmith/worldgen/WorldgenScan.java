@@ -173,9 +173,16 @@ public final class WorldgenScan {
         for (var entry : ModBlocks.ORES.entrySet()) {
             ResourceLocation id = entry.getValue().getId();
             Godsmith.LOGGER.info("[{}] {} 生成数量={}", tag, id, result.count(id));
+            Godsmith.LOGGER.info("[SCAN] ore={} n={}", id, result.count(id));
         }
         Godsmith.LOGGER.info("[{}] 结论：{} / {} 种矿出现（缺失={}）",
                 tag, ModBlocks.ORES.size() - result.missingKinds(), ModBlocks.ORES.size(),
                 result.missingKinds());
+        // 纯 ASCII 摘要行：中文日志在 C:\tmp\mcclient*.log 里会变成 U+FFFD，
+        // 只留 ASCII 字段（dim/chunks/ores/stone/coal/missing）才能被脚本稳定解析。
+        Godsmith.LOGGER.info("[SCAN] dim={} chunks={} ores={} stone={} coal={} nonEmpty={} missing={} ms={}",
+                result.dimension(), result.chunks(),
+                result.counts().values().stream().mapToInt(Integer::intValue).sum(),
+                result.stone(), result.coal(), result.nonEmptySections(), result.missingKinds(), result.millis());
     }
 }

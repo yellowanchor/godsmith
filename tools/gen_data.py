@@ -1159,32 +1159,57 @@ _END = {"predicate_type": "minecraft:block_match", "block": "minecraft:end_stone
 
 # (feature_id, [(矿方块 id, 替换目标)], 矿脉大小, 每区块次数, y_min, y_max, 稀有度分母, 维度)
 # 稀有度分母 1 = 每区块都尝试；>1 表示「平均每 N 个区块才尝试一次」（原版 rarity_filter）
+#
+# 数量口径（2026-12-06 用户要求「普通矿更广泛，参考原版铁/铜/金与 Mek/AE2」）：
+#   原版 iron_upper 是 count=90 / size=9（Y80~384），copper 是 count=16 / size=9，gold 是 count=4 / size=9；
+#   所以「每区块 3~5 次、size 5」在 1.21 里是非常贫的。这里把每种金属都拆成「浅层大脉 + 深层小脉」两档，
+#   count 取 6~14（原版铜的 0.4~0.9 倍），size 取 4~9，稀有金属再把稀有度分母压到 2~3（原来 3/6/8 基本等于不刷）。
+#   需要注意：矿石总量还受「可替换方块体积」限制，Y 区间越窄、能放下的矿脉越少。
+# 改过 feature id 之后，旧的 configured_feature/placed_feature JSON 不会自动消失，
+# 会留在数据包里造成「明明改了却没生效」的错觉；生成前先清掉我们自己的三个目录。
+for _dir in ("configured_feature", "placed_feature"):
+    for _old in (DATA / f"godsmith/worldgen/{_dir}").glob("*.json"):
+        _old.unlink()
+for _old in (DATA / "godsmith/neoforge/biome_modifier").glob("ore_*.json"):
+    _old.unlink()
+
 ORE_WORLDGEN = [
-    ("aluminium_ore", [("bauxite_ore", _STONE), ("deepslate_bauxite_ore", _DEEPSLATE)], 8, 6, 40, 120, 1, "overworld"),
-    ("magnesium_ore", [("magnesite_ore", _STONE)], 6, 3, 20, 80, 1, "overworld"),
-    ("zinc_ore", [("zinc_ore", _STONE), ("deepslate_zinc_ore", _DEEPSLATE)], 7, 5, -16, 64, 1, "overworld"),
-    ("lead_ore", [("galena_ore", _STONE), ("deepslate_galena_ore", _DEEPSLATE)], 6, 4, -40, 30, 1, "overworld"),
-    ("silver_ore", [("silver_ore", _STONE), ("deepslate_silver_ore", _DEEPSLATE)], 5, 3, -48, 24, 1, "overworld"),
-    ("nickel_ore", [("nickel_ore", _STONE), ("deepslate_nickel_ore", _DEEPSLATE)], 4, 2, -56, 8, 1, "overworld"),
-    ("cobalt_ore", [("cobalt_ore", _NETHER)], 4, 2, 8, 56, 1, "nether"),
-    ("chromium_ore", [("chromite_ore", _DEEPSLATE)], 3, 1, -60, -30, 1, "overworld"),
-    ("titanium_ore", [("ilmenite_ore", _DEEPSLATE)], 3, 1, -60, -40, 1, "overworld"),
-    ("osmium_ore", [("osmium_ore", _DEEPSLATE)], 3, 1, -60, -48, 3, "overworld"),
-    ("tungsten_ore", [("wolframite_ore", _DEEPSLATE)], 3, 1, -60, -44, 3, "overworld"),
-    ("platinum_ore", [("platinum_ore", _DEEPSLATE)], 3, 1, -60, -40, 6, "overworld"),
-    ("iridium_ore", [("iridium_ore", _END)], 3, 1, 20, 60, 8, "end"),
-    # 锡矿单独走一个 biome_modifier（带兼容条件）：整合包里别的模组已经有锡时不再刷第二份。
-    # 条件类型 godsmith:tin_ore_worldgen 在 Java 侧（worldgen/TinOreCondition）实现，读 compat.tinOreWorldgen。
-    ("tin_ore", [("tin_ore", _STONE), ("deepslate_tin_ore", _DEEPSLATE)], 7, 5, -10, 90, 1, "overworld_tin"),
-    # 天地造物矿
+    # ---- 主世界：常见金属（浅层 + 深层两档，和原版 iron_upper/iron_middle 同一思路）----
+    ("aluminium_ore_upper", [("bauxite_ore", _STONE), ("deepslate_bauxite_ore", _DEEPSLATE)], 9, 14, 40, 140, 1, "overworld"),
+    ("aluminium_ore_lower", [("bauxite_ore", _STONE), ("deepslate_bauxite_ore", _DEEPSLATE)], 8, 8, -32, 40, 1, "overworld"),
+    ("magnesium_ore", [("magnesite_ore", _STONE)], 8, 12, -16, 120, 1, "overworld"),
+    ("zinc_ore", [("zinc_ore", _STONE), ("deepslate_zinc_ore", _DEEPSLATE)], 9, 14, -24, 110, 1, "overworld"),
+    ("zinc_ore_deep", [("deepslate_zinc_ore", _DEEPSLATE)], 7, 8, -60, -24, 1, "overworld"),
+    ("lead_ore", [("galena_ore", _STONE), ("deepslate_galena_ore", _DEEPSLATE)], 8, 10, -48, 72, 1, "overworld"),
+    ("lead_ore_deep", [("deepslate_galena_ore", _DEEPSLATE)], 6, 6, -64, -40, 1, "overworld"),
+    ("silver_ore", [("silver_ore", _STONE), ("deepslate_silver_ore", _DEEPSLATE)], 7, 8, -32, 80, 1, "overworld"),
+    ("silver_ore_deep", [("deepslate_silver_ore", _DEEPSLATE)], 6, 5, -64, -32, 1, "overworld"),
+    ("nickel_ore", [("nickel_ore", _STONE), ("deepslate_nickel_ore", _DEEPSLATE)], 7, 8, -56, 56, 1, "overworld"),
+    # ---- 稀有金属：稀有度从 3/6/8 压到 2~3，否则新区块里几乎碰不到 ----
+    ("chromium_ore", [("chromite_ore", _DEEPSLATE)], 6, 8, -60, -16, 1, "overworld"),
+    ("chromium_ore_shallow", [("chromite_ore", _DEEPSLATE)], 4, 3, -40, 10, 2, "overworld"),
+    ("titanium_ore", [("ilmenite_ore", _DEEPSLATE)], 6, 8, -60, -20, 1, "overworld"),
+    ("titanium_ore_shallow", [("ilmenite_ore", _DEEPSLATE)], 4, 3, -32, 4, 2, "overworld"),
+    ("osmium_ore", [("osmium_ore", _DEEPSLATE)], 5, 6, -60, -24, 2, "overworld"),
+    ("tungsten_ore", [("wolframite_ore", _DEEPSLATE)], 5, 6, -60, -28, 2, "overworld"),
+    ("platinum_ore", [("platinum_ore", _DEEPSLATE)], 4, 4, -60, -24, 3, "overworld"),
+    # ---- 下界 / 末地 ----
+    ("cobalt_ore", [("cobalt_ore", _NETHER)], 6, 8, 8, 64, 1, "nether"),
+    ("cobalt_ore_high", [("cobalt_ore", _NETHER)], 4, 5, 64, 110, 1, "nether"),
+    # 铱在末地：主岛也要有（否则玩家得先跑外岛），稀有度 3
+    ("iridium_ore", [("iridium_ore", _END)], 4, 4, 20, 72, 3, "end"),
+    # ---- 锡矿：单独 biome_modifier（带兼容条件），别的模组已有锡时整条不加载 ----
+    ("tin_ore", [("tin_ore", _STONE), ("deepslate_tin_ore", _DEEPSLATE)], 8, 12, -16, 110, 1, "overworld_tin"),
+    ("tin_ore_deep", [("deepslate_tin_ore", _DEEPSLATE)], 6, 7, -56, -16, 1, "overworld_tin"),
+    # ---- 天地造物矿（保持稀有：它们是「一件匠心之作对应一种」的，不能像普通矿那样铺）----
     # 末地外岛实际地形高度约 y50~80，原设计写的 Y100–140 会落在空气里（生成不到任何东西），
     # 这里按真实地形改成 50~78，并把群系限制到外岛（主岛不含，避免刷在出生岛）。
     # count 用 IntProvider 的 uniform 形态：min/max 必须在对象**顶层**，嵌套一层 value 会解析失败
     # （报错长这样：Failed to parse either. First: Not a number ... Second: No key max_inclusive in Map）。
-    ("star_ore", [("star_ore", _END)], 3, {"type": "minecraft:uniform", "min_inclusive": 1, "max_inclusive": 3}, 50, 78, 1, "end_outer"),
-    ("true_fire_ore", [("true_fire_ore", _NETHER)], 3, 1, 28, 40, 1, "nether"),
-    ("primordial_ore", [("primordial_ore", _NETHER)], 3, 1, 8, 30, 1, "nether"),
-    ("earth_vein_ore", [("earth_vein_ore", _DEEPSLATE)], 3, 1, -32, -8, 1, "overworld"),
+    ("star_ore", [("star_ore", _END)], 3, {"type": "minecraft:uniform", "min_inclusive": 2, "max_inclusive": 4}, 50, 78, 1, "end_outer"),
+    ("true_fire_ore", [("true_fire_ore", _NETHER)], 4, 2, 28, 40, 1, "nether"),
+    ("primordial_ore", [("primordial_ore", _NETHER)], 3, 2, 8, 30, 1, "nether"),
+    ("earth_vein_ore", [("earth_vein_ore", _DEEPSLATE)], 3, 3, -40, 0, 1, "overworld"),
 ]
 
 # 维度 → (biome modifier 的 biomes 字段, 收集哪些 placed feature)
