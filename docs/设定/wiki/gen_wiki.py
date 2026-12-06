@@ -41,6 +41,25 @@ for f in sorted(MAT.glob("*.json")):
 def t(key, default=None):
     return lang.get(key, default if default is not None else key)
 
+
+# ---- 语言切换：生成两份页面（index.html 中文 / index-en.html 英文），右上角互链 ----
+CUR = "zh"          # 当前渲染语言
+_EN_PATH = ROOT / "src/main/resources/assets/godsmith/lang/en_us.json"
+EN_LANG = json.loads(io.open(_EN_PATH, encoding="utf-8").read()) if _EN_PATH.exists() else {}
+
+
+def t2(key, default=None):
+    """渲染期按当前语言取 lang 值。"""
+    d = EN_LANG if CUR == "en" else lang
+    return d.get(key, default if default is not None else key)
+
+
+def tr(text):
+    """手写文案的英译：查表，查不到原样返回（中文页永远原样）。"""
+    if CUR != "en" or not text:
+        return text
+    return TXT.get(text, text)
+
 TIERS = {
     "inferior": ("下品", "#9e9e9e"),
     "common": ("中品", "#ffffff"),
@@ -217,16 +236,40 @@ def ico_inner(kind, ident):
 
 
 
-PLACEHOLDER = (
-    "data:image/svg+xml;utf8,"
-    + "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'>"
-    "<rect width='16' height='16' fill='%23251b15'/>"
-    "<rect x='1' y='1' width='14' height='14' fill='none' stroke='%234a3527'/>"
-    "<rect x='3' y='3' width='2' height='2' fill='%235f452f'/><rect x='11' y='3' width='2' height='2' fill='%235f452f'/>"
-    "<rect x='3' y='11' width='2' height='2' fill='%235f452f'/><rect x='11' y='11' width='2' height='2' fill='%235f452f'/>"
-    "<rect x='6' y='7' width='4' height='1' fill='%236b4a33'/><rect x='7' y='6' width='2' height='4' fill='%236b4a33'/>"
-    "</svg>"
-)
+_QROWS = [
+    ".######.",
+    "##....##",
+    "......##",
+    ".....##.",
+    "....##..",
+    "....##..",
+    "........",
+    "....##..",
+]
+
+
+def _placeholder():
+    """未验证 / 缺贴图的统一占位符：黑底 + 黄色大问号（用户 2026-12-06 指定）。"""
+    rects = ["<rect width='16' height='16' fill='%23000000'/>",
+             "<rect x='0.5' y='0.5' width='15' height='15' fill='none' stroke='%233a2a20'/>"]
+    for y, row in enumerate(_QROWS):
+        x = 0
+        while x < len(row):
+            if row[x] == "#":
+                run = 1
+                while x + run < len(row) and row[x + run] == "#":
+                    run += 1
+                rects.append("<rect x='" + str(4 + x) + "' y='" + str(3 + y)
+                             + "' width='" + str(run) + "' height='1' fill='%23ffd21a'/>")
+                x += run
+            else:
+                x += 1
+    return ("data:image/svg+xml;utf8,"
+            + "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'>"
+            + "".join(rects) + "</svg>")
+
+
+PLACEHOLDER = _placeholder()
 
 # ---------- 条目 ----------
 def card(name, desc, tags=(), meta="", kind="item", ident=None, tier=None, note="", glyph=None):
@@ -280,6 +323,210 @@ def load_material_notes():
 
 load_material_notes()
 load_block_lore()
+
+
+# ---------------------------------------------------------------- 未验证蓝图（future.md）
+FUTURE = {"lore": [], "material": [], "equip": [], "affix": [], "boss": [], "mech": []}
+FUTURE_LEDE_KEYS = {"lore": "lore", "材料": "material", "装备": "equip",
+                    "词条": "affix", "机械": "mech", "boss": "boss"}
+
+
+def load_future():
+    """docs/设定/future.md：未验证条目（zh + en 两列）。解析失败不影响其它分区。"""
+    path = ROOT / "docs" / "设定" / "future.md"
+    if not path.exists():
+        return
+    group = None
+    for line in io.open(path, encoding="utf-8").read().splitlines():
+        if line.startswith("## "):
+            head = line[3:].strip()
+            if "设定" in head:
+                group = "lore"
+            elif "材料" in head:
+                group = "material"
+            elif "装备" in head:
+                group = "equip"
+            elif "词条" in head:
+                group = "affix"
+            elif "Boss" in head or "boss" in head:
+                group = "boss"
+            else:
+                group = None
+            continue
+        if group is None or not line.startswith("| `"):
+            continue
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) < 3:
+            continue
+        ident = cells[0].strip("` ")
+        name = cells[1]
+        if group == "lore":
+            desc, en = cells[2], cells[3] if len(cells) > 3 else ""
+            tags = ["未验证", "设定"]
+        elif group == "material":
+            desc = cells[4] if len(cells) > 4 else ""
+            en = cells[5] if len(cells) > 5 else ""
+            tags = ["未验证", "材料", cells[2], cells[3]]
+        elif group == "equip":
+            desc = cells[4] if len(cells) > 4 else ""
+            en = cells[5] if len(cells) > 5 else ""
+            tags = ["未验证", "装备", cells[2]]
+        elif group == "affix":
+            desc = cells[4] if len(cells) > 4 else ""
+            en = cells[5] if len(cells) > 5 else ""
+            tags = ["未验证", "词条", cells[2]]
+        else:
+            desc = cells[7] if len(cells) > 7 else ""
+            en = cells[8] if len(cells) > 8 else ""
+            tags = ["未验证", "Boss", cells[2], "血量 " + cells[3]]
+        FUTURE[group].append(dict(name=name, desc=desc, en_desc=en, tags=[t for t in tags if t],
+                                  meta=ident))
+
+
+load_future()
+
+# ---------------------------------------------------------------- 英文手写文案
+TXT = {
+    # 区块标题与小注
+    "世界观": "The World",
+    "一张剖面图，一段整体描述。要查具体的词、器物、工序，去「名词」区。":
+        "One cross-section, one continuous account. For specific words, objects and processes, see Glossary.",
+    "名词": "Glossary",
+    "世界律、器物与工序的名字——正文里第一次出现的词都收在这里。":
+        "Names for the laws, objects and processes — every term appears here the first time it is used.",
+    "装备与器物": "Gear & Implements",
+    "工具、匠心之作、书灵。品质、保底这些概念在「名词」，机器在「工作方块」。":
+        "Tools, masterworks, book-spirits. Quality and floors live in Glossary; machines in Work Blocks.",
+    "材料": "Materials",
+    "品级与特性取自游戏数据（material 注册表）；描述取自 docs/设定/materials.md，与将在游戏里显示的那句同源。":
+        "Tier and traits come straight from the game's material registry; descriptions come from docs/设定/materials.md, the same sentence the tooltip will show.",
+    "方块": "Blocks",
+    "自然生成、九家族建材、灯与装饰。会干活的那批在下一页「工作方块」。":
+        "Worldgen, nine building families, lamps and decoration. The working ones are under Work Blocks.",
+    "工作方块": "Work Blocks",
+    "能右键、能放东西、会干活的那一类：机器、祭坛、台面、封印。":
+        "The kind you right-click, feed, and that does something: machines, altars, benches, seals.",
+    "七位半成品": "The Seven Half-finished",
+    "同一件作品的七份草稿：越晚越强，新稿只会更晚更强。每处工地世界里只生成一座，全部在出生点外一万格之内。图标暂用各处的工地建材。":
+        "Seven drafts of one object: later means stronger, and new drafts only come later. Each site generates once per world, all within 10000 blocks of spawn. Icons borrow each site's building blocks.",
+    "未验证 · 后续更新": "Unverified · Coming Later",
+    "还没写进代码的东西：可以改、可以删，代码会话不按它排期。黑底黄问号 = 未验证。":
+        "Not in the code yet: open to change, open to deletion, and not scheduled. Black tile with a yellow question mark means unverified.",
+    # 名词卡
+    "金属有记性": "Metal Remembers",
+    "熔炼让它忘掉「矿石」，只留下「我是铁」；锻造让它记住形状。这个世界里，金属会记得自己被怎么打过。":
+        "Smelting makes it forget the ore and keep only “I am iron”; forging makes it remember a shape. In this world, metal remembers how it was struck.",
+    "记痕与习性（词条）": "Habit (Affixes)",
+    "每一锤是一句问话。问出来的痕迹冷却后就长成习性——界面上，它叫词条。同一句问话在别的金属上长不成一样的东西。":
+        "Each blow is a question. The mark it leaves cools into a habit — the interface calls it an affix. The same question grows differently on different metals.",
+    "忘铁（炉渣）": "Forget-iron (Slag)",
+    "忘过头的金属：什么都记得一点，什么都做不成。所以匠人不埋它——撒在田里它还记得自己是矿，烧进砖里它记得自己被烧过。":
+        "Metal that forgot too much: it remembers a little of everything and can do nothing. Smiths do not bury it — scattered on a field it still knows it was ore; fired into brick it remembers being burned.",
+    "初忆（天地造物）": "First Memory (Worldstuff)",
+    "还没被问过的金属。熔炉问它「你想成为什么」，它答不出——所以不可熔炼、不吃时运、不能替代。一块只够回答一次。":
+        "Metal never asked anything. The furnace asks what it wants to become and it cannot answer — so it cannot be smelted, ignores Fortune, and has no substitute. One piece answers once.",
+    "七位半成品": "The Seven Half-finished",
+    "世界只试过一次把自己锻成一件器物：试了七次，七次都停在半成品上。它们不结盟，也不需要——它们本来就是同一个东西。":
+        "The world tried once to forge itself into a single object: seven attempts, all left half-finished. They do not ally and do not need to — they are the same thing.",
+    "三层世界": "Three Layers",
+    "下界是炉膛，还在烧；主世界（含深板岩）是砧面，挨锤的地方；末地是冷壳——铸件外面那层硬壳，轻、空。越往下越热，越往上越薄。":
+        "The Nether is the firebox, still burning; the Overworld (deepslate included) is the anvil face, where the blows land; the End is the cold shell — the crust outside a casting, light and hollow. Hotter downward, thinner upward.",
+    "七处工地": "Seven Sites",
+    "竞技场不是七个群系，是七处工地。世界每换一次地方开工，就在那儿留一座台面：一处只生成一次，全部在出生点外一万格之内。":
+        "The arenas are not seven biomes but seven work sites. Each time the world moved its bench, it left one behind: one per site per world, all within 10000 blocks of spawn.",
+    "言灵与书灵": "Word-spirit & Book-spirit",
+    "言灵是金属自己说出的那句话；书灵是前人写下的一句话——一页一句，直接附一条词条。一个在里，一个在外，成对。":
+        "A word-spirit is the sentence the metal says itself; a book-spirit is a sentence someone wrote down — one page, one affix. One inside, one outside, in pairs.",
+    "天工录": "Tian Gong Lu",
+    "人类世界给方块世界的一份资助：方法、火和锤。署宋应星（笔）、祝融（火）、欧冶子（锤）；执笔抄的是「抄言灵的人」。":
+        "The human world's grant to the block world: method, fire and hammer. Signed Song Yingxing (brush), Zhurong (fire), Ouyezi (hammer); the hand that copies is “the one who copies word-spirits”.",
+    "装备品质七档": "Seven Qualities",
+    "劣质 → 普通 → 耐用 → 优品 → 精良 → 史诗 → 传说。品质只决定两件事：容得下几条习性（词条）、保底从哪一档起。":
+        "Poor → Common → Durable → Good → Fine → Epic → Legendary. Quality decides two things only: how many habits an item holds, and where its floor starts.",
+    "灵铸": "Soul-casting",
+    "匠人自己把一句问话写进金属里——它答得出、也答得贵，所以灵铸出来的东西天生带一条特殊词条。":
+        "The smith writes a question into the metal personally. It answers, and answers expensively — so soul-cast items are born with one special affix.",
+    # Boss
+    "锈蚀守卫": "Rust Guardian", "机械先驱": "Mechanical Pioneer", "霜寂女皇": "Frost Queen",
+    "熔心巨像": "Molten Colossus", "潮汐之主": "Tide Lord", "风暴织者": "Storm Weaver",
+    "虚空吞噬者": "Void Devourer",
+    "它守着一扇自己锁上的门，门后面什么也没有。": "It guards a door it locked itself; behind the door there is nothing.",
+    "它造出了工坊，却造不出第二件别的东西。": "It built the workshop, and could not build a second different thing.",
+    "她把自己的那一瞬冻住了，连自己一起。": "She froze her own instant, and herself with it.",
+    "它烧不完，所以从来没有成形。": "It never finishes burning, so it never took a shape.",
+    "它一直在动，所以从来没有停下成为形状。": "It never stops moving, so it never stopped long enough to become a shape.",
+    "它快到只落地过一次——就在那座云台上。": "It was fast enough to land only once — on that cloud platform.",
+    "它装得下一切，包括「没答完」；于是它成了一个洞。": "It holds everything, including “unfinished”; so it became a hole.",
+    # 界面
+    "神匠 · 设定 wiki": "Godsmith · Compendium",
+    "目录": "Contents",
+    "搜条目 / 材料 / 特性 / 场地…（按 / 聚焦）": "Search entries / materials / traits / sites… (press /)",
+    "三层世界剖面：上面是冷壳，中间是砧面，下面是还在烧的炉膛。":
+        "A cross-section of the three layers: cold shell on top, anvil face in the middle, the firebox still burning below.",
+    "《天工录》抄本 · 宋应星 笔 / 祝融 火 / 欧冶子 锤":
+        "A copy of Tian Gong Lu · Song Yingxing (brush) / Zhurong (fire) / Ouyezi (hammer)",
+    "图标为占位符的条目表示游戏内还没有对应贴图；带「动」角标的是游戏里的动画贴图，页面上按原速循环播放（系统开了「减少动态效果」时停在代表帧）。材料品级 / 特性 / 描述直接取自 <code>material</code> 注册表与 lang，与游戏内 tooltip 同源。":
+        "A placeholder icon means the item has no texture in game yet; a “动” badge means an animated texture, looping at game speed (it holds a representative frame under reduced motion). Tier, traits and descriptions come from the <code>material</code> registry and lang — the same source as the in-game tooltip.",
+}
+
+WORLD_ARTICLE_EN = [
+    '<p class="lead">This world is a thing that <b>was struck</b>. Not made — struck. That is why it is covered in hammer marks, '
+    'and why it remembers every one of them. What you have to do, in the end, is keep asking.</p>',
+    '<h3>One law: metal remembers</h3>',
+    '<p>Smelting makes it forget the ore and keep only “I am iron”; forging makes it remember a shape — every blow is a question, '
+    'and the mark it leaves cools into a <b>habit</b>, which the interface calls an <b>affix</b>. The same question grows differently '
+    'on iron and on copper. Refining runs the other way: you ask it to forget its shape. If it forgets just enough you get fine stock; '
+    'if it forgets too much you get <b>forget-iron</b> — and smiths do not bury it: scattered on a field it still knows it was ore.</p>',
+    '<h3>Seven drafts: the world tried once</h3>',
+    '<p>The world tried once to forge itself into a single object, and tried seven times; all seven stopped half-finished. '
+    'The later the draft, the closer it got, so the stronger it is — from the <b>Rust Guardian</b> holding a door it locked itself, '
+    'to the <b>Void Devourer</b> that swallowed even “unfinished”. They do not ally and do not need to: they are seven drafts of one thing.</p>',
+    '<h3>Three layers: firebox, anvil, cold shell</h3>',
+    '<p>The Nether is the <b>firebox</b>, still burning; the Overworld (deepslate included) is the <b>anvil face</b>, where blows land; '
+    'the End is the <b>cold shell</b> — the crust outside a casting, light and hollow. Hotter downward, thinner upward: the furnace at the '
+    'bottom, the shell at the top. Build your furnace on the anvil face: build it in the firebox and you are asking your question into the '
+    'fire, which will answer for the metal; the cold shell never warms at all. Each tier takes its stone from deeper in the firebox, '
+    'so every tier means rebuilding — not stacking another ring on top.</p>',
+    '<h3>First memory and echo</h3>',
+    '<p>Worldstuff is metal that has never been asked anything. Scholars call it a <b>first memory</b>: the furnace asks what it wants to '
+    'become, it cannot answer, so it cannot be smelted and ignores Fortune. Its value is not hardness but whether a second piece exists — '
+    'what cannot be had twice (worldgrown, or held by the seven half-finished) is dearest; what the world will grow again is an '
+    '<b>echo</b> (nether star, dragon egg): it answers fast and can be mass-produced, so it is cheap.</p>',
+    '<h3>The smith: the one who keeps asking</h3>',
+    '<p>The sentence the metal says itself is a <b>word-spirit</b>, copied down when refining succeeds; a sentence someone wrote down is a '
+    '<b>book-spirit</b> — one page, one affix. One inside, one outside, in pairs. And Tian Gong Lu is not a secret manual: it is the human '
+    'world’s <b>grant</b> to the block world — method, fire, and what it ought to grow into.</p>',
+    '<div class="pull">“Forget-iron is not buried. It is left by the furnace.”</div>',
+]
+
+WORK_LEDE_EN = (
+    '<p class="lede">There are no seven machines in this world, only <b>one furnace asking different questions from different places</b>. '
+    'So everything here falls into three groups: ask it (material furnace, forge anvil, reshape table), call it back (forge altar, keyhole, '
+    'banner post, seal block), and the benches that hold those acts up (catalyst basin, bellows, mould rack, quenching basin, anvil stand, '
+    'display pedestal, workshop banner). Nothing exists to add “one more machine” — each one answers a sentence already written into the lore.</p>')
+
+
+def _card_view(c):
+    """按当前语言给卡片换名字与描述；游戏物件优先用 en_us 里的键。"""
+    if CUR != "en":
+        return c
+    d = dict(c)
+    if c.get("en_desc"):
+        d["desc"] = c["en_desc"]
+    ident, kind = c.get("ident"), c.get("kind")
+    if ident and kind in ("item", "block"):
+        ns = "item.godsmith." if kind == "item" else "block.godsmith."
+        nm = EN_LANG.get(ns + ident)
+        if nm:
+            d["name"] = nm
+        note = EN_LANG.get("material.godsmith.%s.desc" % ident)
+        if note and c.get("mat"):
+            d["desc"] = note
+    else:
+        d["name"] = tr(c["name"])
+        d["desc"] = tr(c["desc"])
+    d["note"] = tr(c["note"])
+    return d
 
 
 def mat_card(ident, extra_tags=(), desc=None, name=None):
@@ -654,6 +901,19 @@ add("work", "工作方块", "能右键、能放东西、会干活的那一类：
 bosses = [card(nm, d, [fan, "血量 " + hp, site], kind="block", ident=fam + "_bricks", note=drop) for _, nm, fan, hp, site, fam, d, drop in BOSSES]
 add("boss", "七位半成品", "同一件作品的七份草稿：越晚越强，新稿只会更晚更强。每处工地世界里只生成一座，全部在出生点外一万格之内。图标暂用各处的工地建材。", bosses)
 
+# ===== 八、未验证（docs/设定/future.md）=====
+_fut_cards = []
+for _grp in ("lore", "material", "equip", "affix", "boss"):
+    for _c in FUTURE.get(_grp, []):
+        _cc = card(_c["name"], _c["desc"], _c["tags"], meta=_c["meta"])
+        _cc["en_name"] = _c["name"]
+        _cc["en_desc"] = _c["en_desc"] or ""
+        _cc["unverified"] = True
+        _fut_cards.append(_cc)
+if _fut_cards:
+    add("future", "未验证 · 后续更新",
+        "还没写进代码的东西：可以改、可以删，代码会话不按它排期。黑底黄问号 = 未验证。", _fut_cards)
+
 # ---------- 渲染 ----------
 def esc(s):
     return (s or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
@@ -662,7 +922,11 @@ def chip(text, cls=""):
     return '<span class="chip %s">%s</span>' % (cls, esc(text))
 
 def render_card(c):
-    if not c["ident"]:
+    c = _card_view(c)
+    if c.get("unverified"):
+        # 未验证条目：黑底 + 黄色大问号（用户 2026-12-06 指定）
+        inner = '<img src="%s" alt="">' % PLACEHOLDER
+    elif not c["ident"]:
         # 概念卡没有贴图，用一枚字牌当图标（比「占位图」像设计、也一眼分得清名词与实物）
         g = c.get("glyph") or (c["name"][0] if c["name"] else "?")
         inner = '<span class="term">%s</span>' % esc(g)
@@ -670,8 +934,11 @@ def render_card(c):
         inner = ico_inner(c["kind"], c["ident"])
     tier_cls = " tier-" + c["tier"] if c["tier"] else ""
     tcol = (' style="--tc:%s"' % TIERS[c["tier"]][1]) if c["tier"] in TIERS else ""
-    chips = "".join(chip(x, "tier" if x in [v[0] for v in TIERS.values()] else "") for x in c["tags"])
-    if not c["ident"]:
+    chips = "".join(chip(x, "tier" if x in [v[0] for v in TIERS.values()]
+                          else ("uv" if x == "未验证" else "")) for x in c["tags"])
+    if c.get("unverified"):
+        pass
+    elif not c["ident"]:
         pass
     elif "image/svg+xml" in inner:
         chips = '<span class="chip ph">占位图</span>' + chips
@@ -709,25 +976,6 @@ for sec in SECTIONS:
             seen[c["ident"]] = c
         kept.append(c)
     sec["cards"] = kept
-
-nav = "".join('<a href="#%s">%s%s</a>' % (s["id"], esc(s["title"]),
-                     "" if s.get("article") else "<i>%d</i>" % len(s["cards"])) for s in SECTIONS)
-body = []
-for s in SECTIONS:
-    head = '<header class="sec"><h2>%s</h2><p>%s</p></header>' % (esc(s["title"]), esc(s["sub"]))
-    if s.get("lede"):
-        head += '<div class="lede-wrap">%s</div>' % s["lede"]
-    if s.get("article"):
-        src, cap = s["hero"]
-        hero = ('<figure class="hero"><img src="%s" alt="%s"><figcaption>%s</figcaption></figure>'
-                % (_data_uri(ROOT / "docs/设定/wiki" / src), esc(cap), esc(cap)))
-        plain = re.sub(r"<[^>]+>", " ", "".join(s["article"]))
-        body.append('<section id="%s" class="art" data-s="%s">%s%s<div class="prose">%s</div></section>'
-                    % (s["id"], esc(s["title"] + " " + s["sub"] + " " + plain), head, hero,
-                       "".join(s["article"])))
-    else:
-        body.append('<section id="%s">%s<div class="grid">%s</div></section>'
-                    % (s["id"], head, "".join(render_card(c) for c in s["cards"])))
 
 HTML = """<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8">
@@ -769,6 +1017,10 @@ h1{margin:0;font-size:40px;letter-spacing:.14em;font-weight:700;
 .oath{max-width:760px;margin:22px auto 0;padding:14px 20px;border-left:3px solid var(--ember);
   background:linear-gradient(90deg,#2a1a1055,transparent);color:#e9d3b6;font-size:15px;text-align:left}
 .oath b{color:var(--lava)}
+a.lang{position:absolute;right:0;top:18px;font-size:12px;letter-spacing:.18em;
+  padding:6px 12px;border:1px solid var(--line2);border-radius:2px;color:var(--lava);
+  background:#1d1613cc;text-decoration:none}
+a.lang:hover{border-color:var(--ember);box-shadow:0 0 12px #ff8c1a33}
 
 /* ===== 工具条 ===== */
 .toolbar{position:sticky;top:0;z-index:20;display:flex;gap:12px;align-items:center;flex-wrap:wrap;
@@ -866,6 +1118,7 @@ figure.hero figcaption{padding:10px 16px;font-size:12.5px;color:var(--dim2);bord
 .chip.tier{color:var(--tc,#d8b186);border-color:currentColor;background:#00000022}
 .chip.ph{color:#8d7a66;border-style:dashed;background:#00000033}
 .chip.d3d{color:#ffd9a0;border-color:#7a5322;background:#2a1c10}
+.chip.uv{color:#ffd21a;border-color:#8a6a12;background:#241d05}
 .card .desc{margin:0;color:var(--dim);font-size:13px;line-height:1.72}
 .card .meta{margin-top:7px;font-size:11px;color:#7d6a58;letter-spacing:.04em}
 .card .note{margin-top:6px;font-size:11px;color:#a9855c;font-style:italic}
@@ -881,6 +1134,7 @@ footer .sig{color:#7d6a58}
 <header class="top">
   <h1>神匠 · 设定 wiki</h1>
   <div class="sub">Godsmith · World Compendium</div>
+  <a class="lang" href="__LANGHREF__" title="switch language">__LANGTEXT__</a>
   <div class="oath"><b>世界是一条律：金属有记性。</b>火是问，锤是句读。它试过把自己锻成一件器物，七次都停在半成品上——你就是那个接着问下去的人。</div>
 </header>
 
@@ -925,14 +1179,75 @@ apply();
 </script>
 </body></html>"""
 
-html = HTML.replace("__NAV__", nav).replace("__BODY__", "\n".join(body))
-OUT.parent.mkdir(parents=True, exist_ok=True)
-io.open(OUT, "w", encoding="utf-8", newline="\n").write(html)
+CHROME_EN = [
+    ("神匠 · 设定 wiki", "Godsmith · Compendium"),
+    ("Godsmith · World Compendium", "A world that remembers every blow"),
+    ("世界是一条律：金属有记性。", "One law holds this world: <b>metal remembers</b>. "),
+    ("火是问，锤是句读。它试过把自己锻成一件器物，七次都停在半成品上——你就是那个接着问下去的人。",
+     " Fire is the question, the hammer the punctuation. It tried to forge itself into one object, and stopped half-finished seven times — you are the one who keeps asking."),
+    ("搜条目 / 材料 / 特性 / 场地…（按 / 聚焦）", "Search entries / materials / traits / sites… (press /)"),
+    ("<div class=\"ttl\">目录</div>", "<div class=\"ttl\">Contents</div>"),
+    ("图标为占位符的条目表示游戏内还没有对应贴图；带「动」角标的是游戏里的动画贴图，页面上按原速循环播放（系统开了「减少动态效果」时停在代表帧）。材料品级 / 特性 / 描述直接取自 <code>material</code> 注册表与 lang，与游戏内 tooltip 同源。",
+     "A placeholder icon means no in-game texture yet; a “动” badge means an animated texture looping at game speed (held on a representative frame under reduced motion). Tier, traits and descriptions come from the <code>material</code> registry and lang — the same source as the tooltip."),
+    ("《天工录》抄本 · 宋应星 笔 / 祝融 火 / 欧冶子 锤",
+     "A copy of Tian Gong Lu · Song Yingxing (brush) / Zhurong (fire) / Ouyezi (hammer)"),
+    ("条", "entries"),
+]
 
-icons = sum(1 for s in SECTIONS for c in s["cards"] if has_icon(c["kind"], c["ident"]))
-total = sum(len(s["cards"]) for s in SECTIONS)
-print("SECTIONS=%d CARDS=%d ICONS=%d PLACEHOLDER=%d ANIM=%d BYTES=%d" %
-      (len(SECTIONS), total, icons, total - icons, len(ANIMATED), len(html.encode("utf-8"))))
+
+def build(lang_code):
+    """生成一份页面；lang_code = 'zh' / 'en'。"""
+    global CUR
+    CUR = lang_code
+    nav = "".join('<a href="#%s">%s%s</a>'
+                  % (x["id"], esc(tr(x["title"])),
+                     "" if x.get("article") else "<i>%d</i>" % len(x["cards"])) for x in SECTIONS)
+    body = []
+    for x in SECTIONS:
+        head = '<header class="sec"><h2>%s</h2><p>%s</p></header>' % (esc(tr(x["title"])), esc(tr(x["sub"])))
+        lede = x.get("lede") or ""
+        if lang_code == "en" and x["id"] == "work":
+            lede = WORK_LEDE_EN
+        if lede:
+            head += '<div class="lede-wrap">%s</div>' % lede
+        if x.get("article"):
+            art = x.get("article_en") if lang_code == "en" and x.get("article_en") else x["article"]
+            src, cap = x["hero"]
+            cap_t = tr(cap)
+            hero = ('<figure class="hero"><img src="%s" alt="%s"><figcaption>%s</figcaption></figure>'
+                    % (_data_uri(ROOT / "docs/设定/wiki" / src), esc(cap_t), esc(cap_t)))
+            plain = re.sub(r"<[^>]+>", " ", "".join(art))
+            body.append('<section id="%s" class="art" data-s="%s">%s%s<div class="prose">%s</div></section>'
+                        % (x["id"], esc(tr(x["title"]) + " " + tr(x["sub"]) + " " + plain), head, hero,
+                           "".join(art)))
+        else:
+            body.append('<section id="%s">%s<div class="grid">%s</div></section>'
+                        % (x["id"], head, "".join(render_card(c) for c in x["cards"])))
+
+    tpl = HTML
+    if lang_code == "en":
+        tpl = tpl.replace('<html lang="zh-CN">', '<html lang="en">')
+        for a, b in CHROME_EN:
+            tpl = tpl.replace(a, b)
+    tpl = tpl.replace("__LANGHREF__", "index-en.html" if lang_code == "zh" else "index.html")
+    tpl = tpl.replace("__LANGTEXT__", "EN" if lang_code == "zh" else "中文")
+    html = tpl.replace("__NAV__", nav).replace("__BODY__", "\n".join(body))
+    out = ROOT / ("docs/设定/wiki/index.html" if lang_code == "zh" else "docs/设定/wiki/index-en.html")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    io.open(out, "w", encoding="utf-8", newline="\n").write(html)
+    return html, out
+
+
+html, OUT = build("zh")
+html_en, OUT_EN = build("en")
+CUR = "zh"
+
+icons = sum(1 for s_ in SECTIONS for c in s_["cards"] if has_icon(c["kind"], c["ident"]))
+total = sum(len(s_["cards"]) for s_ in SECTIONS)
+verify = sum(1 for s_ in SECTIONS for c in s_["cards"] if c.get("unverified"))
+print("SECTIONS=%d CARDS=%d ICONS=%d PLACEHOLDER=%d ANIM=%d UNVERIFIED=%d" %
+      (len(SECTIONS), total, icons, total - icons, len(ANIMATED), verify))
+print("BYTES zh=%d en=%d" % (len(html.encode("utf-8")), len(html_en.encode("utf-8"))))
 if DUPLICATES:
     print("DEDUP=" + ",".join(DUPLICATES))
-print("OUT=" + str(OUT.relative_to(ROOT)).replace("\\", "/"))
+print("OUT=" + str(OUT.relative_to(ROOT)).replace("\\", "/") + " / " + str(OUT_EN.relative_to(ROOT)).replace("\\", "/"))
