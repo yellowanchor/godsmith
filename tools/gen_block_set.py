@@ -161,6 +161,14 @@ LAMPS = {
     "void_lamp": ("虚空灯", "Void Lamp", 5, (78, 52, 104), (168, 122, 216)),
 }
 
+# 灯面动效参数：5 帧 / frametime 5 / 不插值 —— 与原版海晶灯 `sea_lantern.png` 完全一致
+# （原版 16×80 = 5 帧，mcmeta 里只有 frametime 5）。海晶灯是原版唯一会「闪」的照明方块，
+# 玩家对「灯面在动」的预期就是它，照抄参数最不容易做出奇怪节奏。
+LAMP_FRAMES = 5
+LAMP_FRAMETIME = 5
+# 火盆不是灯（它的火是独立的 8 帧火焰面 ember_brazier_fire），这张灯面图没人引用，不写 mcmeta
+LAMP_TEXTURE_IDS = tuple(k for k in LAMPS if k != "ember_brazier")
+
 # 祭坛 7 态：顺序与 Boss 一致（0 锈蚀守卫 … 6 虚空吞噬者）
 ALTAR_BOSSES = [
     ("rust_guardian", "锈蚀守卫", "Rust Guardian", (172, 92, 48)),
@@ -233,13 +241,14 @@ _FLATTEN_SKIP = {
     "true_fire_lava_flow",
 }
 _FLATTEN_LEVELS = {
-    # 灯与晶簇：发光面本来就是「中心亮 → 外圈暗」，5 档刚好是 5 圈色阶
-    "star_lantern": 5,
-    "ember_lantern": 5,
-    "frost_lamp": 5,
-    "sea_lamp": 5,
-    "arc_lamp": 5,
-    "void_lamp": 5,
+    # 灯是 6 色（框亮 / 框暗 / 面 / 亮带 / 灯火 / 芯白），压到 5 会把「亮带」和「面」
+    # 合成一色 → 5 帧动画看起来一动不动。这里必须留 6 档。
+    "star_lantern": 6,
+    "ember_lantern": 6,
+    "frost_lamp": 6,
+    "sea_lamp": 6,
+    "arc_lamp": 6,
+    "void_lamp": 6,
     "stardust_cluster": 5,
     "thunder_crystal": 5,
     "void_crystal": 5,
@@ -610,39 +619,55 @@ STAIRS_MODEL = {
 CLIENT_JAR = sorted((ROOT / "build/moddev/artifacts").glob("*client-extra*.jar"))[0]
 
 
-def _lamp_texture(pal, core, rnd: random.Random) -> Image.Image:
-    """灯：外圈铁框 + 内 12×12 发光面（中心最亮、向外按平方衰减）+ 四角铆钉。
+def _lamp_texture(pal, core, rnd: random.Random, frames: int = 5) -> Image.Image:
+    """灯：1px 铁框 + 14×14 发光面，5 帧闪烁（对齐原版海晶灯：5 帧 / frametime 5 / 不插值）。
 
-    发光面只用两色（core 与 pal）做径向插值，不加噪点——灯是「被照亮的面」，加噪点会脏。
+    三个要点：
+    - **框只有 1px**。上/左受光、下/右背光就够立体，多画一圈深边会变成「一块厚框里嵌着一点光」。
+    - 灯面不做径向渐变：16px 上「按距离衰减」必然得到同心方环，像靶心。
+    - 动效是一圈**向外扩散的光环**：半径随帧从核心走到框边，5 帧走完一轮；
+      亮度差只有一档，远看只觉得「灯在呼吸」，不会注意到花纹。
     """
-    img = _img()
-    frame = _mix(pal, (12, 10, 10), 0.55)
-    for y in range(16):
-        for x in range(16):
-            if x in (0, 15) or y in (0, 15):
-                img.putpixel((x, y), _mix(frame, (26, 22, 20), 0.35) + (255,))
-                continue
-            if x in (1, 14) or y in (1, 14):
-                img.putpixel((x, y), frame + (255,))
-                continue
-            # 不要径向渐变：16px 上「按距离衰减」只会得到同心方环，像靶心。
-            # 改成一块嵌进去的发光面：内框 1px 暗边 → 中间整块亮面 → 4×4 亮核 → 左上高光。
-            if x in (2, 13) or y in (2, 13):
-                color = _mix(core, pal, 0.55)
-            else:
-                color = _mix(core, pal, 0.26)
-            # 亮核做成菱形：曼哈顿距离分两档，像一簇灯火而不是一块白方块
-            d = abs(x - 7.5) + abs(y - 7.5)
-            if d <= 1.5:
-                color = _mix(core, (255, 255, 255), 0.30)
-            elif d <= 2.5:
-                color = core
-            elif d <= 3.5:
-                color = _mix(core, pal, 0.10)
-            img.putpixel((x, y), color + (255,))
-    for cx, cy in ((2, 2), (13, 2), (2, 13), (13, 13)):
-        img.putpixel((cx, cy), _mix(frame, core, 0.35) + (255,))
-    return img
+    # 框是深色的金属细边（1px）：受光侧只是「没那么黑」，不是发亮的金边——
+    # 发亮的框贴着亮面会一起糊掉，看起来像「没有框」。下/右再压一档做出棱。
+    frame_light = _mix(pal, (26, 20, 16), 0.40)
+    frame_dark = _mix(pal, (10, 8, 6), 0.62)
+    pane = _mix(core, pal, 0.34)
+    # 亮带只比面亮一档（0.34 → 0.24）。差距拉大就会变成「斜条纹布」，原版海晶灯的动效
+    # 实际上非常含蓄：一层几乎看不见的环在慢慢转，玩家只觉得「灯是活的」而不会注意到花纹。
+    pane_hi = _mix(core, pal, 0.24)
+    # 贴着框的一圈要压暗：亮面直接顶到框上会显得「平」，一道内阴影才有镶嵌的厚度感。
+    bezel = _mix(core, pal, 0.58)
+    core_ring = _mix(core, pal, 0.14)
+    hot = _mix(core, pal, 0.04)
+
+    sheet = Image.new("RGBA", (16, 16 * frames), (0, 0, 0, 0))
+    for f in range(frames):
+        img = _img()
+        # 一圈向外扩散的光环：半径随帧增大，一个循环正好走到框边
+        radius = 2.5 + f * 1.3
+        for y in range(16):
+            for x in range(16):
+                if x == 0 or y == 0:                    # 上/左：受光的框（只有 1px）
+                    img.putpixel((x, y), frame_light + (255,))
+                    continue
+                if x == 15 or y == 15:                  # 下/右：背光的框
+                    img.putpixel((x, y), frame_dark + (255,))
+                    continue
+                d = abs(x - 7.5) + abs(y - 7.5)
+                if d <= 1.5:
+                    color = hot
+                elif d <= 2.5:
+                    color = core_ring
+                elif abs(d - radius) < 0.75:            # 光环经过的那一格
+                    color = pane_hi
+                elif d > 7.5:
+                    color = bezel                      # 贴框的内阴影，给镶嵌一点厚度
+                else:
+                    color = pane
+                img.putpixel((x, y), color + (255,))
+        sheet.paste(img, (0, f * 16), img)
+    return sheet
 
 
 def _altar_side(pal, rnd: random.Random) -> Image.Image:
@@ -793,7 +818,7 @@ def _brazier_fire() -> list[Image.Image]:
 def make_decor_textures() -> dict[str, Image.Image]:
     out: dict[str, Image.Image] = {}
     for lamp_id, (zh, en, light, pal, core) in LAMPS.items():
-        out[lamp_id] = _lamp_texture(pal, core, _rng(lamp_id))
+        out[lamp_id] = _lamp_texture(pal, core, _rng(lamp_id), LAMP_FRAMES)
     rust = FAMILIES["rusted_iron"]["palette"]
     out["ember_brazier_side"] = _brazier_side(rust, _rng("brazier_side"))
     out["ember_brazier_top"] = _brazier_top(rust, _rng("brazier_top"))
@@ -2369,6 +2394,13 @@ def main() -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         _post(name, img).save(path)
         print(f"  + {path.relative_to(ROOT)}")
+
+    # 6 盏灯的贴图是 5 帧动画面（PNG 高 = 16×5），缺 mcmeta 不会报错、只会永远停在第 1 帧
+    for lamp_id in LAMP_TEXTURE_IDS:
+        meta_path = ASSETS / "textures" / "block" / f"{lamp_id}.png.mcmeta"
+        meta_path.write_text(
+            json.dumps({"animation": {"frametime": LAMP_FRAMETIME}}, indent=2) + "\n", encoding="utf-8")
+    print(f"  + lamp mcmeta x{len(LAMP_TEXTURE_IDS)} (frames={LAMP_FRAMES} frametime={LAMP_FRAMETIME})")
 
     # 锈铁链的物品图标单独一张（方块贴图只在左边一条窄带里，当 layer0 会变成一条竖线）
     chain_item = ASSETS / "textures" / "item" / "rusted_chain.png"
