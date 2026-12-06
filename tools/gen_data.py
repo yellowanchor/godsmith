@@ -1169,10 +1169,10 @@ ORE_WORLDGEN = [
     ("cobalt_ore", [("cobalt_ore", _NETHER)], 4, 2, 8, 56, 1, "nether"),
     ("chromium_ore", [("chromite_ore", _DEEPSLATE)], 3, 1, -60, -30, 1, "overworld"),
     ("titanium_ore", [("ilmenite_ore", _DEEPSLATE)], 3, 1, -60, -40, 1, "overworld"),
-    ("osmium_ore", [("osmium_ore", _DEEPSLATE)], 2, 1, -60, -48, 3, "overworld"),
-    ("tungsten_ore", [("wolframite_ore", _DEEPSLATE)], 2, 1, -60, -44, 3, "overworld"),
-    ("platinum_ore", [("platinum_ore", _DEEPSLATE)], 2, 1, -60, -40, 6, "overworld"),
-    ("iridium_ore", [("iridium_ore", _END)], 2, 1, 20, 60, 8, "end"),
+    ("osmium_ore", [("osmium_ore", _DEEPSLATE)], 3, 1, -60, -48, 3, "overworld"),
+    ("tungsten_ore", [("wolframite_ore", _DEEPSLATE)], 3, 1, -60, -44, 3, "overworld"),
+    ("platinum_ore", [("platinum_ore", _DEEPSLATE)], 3, 1, -60, -40, 6, "overworld"),
+    ("iridium_ore", [("iridium_ore", _END)], 3, 1, 20, 60, 8, "end"),
     # 锡矿单独走一个 biome_modifier（带兼容条件）：整合包里别的模组已经有锡时不再刷第二份。
     # 条件类型 godsmith:tin_ore_worldgen 在 Java 侧（worldgen/TinOreCondition）实现，读 compat.tinOreWorldgen。
     ("tin_ore", [("tin_ore", _STONE), ("deepslate_tin_ore", _DEEPSLATE)], 7, 5, -10, 90, 1, "overworld_tin"),
@@ -1182,9 +1182,9 @@ ORE_WORLDGEN = [
     # count 用 IntProvider 的 uniform 形态：min/max 必须在对象**顶层**，嵌套一层 value 会解析失败
     # （报错长这样：Failed to parse either. First: Not a number ... Second: No key max_inclusive in Map）。
     ("star_ore", [("star_ore", _END)], 3, {"type": "minecraft:uniform", "min_inclusive": 1, "max_inclusive": 3}, 50, 78, 1, "end_outer"),
-    ("true_fire_ore", [("true_fire_ore", _NETHER)], 2, 1, 106, 115, 1, "nether"),
-    ("primordial_ore", [("primordial_ore", _NETHER)], 2, 1, 80, 115, 1, "nether"),
-    ("earth_vein_ore", [("earth_vein_ore", _DEEPSLATE)], 2, 1, -32, -8, 1, "overworld"),
+    ("true_fire_ore", [("true_fire_ore", _NETHER)], 3, 1, 28, 40, 1, "nether"),
+    ("primordial_ore", [("primordial_ore", _NETHER)], 3, 1, 8, 30, 1, "nether"),
+    ("earth_vein_ore", [("earth_vein_ore", _DEEPSLATE)], 3, 1, -32, -8, 1, "overworld"),
 ]
 
 # 维度 → (biome modifier 的 biomes 字段, 收集哪些 placed feature)
